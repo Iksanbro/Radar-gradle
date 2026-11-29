@@ -9,6 +9,7 @@
 - Rockets with these noses steer to the predicted intercept point up to ~6° per tick (the stock guidance of the mod turns too slowly and overshoots fast rockets).
 - Ponder scene for the rocket noses.
 - The noses use the shape of the CBC Enchanced Shells nose cone with their own skins in the same style.
+- A heat seeker ignores the ship it was launched from only for the first 2 seconds of flight; after that its own ship in view can become its target.
 - The **Create Wrench** picks rocket noses up with their settings; **crafting** a configured nose with unconfigured noses of the same kind copies its settings (the configured one stays in the grid).
 - Radar and gun network links, cameras and rocket noses keep their **network in Create schematics**.
 
@@ -28,6 +29,7 @@
 - Ракеты с этими носами доворачивают на упреждённую точку встречи до ~6° за тик (штатное наведение мода поворачивает медленно и проскакивает быструю цель).
 - Сцена Ponder для носов ракет.
 - Носы — той же формы, что носы CBC Enchanced Shells, со своей обшивкой в том же стиле.
+- Тепловая головка не трогает корабль, с которого пущена, только первые 2 с полёта; потом свой корабль в обзоре может стать её целью.
 - **Ключ Create** снимает носы ракет с настройками; **крафт** настроенного носа с ненастроенными того же вида копирует его настройки (настроенный остаётся в сетке).
 - Передатчики радарной и орудийной сети, камеры и носы ракет сохраняют **сеть в схематиках Create**.
 

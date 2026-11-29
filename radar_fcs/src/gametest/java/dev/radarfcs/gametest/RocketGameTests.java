@@ -60,6 +60,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_net_des") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_heat_fov") public static void b10(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_heat_fov") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_heat_own") public static void b11(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "rocket_heat_own") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); }
@@ -204,6 +206,61 @@ public class RocketGameTests {
             if (t == 76 && second[0] < 0) h.fail("second rocket did not launch");
             if (t > 110) h.fail("second rocket did not lock the mob above it");
         });
+    }
+
+    /**
+     * Свой корабль - цель через 2 с: ракета, пущенная «с корабля» (в данных пуска - этот корабль, как у носа на корабле
+     * Sable), первые 40 тиков полёта его не берёт, хотя он впереди в обзоре, а потом захватывает.
+     */
+    @GameTest(template = ARENA, batch = "rocket_heat_own", timeoutTicks = 300)
+    public static void heatSeekerForgetsOwnShipAfterTwoSeconds(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS || !net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));
+        rocket(h, new BlockPos(6, 40, 20), Direction.EAST, RocketNoses.HEAT.get(), 3);   // высоко: до захвата ракета проседает
+        Object ship = SableTestSupport.ship(h, new BlockPos(125, 20, 22), 3, new Vec3(0, 0, 0), 10, false);
+        UUID shipId = SableTestSupport.subId(ship);
+        boolean[] marked = {false};
+        int[] seenAge = {-1};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (t == 10) h.setBlock(new BlockPos(6, 40, 19), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            for (RocketGuidance.Guided g : RocketGuidance.guided(h.getLevel())) {
+                int age = g.rocket().tickCount;
+                if (!marked[0]) {
+                    if (age >= 6) h.fail("rocket seen too late to mark its ship: age " + age);
+                    ownShip(g, shipId);
+                    marked[0] = true;
+                }
+                seenAge[0] = age;
+                if (g.lock() != null) {
+                    if (!shipId.toString().equals(g.lock())) h.fail("rocket locked another target: " + g.lock());
+                    if (age < 40) h.fail("rocket locked its own ship " + age + " ticks after launch (protected for 40)");
+                    FcsMod.LOG.info("[radar_fcs test] rocket_heat_own: own ship locked {} ticks after launch", age);
+                    h.succeed();
+                } else if (age > 70) {
+                    h.fail("rocket did not lock its own ship after 2 s (age " + age + ")");
+                }
+            }
+            if (t == 14 && !marked[0]) h.fail("rocket did not launch");
+            if (t > 280) h.fail("rocket gone without a lock, last age " + seenAge[0]);
+        });
+    }
+
+    /** Данные пуска ракеты с «своим кораблём» (как у носа, стоящего на корабле Sable). */
+    private static void ownShip(RocketGuidance.Guided g, UUID ship) {
+        try {
+            java.lang.reflect.Field f = RocketGuidance.Guided.class.getDeclaredField("data");
+            f.setAccessible(true);
+            dev.radarfcs.compat.rocket.NoseData d = (dev.radarfcs.compat.rocket.NoseData) f.get(g);
+            f.set(g, new dev.radarfcs.compat.rocket.NoseData(d.kind(), d.categories(), d.network(), d.lock(), ship));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

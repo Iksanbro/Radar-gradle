@@ -57,6 +57,11 @@ public final class RocketGuidance {
      * (передняя полусфера). Вне обзора цель не захватывается, а захваченная - не видна (ракета летит в её последнюю точку).
      */
     static final double SEEK_HALF_ANGLE = 90;
+    /**
+     * Свой корабль (с которого пущена ракета) и сущности на нём тепловая головка не берёт только первые столько тиков
+     * полёта (2 с); потом защиты нет - свой корабль в обзоре и прямой видимости может стать целью.
+     */
+    static final int OWN_SHIP_TICKS = 40;
     /** Цель не видна дольше - ракета летит в последнюю точку без упреждения. */
     static final int LOST_TICKS = 40;
     /** Ракета рулит к ориентиру только после этого тика полёта (штатно у CBC Enchanced Shells). */
@@ -309,7 +314,7 @@ public final class RocketGuidance {
         Vec3 p = g.rocket.position();
         Vec3 fwd = nose(g.rocket);
         int mask = g.data.categories();
-        UUID own = g.data.ownShip();
+        UUID own = g.rocket.tickCount < OWN_SHIP_TICKS ? g.data.ownShip() : null;   // защита своего корабля - 2 с
         AABB box = new AABB(p, p).inflate(SEEK_RANGE);
         double bestScore = Double.POSITIVE_INFINITY;
         String best = null, bestName = null;
