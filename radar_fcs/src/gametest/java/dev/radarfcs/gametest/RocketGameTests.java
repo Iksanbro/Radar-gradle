@@ -58,6 +58,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_salvo_queue") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_net_des") public static void b5(ServerLevel l) { FcsGameTests.direct(l, 200); }
     @AfterBatch(batch = "rocket_net_des") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_heat_fov") public static void b10(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "rocket_heat_fov") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); }
@@ -158,6 +160,49 @@ public class RocketGameTests {
             } else if (t > 260) {
                 h.fail("heat seeker rocket missed: closest " + f(w.min) + ", lock " + w.lock);
             }
+        });
+    }
+
+    /**
+     * Обзор тепловой головки - 180° по горизонтали и вертикали от носа: моб сбоку-сзади (~100° от носа) не захватывается
+     * (прежние 110° его видели), моб высоко над второй ракетой (~80° вверх) - захватывается.
+     */
+    @GameTest(template = ARENA, batch = "rocket_heat_fov", timeoutTicks = 200)
+    public static void heatSeekerFieldOfView(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 80));
+        rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.HEAT.get());
+        rocket(h, new BlockPos(6, 16, 4), Direction.EAST, RocketNoses.HEAT.get());
+        Mob aside = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(0.5, 16, 75.5), 0, 0));
+        Mob[] above = {null};
+        int[] first = {-1}, second = {-1};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 10) h.setBlock(new BlockPos(6, 16, 19), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            if (t == 60) above[0] = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(16.5, 52, 4.5), 0, 0));
+            if (t == 70) h.setBlock(new BlockPos(6, 16, 3), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            for (RocketGuidance.Guided g : RocketGuidance.guided(level)) {
+                int id = g.rocket().getId();
+                if (first[0] < 0) first[0] = id;
+                else if (second[0] < 0 && id != first[0] && t >= 70) second[0] = id;
+                if (aside.getUUID().toString().equals(g.lock())) {
+                    h.fail("heat seeker locked a mob outside its view (" + (id == first[0] ? "first" : "second") + " rocket)");
+                }
+                if (id == second[0] && g.lock() != null) {
+                    if (above[0] == null || !above[0].getUUID().toString().equals(g.lock())) h.fail("second rocket locked another target: " + g.lock());
+                    FcsMod.LOG.info("[radar_fcs test] rocket_heat_fov: side mob ~100 deg not locked, mob 80 deg above locked after {} ticks", t - 70);
+                    h.succeed();
+                }
+            }
+            if (t == 14 && first[0] < 0) h.fail("first rocket did not launch");
+            if (t == 76 && second[0] < 0) h.fail("second rocket did not launch");
+            if (t > 110) h.fail("second rocket did not lock the mob above it");
         });
     }
 

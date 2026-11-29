@@ -52,8 +52,11 @@ public final class RocketGuidance {
     /** Тепловая головка начинает поиск с этого тика полёта (ракета отошла от площадки). */
     static final int SEEK_FROM = 6;
     static final double SEEK_RANGE = 192;
-    /** Угол обзора от направления полёта: почти вся передняя полусфера и немного назад - ракета стартует отвесно. */
-    static final double SEEK_HALF_ANGLE = 110;
+    /**
+     * Обзор тепловой головки - от направления носа ракеты, по 90° в каждую сторону: 180° по горизонтали и по вертикали
+     * (передняя полусфера). Вне обзора цель не захватывается, а захваченная - не видна (ракета летит в её последнюю точку).
+     */
+    static final double SEEK_HALF_ANGLE = 90;
     /** Цель не видна дольше - ракета летит в последнюю точку без упреждения. */
     static final int LOST_TICKS = 40;
     /** Ракета рулит к ориентиру только после этого тика полёта (штатно у CBC Enchanced Shells). */
@@ -233,6 +236,8 @@ public final class RocketGuidance {
             if (g.lock == null) return;
         }
         Vec3[] r = resolve(level, g);
+        // тепловая головка видит цель только в своём обзоре; вышла из него - как пропала
+        if (r != null && g.data.kind() == NoseData.Kind.HEAT && !inView(nose(g.rocket), g.rocket.position(), r[0])) r = null;
         if (r != null) {
             g.lastPos = r[0];
             g.lastVel = r[1];
@@ -302,8 +307,7 @@ public final class RocketGuidance {
     /** Тепловая головка: подходящая цель в обзоре и прямой видимости - ближе к оси полёта и ближе по дальности. */
     private static void seek(ServerLevel level, Guided g, long now) {
         Vec3 p = g.rocket.position();
-        Vec3 v = g.rocket.getDeltaMovement();
-        Vec3 fwd = v.lengthSqr() > 1e-4 ? v.normalize() : new Vec3(0, 1, 0);
+        Vec3 fwd = nose(g.rocket);
         int mask = g.data.categories();
         UUID own = g.data.ownShip();
         AABB box = new AABB(p, p).inflate(SEEK_RANGE);
@@ -344,11 +348,30 @@ public final class RocketGuidance {
     }
 
     /** Оценка цели: угол от оси полёта (градусы) + 0.1 x дальность; вне обзора или за препятствием - бесконечность. */
+    /** Направление носа ракеты (по нему тяга и штатное наведение мода); нет - скорость, иначе вверх. */
+    static Vec3 nose(RocketEntity rocket) {
+        Vec3 d = rocket.getThrustDirection();
+        if (d == null || d.lengthSqr() < 1e-6) d = rocket.getDeltaMovement();
+        return d.lengthSqr() > 1e-6 ? d.normalize() : new Vec3(0, 1, 0);
+    }
+
+    /** Угол от направления носа до цели, градусы. */
+    static double angleFromNose(Vec3 nose, Vec3 p, Vec3 target) {
+        Vec3 d = target.subtract(p);
+        double len = d.length();
+        if (len < 1e-6) return 0;
+        return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, nose.dot(d.scale(1 / len))))));
+    }
+
+    /** Цель в обзоре тепловой головки ({@link #SEEK_HALF_ANGLE} от носа). */
+    static boolean inView(Vec3 nose, Vec3 p, Vec3 target) {
+        return angleFromNose(nose, p, target) <= SEEK_HALF_ANGLE;
+    }
+
     private static double score(ServerLevel level, Vec3 p, Vec3 fwd, Vec3 tc) {
-        Vec3 d = tc.subtract(p);
-        double dist = d.length();
+        double dist = tc.distanceTo(p);
         if (dist < 1 || dist > SEEK_RANGE) return Double.POSITIVE_INFINITY;
-        double angle = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, fwd.dot(d.scale(1 / dist))))));
+        double angle = angleFromNose(fwd, p, tc);
         if (angle > SEEK_HALF_ANGLE) return Double.POSITIVE_INFINITY;
         HitResult hit = SableCompat.plain(level).clip(new ClipContext(p, tc, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                 CollisionContext.empty()));
