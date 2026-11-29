@@ -50,6 +50,14 @@ public final class SettingsNbt {
             mts.add(m);
         });
         if (!mts.isEmpty()) t.put("MountTargets", mts);
+        if (s.rocketTargets != null) {
+            CompoundTag r = new CompoundTag();
+            byte[] e = new byte[EngageSettings.CATEGORIES];
+            for (int i = 0; i < e.length; i++) e[i] = (byte) (s.rocketTargets.enabled[i] ? 1 : 0);
+            r.putByteArray("Types", e);
+            r.putIntArray("Levels", s.rocketTargets.level.clone());
+            t.put("RocketTargets", r);
+        }
         return t;
     }
 
@@ -103,6 +111,15 @@ public final class SettingsNbt {
             int[] l = m.getIntArray("Levels");
             for (int i = 0; i < Math.min(l.length, EngageSettings.CATEGORIES); i++) mt.level[i] = l[i];
             s.mountTargets.put(m.getLong("Pos"), mt);
+        }
+        if (t.contains("RocketTargets")) {
+            CompoundTag r = t.getCompound("RocketTargets");
+            dev.radarfcs.core.MountTargets rt = dev.radarfcs.core.MountTargets.from(s);
+            byte[] e = r.getByteArray("Types");
+            for (int i = 0; i < Math.min(e.length, EngageSettings.CATEGORIES); i++) rt.enabled[i] = e[i] != 0;
+            int[] l = r.getIntArray("Levels");
+            for (int i = 0; i < Math.min(l.length, EngageSettings.CATEGORIES); i++) rt.level[i] = l[i];
+            s.rocketTargets = rt;
         }
         return s.sanitize();
     }

@@ -83,6 +83,8 @@ dependencies {
     devMods "maven.modrinth:create-big-cannons:${cbc_version}"
     devMods "maven.modrinth:rpl:${rpl_version}"
     devMods "maven.modrinth:create-radars:${radars_runtime_version}"
+    // -PfcsMinimal -PfcsWithEs: минимальный набор + CBC Enchanced Shells (лёгкий клиент для снимков окон ракет)
+    if (project.hasProperty('fcsMinimal') && project.hasProperty('fcsWithEs')) devMods "maven.modrinth:cbc-enchanced-shells-create-big-cannons:${es_runtime_version}"
     if (!project.hasProperty('fcsMinimal')) {
         devMods "maven.modrinth:sable:${sable_version}"
         devMods "maven.modrinth:create-aeronautics:${aeronautics_version}"
@@ -153,6 +155,11 @@ neoForge {
         client {
             client()
             sourceSet = sourceSets.gametest
+            // ./gradlew runClient -PfcsRocketsUi: снимки вкладки «Ракеты» окна вычислителя на титульном экране (без мира)
+            if (project.hasProperty('fcsRocketsUi')) {
+                systemProperty 'radar_fcs.screenshot.rocketsui', 'true'
+                programArguments.addAll('--width', '1280', '--height', '720')
+            }
             // ./gradlew runClient -PfcsScreenshot: зайти в мир fcs_test, построить сцену и сделать скриншоты
             if (project.hasProperty('fcsScreenshot')) {
                 systemProperty 'radar_fcs.screenshot', 'true'

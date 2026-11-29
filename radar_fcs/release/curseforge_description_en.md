@@ -59,7 +59,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships — and e
 - **Heat-seeking rocket nose**: after launch it finds a target of the chosen types ahead (180° field of view horizontally and vertically around the nose) (Sable ships, players, hostile mobs, other entities, shells, rockets — the computer's target types) and steers the rocket to it; the locked target never changes.
 - **Programmable rocket nose**: joins a radar network like a camera (right-click a network link with it) and sends the rocket to the network's selected target — designated on a monitor or chosen by the fire control computer, even beyond gun range. The target is locked at launch and never changes, even if the network drops it.
 - Modes: **automatic launch** when the network has a target of the allowed type (any or one type), **automatic launch only on a target designated by hand** (monitor or Laser Designator), or **launch by redstone**.
-- The computer's **Rockets** tab sets automatic launches: **single** (one rocket per target, time between launches) or **queue** (rockets per queue, delay between rockets, pause between queues).
+- The computer's **Rockets** tab sets automatic launches: **single** (one rocket per target, time between launches) or **queue** (rockets per queue, delay between rockets, pause between queues), plus **own allowed targets for rockets** — like cannons have.
 - The Create Wrench picks a nose up with its settings, and crafting copies a configured nose's settings onto unconfigured ones. Out of fuel, a rocket falls.
 - **Liquid rocket charge** holding a bucket of fuel: longer thrust than powder, depending on the fuel (lava, Diesel Generators, TFMG, Petrochem); filled with a spout, pump or bucket.
 

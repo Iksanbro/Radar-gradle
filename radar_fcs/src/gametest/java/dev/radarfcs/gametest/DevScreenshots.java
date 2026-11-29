@@ -50,6 +50,10 @@ public final class DevScreenshots {
 
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
+        if (Boolean.getBoolean("radar_fcs.screenshot.rocketsui")) {
+            rocketsUi(Minecraft.getInstance());
+            return;
+        }
         if (!Boolean.getBoolean("radar_fcs.screenshot")) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) return;
@@ -467,6 +471,38 @@ public final class DevScreenshots {
         if (tick == 82) server.execute(() -> look(server, Vec3.atCenterOf(base.offset(5, 2, 0)), Vec3.atCenterOf(base.offset(5, 2, 0)).add(-2.4, 1.6, 4.2)));
         if (tick == 120) shot(mc, "noses_ours");
         if (tick == 124) mc.stop();
+    }
+
+    private static int uiTick = -1;
+
+    /**
+     * Вкладка «Ракеты» окна вычислителя (-PfcsRocketsUi, на титульном экране, без мира): очередь и свои цели ракет
+     * (корабли и мобы), затем одиночные и общие цели вычислителя.
+     */
+    private static void rocketsUi(Minecraft mc) {
+        if (mc.level != null || mc.getOverlay() != null) return;
+        if (!(mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) && !(mc.screen instanceof dev.radarfcs.client.FcsSettingsScreen)) return;
+        uiTick++;
+        if (uiTick == 40 || uiTick == 70) {
+            var st = new dev.radarfcs.core.EngageSettings();
+            if (uiTick == 40) {
+                st.rocketMode = dev.radarfcs.core.EngageSettings.RocketMode.QUEUE;
+                st.rocketQueue = 3;
+                st.rocketQueueDelayTicks = 10;
+                st.rocketIntervalTicks = 60;
+                st.rocketTargets = dev.radarfcs.core.MountTargets.from(st);
+                java.util.Arrays.fill(st.rocketTargets.enabled, false);
+                st.rocketTargets.enabled[dev.radarfcs.core.EngageSettings.Category.SHIPS.ordinal()] = true;
+                st.rocketTargets.enabled[dev.radarfcs.core.EngageSettings.Category.MOBS.ordinal()] = true;
+                st.rocketTargets.level[dev.radarfcs.core.EngageSettings.Category.SHIPS.ordinal()] = 4;
+            }
+            var sc = new dev.radarfcs.client.FcsSettingsScreen(BlockPos.ZERO, st, true);          // без мира - напрямую
+            mc.setScreen(sc);
+            sc.showTab(-1);                                                                      // «Ракеты» - последняя
+        }
+        if (uiTick == 60) shot(mc, "rockets_tab_own");
+        if (uiTick == 90) shot(mc, "rockets_tab_common");
+        if (uiTick == 96) mc.stop();
     }
 
     private static void cam(ServerLevel level, BlockPos at, Direction facing, float yaw, float pitch) {

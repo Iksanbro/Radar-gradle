@@ -121,18 +121,34 @@ public final class FcsSettingsScreen extends Screen {
         }
     }
 
-    /** Автопуск ракет программируемыми носами сети: одиночные / очередь, ракет в очереди, время между пусками. */
+    /** Строки вкладки «Ракеты»: режим и время пуска - 3 строки, ниже - свои цели ракет (как у пушки). */
+    private static final int ROCKET_TARGETS_ROW = 3, ROCKET_SECOND_COL = 232, ROCKET_SECOND_FIELD = 376, ROCKET_FIRST_FIELD = 112;
+
+    /**
+     * Автопуск ракет программируемыми носами сети: одиночные / очередь, ракет в очереди и задержка между ними, время
+     * между пусками (пауза между очередями); свои цели ракет - разрешённые типы и уровни (иначе - общие вычислителя).
+     */
     private void rocketsTab(int y) {
-        cycle(left + 190, y, 160, () -> Component.translatable("radar_fcs.gui.rocket." + s.rocketMode.name().toLowerCase(Locale.ROOT)),
+        int y0 = y;
+        boolean queue = s.rocketMode == EngageSettings.RocketMode.QUEUE;
+        Button mode = cycle(left + 190, y, 160, () -> Component.translatable("radar_fcs.gui.rocket." + s.rocketMode.name().toLowerCase(Locale.ROOT)),
                 () -> s.rocketMode = next(s.rocketMode, EngageSettings.RocketMode.values()));
+        mode.setTooltip(Tooltip.create(Component.translatable("radar_fcs.gui.rocket_hint." + s.rocketMode.name().toLowerCase(Locale.ROOT))));
         y += ROW;
-        if (s.rocketMode == EngageSettings.RocketMode.QUEUE) {
-            intNumber(left + 190, y, () -> s.rocketQueue, v -> s.rocketQueue = v, 2, 16, v -> Component.literal(Integer.toString(v)));
-            y += ROW;
-            seconds(left + 190, y, () -> s.rocketQueueDelayTicks, v -> s.rocketQueueDelayTicks = v, 60, true, "radar_fcs.gui.off");
+        if (queue) {
+            // ракет в очереди и задержка между ними - в одной строке (ниже - цели ракет)
+            intNumber(left + ROCKET_FIRST_FIELD, y, () -> s.rocketQueue, v -> s.rocketQueue = v, 2, 16, v -> Component.literal(Integer.toString(v)));
+            seconds(left + ROCKET_SECOND_FIELD, y, () -> s.rocketQueueDelayTicks, v -> s.rocketQueueDelayTicks = v, 60, true, "radar_fcs.gui.off");
             y += ROW;
         }
         seconds(left + 190, y, () -> s.rocketIntervalTicks, v -> s.rocketIntervalTicks = v, 60, true, "radar_fcs.gui.off");
+        y = y0 + ROCKET_TARGETS_ROW * ROW;
+        dev.radarfcs.core.MountTargets own = s.rocketTargets;
+        Button custom = cycle(left + 8, y, W - 16, () -> check(own != null, "radar_fcs.gui.rocket_custom"),
+                () -> s.rocketTargets = own != null ? null : dev.radarfcs.core.MountTargets.from(s));
+        custom.setTooltip(Tooltip.create(Component.translatable(own != null ? "radar_fcs.gui.rocket_targets_hint_own"
+                : "radar_fcs.gui.rocket_targets_hint_common")));
+        targetGrid(y + ROW + HEADER, own, false);
     }
 
     /** Столбцы строки типа цели: переключатель, уровень, скорость от, скорость до. */
@@ -234,7 +250,14 @@ public final class FcsSettingsScreen extends Screen {
             if (own != null) s.mountTargets.remove(key);
             else s.mountTargets.put(key, dev.radarfcs.core.MountTargets.from(s));
         });
-        y += ROW + HEADER;
+        targetGrid(y + ROW + HEADER, own, true);
+    }
+
+    /**
+     * Сетка типов целей (2 столбца по 3): свои - переключатель и уровень (own), иначе - общие настройки вычислителя
+     * серым. interceptGate - снаряды и ракеты серые без мода перехвата (пушки сбивают их только с ним).
+     */
+    private void targetGrid(int y, @org.jetbrains.annotations.Nullable dev.radarfcs.core.MountTargets own, boolean interceptGate) {
         for (Category c : Category.values()) {
             int i = c.ordinal();
             int x = left + 8 + (i % 2) * MOUNT_COL, yy = y + (i / 2) * ROW;
@@ -244,7 +267,7 @@ public final class FcsSettingsScreen extends Screen {
                 cycle(x, yy, MOUNT_TOGGLE_W, () -> check(own.enabled[i], typeKey), () -> own.enabled[i] = !own.enabled[i]);
                 intNumber(x + MOUNT_TOGGLE_W + 2, yy, () -> own.level[i], v -> own.level[i] = v, 1, EngageSettings.MAX_LEVEL,
                         v -> Component.literal(Integer.toString(v)));
-                if (c.intercept() && !interceptAvailable()) {
+                if (interceptGate && c.intercept() && !interceptAvailable()) {
                     for (int k = before; k < renderables.size(); k++) {
                         if (renderables.get(k) instanceof net.minecraft.client.gui.components.AbstractWidget w) {
                             w.active = false;
@@ -444,13 +467,19 @@ public final class FcsSettingsScreen extends Screen {
                 boolean queue = s.rocketMode == EngageSettings.RocketMode.QUEUE;
                 if (queue) {
                     label(g, "radar_fcs.gui.rocket_queue", y);
-                    y += ROW;
-                    label(g, "radar_fcs.gui.rocket_queue_delay", y);
+                    g.drawString(font, Component.translatable("radar_fcs.gui.rocket_queue_delay"), left + ROCKET_SECOND_COL, y, 0xE0E0E0, false);
                     y += ROW;
                 }
                 label(g, queue ? "radar_fcs.gui.rocket_queue_pause" : "radar_fcs.gui.rocket_interval", y);
-                y += ROW;
-                hint(g, "radar_fcs.gui.rocket_hint." + s.rocketMode.name().toLowerCase(Locale.ROOT), y + 6);
+                // столбцы «уровень» над сеткой целей ракет
+                int hy = top + 30 + (ROCKET_TARGETS_ROW + 1) * ROW + 2;
+                for (int c = 0; c < 2; c++) {
+                    g.drawCenteredString(font, Component.translatable("radar_fcs.gui.level"),
+                            left + 8 + c * MOUNT_COL + MOUNT_TOGGLE_W + 2 + 48, hy, 0xA0A0A0);
+                }
+                int ry = top + 30 + (ROCKET_TARGETS_ROW + 1) * ROW + HEADER + 3 * ROW + 4;
+                g.drawWordWrap(font, Component.translatable(s.rocketTargets != null ? "radar_fcs.gui.rocket_targets_short_own"
+                        : "radar_fcs.gui.rocket_targets_short_common").withStyle(ChatFormatting.GRAY), left + 8, ry, W - 184, 0xA0A0A0);
             }
             case FIRE -> {
                 label(g, "radar_fcs.gui.fire_mode", y);

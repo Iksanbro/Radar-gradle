@@ -37,7 +37,8 @@ public final class FcsMod {
         modBus.addListener(dev.radarfcs.net.RocketNosePayloads::register);
         // обучающие сцены Ponder (как в Create) - только на клиенте
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.radarfcs.client.ponder.FcsPonderPlugin.init();
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.radarfcs.client.GunBearingRenderer.init();
+        // подшипник орудия есть только с Create Aeronautics: без него класс рендера (ссылки на его API) не грузить
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient() && dev.radarfcs.compat.Mods.SIMULATED) dev.radarfcs.client.GunBearingRenderer.init();
         // подшипник орудия в виде поворотного подшипника Aeronautics (чёрный, жёлто-чёрная разметка): пакет ресурсов
         // собирается при запуске клиента из ассетов установленного Aeronautics (в наш jar они не копируются)
         modBus.addListener(net.neoforged.neoforge.event.AddPackFindersEvent.class, e -> {

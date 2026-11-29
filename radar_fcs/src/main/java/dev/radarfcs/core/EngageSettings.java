@@ -111,6 +111,11 @@ public final class EngageSettings {
      */
     public final java.util.LinkedHashMap<Long, MountTargets> mountTargets = new java.util.LinkedHashMap<>();
     public static final int MAX_MOUNT_TARGETS = 64;
+    /**
+     * Свои цели ракет (вкладка «Ракеты»): разрешённые типы и уровни для ракет программируемых носов сети вместо общих
+     * настроек вычислителя; null - общие.
+     */
+    @org.jetbrains.annotations.Nullable public MountTargets rocketTargets;
     /** Перехват: какие снаряды и ракеты брать. */
     public Threat threat = Threat.THREATENING;
     /** Перехват: «угрожающий» - проходит ближе стольких блоков от батареи или своей зоны. */
@@ -170,11 +175,24 @@ public final class EngageSettings {
         return s;
     }
 
-    /** Для сенсора: тип цели разрешён, если он разрешён вычислителю или хотя бы одной пушке со своими целями. */
+    /** Настройки выбора цели для ракет: со своими целями ракет (типы и уровни), если они заданы, иначе - эти же. */
+    public EngageSettings forRockets() {
+        if (rocketTargets == null) return this;
+        EngageSettings s = copy();
+        System.arraycopy(rocketTargets.enabled, 0, s.enabled, 0, CATEGORIES);
+        System.arraycopy(rocketTargets.level, 0, s.level, 0, CATEGORIES);
+        return s;
+    }
+
+    /**
+     * Для сенсора: тип цели разрешён, если он разрешён вычислителю, хотя бы одной пушке со своими целями или ракетам
+     * со своими целями.
+     */
     public EngageSettings sensorUnion() {
-        if (mountTargets.isEmpty()) return this;
+        if (mountTargets.isEmpty() && rocketTargets == null) return this;
         EngageSettings s = copy();
         for (MountTargets mt : mountTargets.values()) for (int i = 0; i < CATEGORIES; i++) s.enabled[i] |= mt.enabled[i];
+        if (rocketTargets != null) for (int i = 0; i < CATEGORIES; i++) s.enabled[i] |= rocketTargets.enabled[i];
         return s;
     }
 
@@ -242,6 +260,7 @@ public final class EngageSettings {
         mountTargets.values().removeIf(java.util.Objects::isNull);
         while (mountTargets.size() > MAX_MOUNT_TARGETS) mountTargets.remove(mountTargets.keySet().iterator().next());
         for (MountTargets mt : mountTargets.values()) for (int i = 0; i < CATEGORIES; i++) mt.level[i] = clamp(mt.level[i], 1, MAX_LEVEL);
+        if (rocketTargets != null) for (int i = 0; i < CATEGORIES; i++) rocketTargets.level[i] = clamp(rocketTargets.level[i], 1, MAX_LEVEL);
         return this;
     }
 
@@ -276,6 +295,7 @@ public final class EngageSettings {
         s.threatRadius = threatRadius;
         s.impactFirst = impactFirst;
         mountTargets.forEach((k, v) -> s.mountTargets.put(k, v.copy()));
+        s.rocketTargets = rocketTargets == null ? null : rocketTargets.copy();
         return s;
     }
 

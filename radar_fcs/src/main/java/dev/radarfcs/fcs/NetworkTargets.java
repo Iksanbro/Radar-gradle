@@ -21,6 +21,8 @@ import org.jetbrains.annotations.Nullable;
  * «Выбранная цель сети» (как у моста автопилота): назначенная на мониторе сети (свой радарный - первым, затем
  * Create Radars), иначе цель, которую ведёт или по которой стреляет вычислитель сети, иначе цель, выбранная им для
  * пушек вне их досягаемости, иначе лучшая цель вычислителя по его настройкам (для ракет: они летят дальше пушек).
+ * Цели пушек и лучшая цель - только разрешённых ракетам типов (свои цели ракет на вкладке «Ракеты» вычислителя или
+ * общие); назначенная вручную и белый список - в обход типов, как у пушек.
  * Сведения - из сенсора вычислителя или монитора, который её сопровождает.
  */
 public final class NetworkTargets {
@@ -79,11 +81,12 @@ public final class NetworkTargets {
             if (id != null) break;
         }
         if (id == null && manualOnly) return null;
+        // назначенная вычислителю вручную - в обход типов (как у пушек); цели пушек - только разрешённые ракетам
         if (id == null) for (FireControlBlockEntity f : computers) {
             id = f.currentDesignation();
             if (id != null) break;
             for (MountState m : f.mountStates()) {
-                if (m.targetId != null && (m.status == Status.FIRE || m.status == Status.AIMING)) {
+                if (m.targetId != null && (m.status == Status.FIRE || m.status == Status.AIMING) && rocketAllowed(f, m.targetId)) {
                     id = m.targetId;
                     break;
                 }
@@ -93,17 +96,17 @@ public final class NetworkTargets {
         // цель, выбранная вычислителем для пушек, но вне их досягаемости (ракета летит дальше пушек)
         if (id == null) for (FireControlBlockEntity f : computers) {
             for (MountState m : f.mountStates()) {
-                if (m.targetId != null) {
+                if (m.targetId != null && rocketAllowed(f, m.targetId)) {
                     id = m.targetId;
                     break;
                 }
             }
             if (id != null) break;
         }
-        // пушки цель не взяли (не достают, пушек нет): лучшая цель вычислителя по его настройкам - типы и белый
-        // список, уровни приоритета и режим приоритета (от точки пуска)
+        // пушки цель не взяли (не достают, пушек нет, не тот тип для ракет): лучшая цель вычислителя по настройкам
+        // ракет - свои цели ракет (типы и уровни) или общие, белый список, режим приоритета (от точки пуска)
         if (id == null) for (FireControlBlockEntity f : computers) {
-            EngageSettings s = f.effectiveSettings();
+            EngageSettings s = f.effectiveSettings().forRockets();
             List<Track> pool = new ArrayList<>();
             for (Track t : f.sensor().active()) {
                 if (t.pos == null || f.isDropped(t.id)) continue;
@@ -125,5 +128,13 @@ public final class NetworkTargets {
         if (t == null) for (RadarMonitorBlockEntity m : monitors) if ((t = m.sensor().get(id)) != null) break;
         if (t == null || t.pos == null) return null;
         return new Target(id, EngageSettings.Category.of(t), t.pos, t.vel == null ? Vec.ZERO : t.vel, t.name == null ? "?" : t.name);
+    }
+
+    /** Цель пушки годится ракетам: её тип разрешён ракетам вычислителя (свои цели ракет или общие) или она в белом списке. */
+    static boolean rocketAllowed(FireControlBlockEntity f, String id) {
+        Track t = f.sensor().get(id);
+        if (t == null) return true;
+        EngageSettings s = f.effectiveSettings().forRockets();
+        return TargetLists.matches(s.whitelist, t) || s.enabled(EngageSettings.Category.of(t));
     }
 }

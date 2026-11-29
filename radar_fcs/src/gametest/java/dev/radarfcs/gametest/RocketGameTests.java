@@ -62,6 +62,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_heat_fov") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_heat_delay") public static void b11(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_heat_delay") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_targets") public static void b12(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @AfterBatch(batch = "rocket_targets") public static void a12(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); }
@@ -573,6 +575,55 @@ public class RocketGameTests {
             }
         }
         return out;
+    }
+
+    /**
+     * Свои цели ракет (вкладка «Ракеты» вычислителя): ракетам разрешены только корабли - вычислитель ведёт хаска
+     * пушкой, а программируемый нос на автопуске стоит без цели и не пускает; ракетам разрешили мобов - ракета уходит
+     * и захватывает хаска.
+     */
+    @GameTest(template = ARENA, batch = "rocket_targets", timeoutTicks = 400)
+    public static void rocketTargetsLimitNetworkNose(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        List<NetNoseBlockEntity> noses = salvoSetup(h, st -> {
+            st.rocketTargets = dev.radarfcs.core.MountTargets.from(st);
+            java.util.Arrays.fill(st.rocketTargets.enabled, false);
+            st.rocketTargets.enabled[Category.SHIPS.ordinal()] = true;
+        }, new BlockPos(6, 16, 20));
+        Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(100.5, 14, 30.5), 0, 0));
+        if (noses.size() != 1 || !(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(6, 1, 50))) instanceof FireControlBlockEntity fcs)) {
+            h.fail("setup failed");
+            return;
+        }
+        NetNoseBlockEntity nose = noses.get(0);
+        int[] allowedAt = {-1};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            List<RocketGuidance.Guided> flying = RocketGuidance.guided(h.getLevel());
+            if (allowedAt[0] < 0) {
+                if (!flying.isEmpty()) h.fail("rocket launched at a mob while rockets may take only ships");
+                if (t == 80) {
+                    if (nose.state() != NetNoseBlockEntity.State.NO_TARGET) h.fail("nose is not without a target: " + nose.state());
+                    boolean gunOnHusk = fcs.mountStates().stream().anyMatch(m -> husk.getUUID().toString().equals(m.targetId));
+                    if (!gunOnHusk) h.fail("the computer does not track the husk with its gun");
+                    SettingsGameTests.configure(fcs, st -> st.rocketTargets.enabled[Category.MOBS.ordinal()] = true);
+                    allowedAt[0] = t;
+                }
+                return;
+            }
+            for (RocketGuidance.Guided g : flying) {
+                if (!husk.getUUID().toString().equals(g.lock())) h.fail("rocket locked " + g.lock() + ", not the husk");
+                FcsMod.LOG.info("[radar_fcs test] rocket_targets: ships only - no launch; mobs allowed - launched after {} ticks",
+                        t - allowedAt[0]);
+                g.rocket().discard();
+                h.succeed();
+                return;
+            }
+            if (t > allowedAt[0] + 80) h.fail("no rocket after mobs were allowed: nose " + nose.state());
+        });
     }
 
     /**
