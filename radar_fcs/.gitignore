@@ -5,3 +5,6 @@ runs/
 out/
 *.iml
 .idea/
+
+# кэш Python скриптов devtools
+__pycache__/
