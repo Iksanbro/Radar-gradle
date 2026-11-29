@@ -43,6 +43,13 @@ public final class FcsRegistry {
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, FcsMod.MODID);
     public static final DeferredRegister<DisplaySource> DISPLAY_SOURCES =
             DeferredRegister.create(CreateRegistries.DISPLAY_SOURCE, FcsMod.MODID);
+    public static final net.neoforged.neoforge.registries.DeferredRegister.DataComponents DATA_COMPONENTS =
+            net.neoforged.neoforge.registries.DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, FcsMod.MODID);
+    /** Топливо жидкостного ракетного заряда (в предмете). */
+    public static final DeferredHolder<net.minecraft.core.component.DataComponentType<?>,
+            net.minecraft.core.component.DataComponentType<net.neoforged.neoforge.fluids.SimpleFluidContent>> ROCKET_FUEL =
+            DATA_COMPONENTS.registerComponentType("rocket_fuel", b -> b.persistent(net.neoforged.neoforge.fluids.SimpleFluidContent.CODEC)
+                    .networkSynchronized(net.neoforged.neoforge.fluids.SimpleFluidContent.STREAM_CODEC));
     /** Особые рецепты (копирование настроек носов ракет - только с CBC Enchanced Shells). */
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, FcsMod.MODID);
@@ -174,6 +181,7 @@ public final class FcsRegistry {
                         if (dev.radarfcs.compat.Mods.ENHANCED_SHELLS) {
                             out.accept(dev.radarfcs.compat.rocket.RocketNoses.HEAT_ITEM.get());
                             out.accept(dev.radarfcs.compat.rocket.RocketNoses.NET_ITEM.get());
+                            out.accept(dev.radarfcs.compat.rocket.RocketNoses.LIQUID_ITEM.get());
                         }
                     })
                     .build());
@@ -194,6 +202,7 @@ public final class FcsRegistry {
         TABS.register(bus);
         DISPLAY_SOURCES.register(bus);
         RECIPE_SERIALIZERS.register(bus);
+        DATA_COMPONENTS.register(bus);
     }
 
     /** Приём электричества (FE) блоками мода. */
@@ -204,6 +213,14 @@ public final class FcsRegistry {
         event.registerBlockEntity(cap, RADAR_MONITOR_BE.get(), (be, side) -> be.energy());
         event.registerBlockEntity(cap, IFF_BE.get(), (be, side) -> be.energy());
         event.registerBlockEntity(cap, CAMERA_MONITOR_BE.get(), (be, side) -> be.energy());
+        // жидкостный ракетный заряд: помпа и трубы (блок), дозатор и вёдра (предмет)
+        if (dev.radarfcs.compat.Mods.ENHANCED_SHELLS) {
+            event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                    dev.radarfcs.compat.rocket.RocketNoses.LIQUID_BE.get(), (be, side) -> be.tank());
+            event.registerItem(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM,
+                    (stack, ctx) -> new dev.radarfcs.compat.rocket.LiquidChargeItem.Handler(stack),
+                    dev.radarfcs.compat.rocket.RocketNoses.LIQUID_ITEM.get());
+        }
     }
 
     private static BlockBehaviour.Properties metal(MapColor color, float strength) {

@@ -1,0 +1,69 @@
+{
+  "variants": {
+    "axis=x,level=0": {
+      "model": "radar_fcs:block/liquid_rocket_charge_0",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,level=1": {
+      "model": "radar_fcs:block/liquid_rocket_charge_1",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,level=2": {
+      "model": "radar_fcs:block/liquid_rocket_charge_2",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,level=3": {
+      "model": "radar_fcs:block/liquid_rocket_charge_3",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,level=4": {
+      "model": "radar_fcs:block/liquid_rocket_charge_4",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,level=0": {
+      "model": "radar_fcs:block/liquid_rocket_charge_0"
+    },
+    "axis=y,level=1": {
+      "model": "radar_fcs:block/liquid_rocket_charge_1"
+    },
+    "axis=y,level=2": {
+      "model": "radar_fcs:block/liquid_rocket_charge_2"
+    },
+    "axis=y,level=3": {
+      "model": "radar_fcs:block/liquid_rocket_charge_3"
+    },
+    "axis=y,level=4": {
+      "model": "radar_fcs:block/liquid_rocket_charge_4"
+    },
+    "axis=z,level=0": {
+      "model": "radar_fcs:block/liquid_rocket_charge_0",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,level=1": {
+      "model": "radar_fcs:block/liquid_rocket_charge_1",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,level=2": {
+      "model": "radar_fcs:block/liquid_rocket_charge_2",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,level=3": {
+      "model": "radar_fcs:block/liquid_rocket_charge_3",
+      "x": 90,
+      "y": 180
+    },
+    "axis=z,level=4": {
+      "model": "radar_fcs:block/liquid_rocket_charge_4",
+      "x": 90,
+      "y": 180
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "createbigcannons:block/powder_charge",
+  "textures": {
+    "0": "radar_fcs:block/liquid_rocket_charge_4",
+    "1": "radar_fcs:block/liquid_rocket_charge_top",
+    "particle": "radar_fcs:block/liquid_rocket_charge_top"
+  }
+}

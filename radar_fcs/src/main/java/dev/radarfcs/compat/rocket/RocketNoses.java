@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 /**
- * Регистрация носов ракет. Вызывается из {@link FcsRegistry} только при установленном CBC Enchanced Shells: без него
+ * Регистрация носов ракет и жидкостного ракетного заряда. Вызывается из {@link FcsRegistry} только при установленном CBC Enchanced Shells: без него
  * носов нет - ни блоков, ни предметов, ни рецептов (ракеты - из этого мода).
  */
 public final class RocketNoses {
@@ -24,6 +24,9 @@ public final class RocketNoses {
     public static DeferredBlock<NetNoseBlock> NET;
     public static DeferredItem<NetNoseItem> NET_ITEM;
     public static DeferredHolder<BlockEntityType<?>, BlockEntityType<NetNoseBlockEntity>> NET_BE;
+    public static DeferredBlock<LiquidChargeBlock> LIQUID;
+    public static DeferredItem<LiquidChargeItem> LIQUID_ITEM;
+    public static DeferredHolder<BlockEntityType<?>, BlockEntityType<LiquidChargeBlockEntity>> LIQUID_BE;
     /** Копирование настроек носа крафтом. */
     public static DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<NoseCopyRecipe>> COPY;
 
@@ -43,6 +46,12 @@ public final class RocketNoses {
         NET_ITEM = FcsRegistry.ITEMS.register("network_nose", () -> new NetNoseItem(NET.get(), new Item.Properties()));
         NET_BE = FcsRegistry.BLOCK_ENTITIES.register("network_nose",
                 () -> BlockEntityType.Builder.of((pos, state) -> new NetNoseBlockEntity(NET_BE.get(), pos, state), NET.get()).build(null));
+        // жидкостный ракетный заряд: бак 1 ведро в форме порохового заряда CBC (металл, не горит)
+        LIQUID = FcsRegistry.BLOCKS.register("liquid_rocket_charge", () -> new LiquidChargeBlock(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(1.5f, 4.0f).sound(SoundType.COPPER).noOcclusion()));
+        LIQUID_ITEM = FcsRegistry.ITEMS.register("liquid_rocket_charge", () -> new LiquidChargeItem(LIQUID.get(), new Item.Properties()));
+        LIQUID_BE = FcsRegistry.BLOCK_ENTITIES.register("liquid_rocket_charge",
+                () -> BlockEntityType.Builder.of((pos, state) -> new LiquidChargeBlockEntity(LIQUID_BE.get(), pos, state), LIQUID.get()).build(null));
         COPY = FcsRegistry.RECIPE_SERIALIZERS.register("rocket_nose_copy", () -> new SimpleCraftingRecipeSerializer<>(NoseCopyRecipe::new));
     }
 }

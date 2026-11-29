@@ -1,0 +1,29 @@
+{
+  "parent": "radar_fcs:block/liquid_rocket_charge_0",
+  "overrides": [
+    {
+      "predicate": {
+        "radar_fcs:fuel": 0.001
+      },
+      "model": "radar_fcs:block/liquid_rocket_charge_1"
+    },
+    {
+      "predicate": {
+        "radar_fcs:fuel": 0.26
+      },
+      "model": "radar_fcs:block/liquid_rocket_charge_2"
+    },
+    {
+      "predicate": {
+        "radar_fcs:fuel": 0.51
+      },
+      "model": "radar_fcs:block/liquid_rocket_charge_3"
+    },
+    {
+      "predicate": {
+        "radar_fcs:fuel": 0.76
+      },
+      "model": "radar_fcs:block/liquid_rocket_charge_4"
+    }
+  ]
+}

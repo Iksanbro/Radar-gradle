@@ -1182,3 +1182,36 @@
    цель ракета на свой корабль не переключается. Тест `heatSeekerForgetsOwnShipAfterTwoSeconds` (ракета с 3 зарядами
    с площадки на высоте 40, в данные пуска рефлексией подставлен корабль впереди - как нос на корабле): до 40 тиков
    захвата нет, на 41-м - свой корабль; с защитой навсегда - без захвата врезается в корабль.
+80. (1.2-Test; «сделай свои жидкостные ракетные заряды (вмещает 1 ведро), которые будут давать время полёта в
+   зависимости от топлива (лава и топливо из TFMG, Diesel Generators и Petrochem); эффективность - по сложности получения
+   (лава минимально, Diesel Generators средне, TFMG и Petrochem средне-максимально); текстуры максимально схожие с
+   оригиналом, заправка через дозатор (предмет на депо/конвейере) или помпу (в мире)»).
+   - `compat/rocket/LiquidChargeBlock` наследует `PowderChargeBlock` CBC: площадка ES (`RocketBaseBlock.tryLaunch`)
+     считает зарядом только его (до 3, по 30 тиков тяги). Свойства пороха выключены: `canBeLoaded` = false, `useItemOn`
+     - только жидкость (`FluidUtil.interactWithFluidHandler`, без поджога), `onProjectileHit`/`onCaughtFire`/
+     `createbigcannons$onBlockExplode` - пусто, горючесть 0. Состояние `LEVEL` 0..4 - окошко (`levelOf`).
+   - `LiquidChargeBlockEntity`: `FluidTank` 1000 мБ с валидатором `RocketFuels::accepts`, `Capabilities.FluidHandler.BLOCK`
+     (помпа, трубы), топливо в предмете - компонент `radar_fcs:rocket_fuel` (`SimpleFluidContent`, `FcsRegistry.DATA_COMPONENTS`),
+     таблица добычи копирует его (ключ Create - `IWrenchable` пороха), очки инженера.
+   - `LiquidChargeItem.Handler` (`FluidHandlerItemStack`, `Capabilities.FluidHandler.ITEM`): дозатор Create проверяет
+     стопку целиком (`GenericItemFilling.getRequiredAmountForItem` - `fill` SIMULATE), а заливает отделённый предмет -
+     для стопки SIMULATE считается на один заряд, EXECUTE - 0 (без размножения топлива). Модель предмета по уровню -
+     свойство `radar_fcs:fuel` (`FcsClient.clientSetup`, `ItemProperties`).
+   - Тяга: `LiquidChargeBlock.onRemove` (площадка ставит воздух на заряды перед появлением ракеты) -
+     `LiquidCharges.noteRemoved` (позиция, тик, тики тяги); `LiquidCharges.onJoin` для `RocketEntity`: заряды на оси
+     площадки (ракета появляется в блоке площадки, `getLaunchDirection`), тяга = 30 x (пороховые = `getThrustTotal`/30 -
+     жидкостные) + сумма жидкостных; поля `thrustTicksTotal` и `THRUST_REMAINING` рефлексией (одинаковы в ES 1.2.2 и
+     1.5.1; не вышло - заряды как пороховые, предупреждение в лог).
+   - `RocketFuels`: тики на 1000 мБ по ID жидкости (без «flowing_»), лава 20; Diesel Generators 25-45; TFMG 30-70;
+     Petrochem 30-70 (ID проверены по ресурсам модов: TFMG 1.2.0, Diesel Generators 1.3.16, Petrochem 1.3.3); иначе
+     общие теги `c:` (керосин 60 ... нефть 25); тег `minecraft:lava` не используется (Petrochem кладёт в него серную кислоту).
+   - Вид: модель порохового заряда CBC по ссылке (`parent: createbigcannons:block/powder_charge`, ассеты CBC -
+     CC BY-NC-SA, не копируются) со своими текстурами `devtools/liquid_charge_textures.py` (светлый бак в тон пороховому
+     заряду, окошко 5 уровней, крышка с горловиной; `--preview` - рядом с пороховым зарядом из кэша Gradle).
+     Крафт: пустой пороховой заряд CBC + 4 медных листа Create (с условием ES).
+   - Тесты `LiquidChargeGameTests`: `spoutFillsLiquidCharge` (дозатор над депо - лава 1000 мБ за 25 тиков, вода - нет),
+     `pumpFillsLiquidChargeInWorld` (ёмкость блока: вода 0, лава 400 - уровень 2, перелив не берёт, сломанный - с
+     топливом; помпа Create 64 об/мин от шестерни из бака Create - 1000 мБ за 54 тика), `liquidChargesSetRocketThrust`
+     (лава 1000 - 20 тиков, лава 500 + порох - 40, пустой + порох - 30; с модами топлива - дизель TFMG + очищенный керосин
+     Petrochem + биодизель Diesel Generators - 165). Моды топлива в тестах: `-PfcsExtraMods` с их jar'ами и
+     `-Pneo_version=21.1.230` (Petrochem требует NeoForge 21.1.230+).

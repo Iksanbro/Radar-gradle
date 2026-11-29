@@ -40,6 +40,10 @@
     {
       "id": "radar_fcs:network_nose",
       "required": false
+    },
+    {
+      "id": "radar_fcs:liquid_rocket_charge",
+      "required": false
     }
   ]
 }

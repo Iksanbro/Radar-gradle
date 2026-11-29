@@ -26,6 +26,17 @@ public final class FcsClient {
                 ? state.getValue(IffTransponderBlock.CHANNEL).getTextureDiffuseColor() : -1, FcsRegistry.IFF_TRANSPONDER.get());
     }
 
+    /** Жидкостный ракетный заряд: уровень топлива в окошке и у предмета (модели по {@code radar_fcs:fuel}). */
+    @SubscribeEvent
+    public static void clientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        if (!dev.radarfcs.compat.Mods.ENHANCED_SHELLS) return;
+        event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(
+                dev.radarfcs.compat.rocket.RocketNoses.LIQUID_ITEM.get(),
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "fuel"),
+                (stack, level, entity, seed) -> dev.radarfcs.compat.rocket.LiquidChargeItem.fuel(stack).getAmount()
+                        / (float) dev.radarfcs.compat.rocket.RocketFuels.CAPACITY));
+    }
+
     @SubscribeEvent
     public static void itemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, tint) -> tint == 0 ? DyeColor.WHITE.getTextureDiffuseColor() : -1, FcsRegistry.IFF_TRANSPONDER_ITEM.get());

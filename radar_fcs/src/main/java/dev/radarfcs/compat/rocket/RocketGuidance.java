@@ -116,6 +116,7 @@ public final class RocketGuidance {
     private RocketGuidance() {}
 
     public static void init() {
+        LiquidCharges.register();                                       // тяга жидкостных зарядов - при появлении ракеты
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, RocketGuidance::onJoin);
         NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, RocketGuidance::onTick);
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> {

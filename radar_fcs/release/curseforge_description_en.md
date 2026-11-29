@@ -61,6 +61,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships — and e
 - Modes: **automatic launch** when the network has a target of the allowed type (any or one type), **automatic launch only on a target designated by hand** (monitor or Laser Designator), or **launch by redstone**.
 - The computer's **Rockets** tab sets automatic launches: **single** (one rocket per target, time between launches) or **queue** (rockets per queue, delay between rockets, pause between queues).
 - The Create Wrench picks a nose up with its settings, and crafting copies a configured nose's settings onto unconfigured ones. Out of fuel, a rocket falls.
+- **Liquid rocket charge** holding a bucket of fuel: longer thrust than powder, depending on the fuel (lava, Diesel Generators, TFMG, Petrochem); filled with a spout, pump or bucket.
 
 ### 💥 Shell & rocket interception (requires CBC Interception)
 - Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
@@ -92,7 +93,8 @@ Done — the battery will engage hostile mobs and other targets you allow. Hold 
 - **Create Aeronautics / Sable** — ships as targets, transponders on ships, custom turrets on Swivel Bearings and Gun Bearings
 - **CBC Interception** — shooting down shells and rockets
 - **Create: Flight Control** — the Autopilot Bridge, Docking Controller and Orbit Beacon (0.8.3+; docking also needs Create Aeronautics)
-- **CBC Enchanced Shells** — heat-seeking and programmable rocket noses (tested 1.2.2 and 1.5.1)
+- **CBC Enchanced Shells** — heat-seeking and programmable rocket noses, liquid rocket charge (tested 1.2.2 and 1.5.1)
+- **Create: The Factory Must Grow**, **Create: Diesel Generators**, **Create: Petrochem** — fuels for the liquid rocket charge
 - **CBC Advanced Technologies** — rifled barrels, heavy/twin autocannons, rockets (its reworked cannon physics is taken into account)
 - **CBC Neo Warfare** — rotary and medium cannons
 - **CBC: Firepower Components** — compact mounts
