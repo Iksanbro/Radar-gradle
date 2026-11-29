@@ -32,7 +32,7 @@ def lerp(a, b, t):
 
 
 # оружейная сталь, синевато-серая (свои значения): блик, светлая, основная, тень, шов
-HI, LIGHT, MID, SHADE, SEAM = (138, 144, 158), (120, 126, 140), (102, 108, 122), (80, 86, 100), (34, 36, 44)
+HI, LIGHT, MID, SHADE, SEAM = (120, 126, 134), (102, 108, 116), (84, 90, 98), (60, 65, 73), (28, 30, 36)
 
 
 def grain(x, y):
@@ -71,7 +71,7 @@ def body(img, band, band_lo):
     for x in range(1, W, 3):                         # заклёпки
         px(img, x, 20, lerp(SHADE, SEAM, 0.75))
         px(img, x, 19, lerp(MID, HI, 0.4))
-    steel_rows(img, 24, 26, LIGHT, MID, 0.03)        # верх ступеней (кольца) и дно
+    steel_rows(img, 24, 26, MID, SHADE, 0.04)        # верх ступеней (кольца) и дно
 
 
 def heat_seeker():
@@ -83,7 +83,7 @@ def heat_seeker():
             c = lerp((40, 20, 24), (118, 36, 22), y / 5)
             c = lerp(c, (180, 70, 30), max(0.0, 0.35 - abs(x - 7.5) / 20) * (y / 5))
             px(img, x, y, c)
-    px(img, 6, 3, (196, 132, 108))                    # блик на стекле
+    px(img, 6, 3, (176, 112, 92))                     # блик на стекле
     px(img, 7, 2, (120, 70, 66))
     return img
 
@@ -132,6 +132,62 @@ def side_view(model, skin, scale=12):
     return im
 
 
+def warp(img, tex, rect, o, du, dv, shade):
+    """Прямоугольник rect обшивки (u0, v0, u1, v1 в единицах 0..16) - на параллелограмм экрана: o + a*du + b*dv."""
+    u0, v0, u1, v1 = rect
+    sx0, sy0 = u0 * tex.width / 16, v0 * tex.height / 16
+    sw, sh = (u1 - u0) * tex.width / 16, (v1 - v0) * tex.height / 16
+    det = du[0] * dv[1] - dv[0] * du[1]
+    if abs(det) < 1e-9 or sw == 0 or sh == 0:
+        return
+    ia, ib, id_, ie = dv[1] / det, -dv[0] / det, -du[1] / det, du[0] / det
+    # экран (x, y) -> (a, b) -> текстура (sx0 + a*sw, sy0 + b*sh)
+    A, B = ia * sw, ib * sw
+    C = sx0 - (ia * o[0] + ib * o[1]) * sw
+    D, E = id_ * sh, ie * sh
+    F = sy0 - (id_ * o[0] + ie * o[1]) * sh
+    part = tex.transform(img.size, Image.AFFINE, (A, B, C, D, E, F), resample=Image.NEAREST, fillcolor=(0, 0, 0, 0))
+    mask = Image.new('L', img.size, 0)
+    from PIL import ImageDraw
+    ImageDraw.Draw(mask).polygon([o, (o[0] + du[0], o[1] + du[1]), (o[0] + du[0] + dv[0], o[1] + du[1] + dv[1]),
+                                  (o[0] + dv[0], o[1] + dv[1])], fill=255)
+    r, g, b_, al = part.split()
+    f = lambda v: int(v * shade)
+    part = Image.merge('RGBA', (r.point(f), g.point(f), b_.point(f), al))
+    img.paste(part, (0, 0), Image.composite(part.split()[3], Image.new('L', img.size, 0), mask))
+
+
+def iso_view(model, skin, scale=11):
+    """Изометрия (как предмет в инвентаре): видны верх, южная и восточная грани; освещение граней как в игре."""
+    c30, s30 = 0.8660254, 0.5
+    size = int(40 * scale)
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    cx, cy = size / 2, size * 0.78
+
+    def scr(x, y, z):
+        return (cx + (x - z) * c30 * scale, cy + ((x + z) * s30 - y) * scale - 8 * scale * s30 * 2)
+
+    for e in sorted(model['elements'], key=lambda e: e['from'][1]):
+        (x0, y0, z0), (x1, y1, z1) = e['from'], e['to']
+        f = e['faces']
+        # южная грань (z1): u - на восток, v - вниз
+        if 'south' in f:
+            o = scr(x0, y1, z1)
+            warp(img, skin, f['south']['uv'], o, sub(scr(x1, y1, z1), o), sub(scr(x0, y0, z1), o), 0.8)
+        # восточная грань (x1): u - на север, v - вниз
+        if 'east' in f:
+            o = scr(x1, y1, z1)
+            warp(img, skin, f['east']['uv'], o, sub(scr(x1, y1, z0), o), sub(scr(x1, y0, z1), o), 0.6)
+        if 'up' in f:
+            o = scr(x0, y1, z0)
+            warp(img, skin, f['up']['uv'], o, sub(scr(x1, y1, z0), o), sub(scr(x0, y1, z1), o), 1.0)
+    return img.crop(img.getbbox())
+
+
+def sub(a, b):
+    return (a[0] - b[0], a[1] - b[1])
+
+
 def preview(path):
     jar = es_jar()
     if jar is None:
@@ -143,7 +199,7 @@ def preview(path):
     skins = [Image.open(BytesIO(z.read(base + 'textures/block/' + n + '.png'))).convert('RGBA')
              for n in ('nose_cone_steel', 'guided_nose_cone')]
     skins += [heat_seeker(), network_nose()]
-    views = [side_view(model, s) for s in skins]
+    views = [side_view(model, s) for s in skins] + [iso_view(model, s) for s in skins]
     sheet = Image.new('RGBA', (sum(v.width for v in views) + 20 * (len(views) + 1), max(v.height for v in views) + 40),
                       (60, 66, 76, 255))
     x = 20
