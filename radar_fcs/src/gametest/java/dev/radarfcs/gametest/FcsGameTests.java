@@ -616,6 +616,11 @@ public class FcsGameTests {
             }
             FcsMod.LOG.info("[radar_fcs test] {} t={} targets={} tracks={}{}", name, t, be.sensor().active().size(),
                     be.sensor().all().size(), sb);
+            if (be.sensor().all().size() > 1 && t % (period * 4) == 0) {
+                for (dev.radarfcs.core.Track tr : be.sensor().all()) {
+                    FcsMod.LOG.info("[radar_fcs test] {}   track {} {} {} {} at {}", name, tr.kind, tr.typeId, tr.name, tr.id, tr.pos);
+                }
+            }
         });
     }
 
