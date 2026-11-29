@@ -124,7 +124,8 @@ public class LiquidChargeGameTests {
 
     /**
      * Помпа Create (64 об/мин, от шестерни) перекачивает лаву из бака Create в заряд, стоящий в мире; ёмкость блока
-     * берёт только топливо и не больше 1000 мБ, сломанный заряд падает с топливом.
+     * берёт только топливо и не больше 1000 мБ, сломанный заряд падает с топливом; в большую пушку CBC заряд не
+     * заряжается (ракетный, не пороховой).
      */
     @GameTest(template = ARENA, batch = "liquid_pump", timeoutTicks = 500)
     public static void pumpFillsLiquidChargeInWorld(GameTestHelper h) {
@@ -147,6 +148,17 @@ public class LiquidChargeGameTests {
         if (h.getBlockState(probe).getValue(LiquidChargeBlock.LEVEL) != 2) h.fail("400 mB is not level 2: " + h.getBlockState(probe));
         if (cap.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.EXECUTE) != 600) h.fail("charge overfilled");
         if (h.getBlockState(probe).getValue(LiquidChargeBlock.LEVEL) != 4) h.fail("full charge is not level 4");
+        // ракетный, не пороховой: большая пушка CBC (заряжатель, казённые части) его не берёт, пороховой - берёт
+        var cannonInfo = new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(BlockPos.ZERO,
+                charge.setValue(BlockStateProperties.AXIS, Direction.Axis.X), null);
+        var powderInfo = new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(BlockPos.ZERO,
+                block("createbigcannons:powder_charge").defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.X), null);
+        if (rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity.isValidMunitionState(Direction.Axis.X, cannonInfo)) {
+            h.fail("liquid rocket charge can be loaded into a big cannon");
+        }
+        if (!rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity.isValidMunitionState(Direction.Axis.X, powderInfo)) {
+            h.fail("control: powder charge is not loadable");
+        }
         List<ItemStack> drops = Block.getDrops(h.getBlockState(probe), h.getLevel(), h.absolutePos(probe), h.getLevel().getBlockEntity(h.absolutePos(probe)));
         if (drops.size() != 1 || LiquidChargeItem.fuel(drops.get(0)).getAmount() != 1000) h.fail("broken charge does not keep its fuel: " + drops);
 

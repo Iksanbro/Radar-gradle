@@ -8,20 +8,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "combat",
   "pattern": [
-    " C ",
-    "CEC",
-    " C "
+    "ISI",
+    "IPI",
+    "ISI"
   ],
   "key": {
-    "C": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
       "item": "create:copper_sheet"
     },
-    "E": {
-      "item": "createbigcannons:empty_powder_charge"
+    "P": {
+      "item": "create:fluid_pipe"
     }
   },
   "result": {
     "id": "radar_fcs:liquid_rocket_charge",
-    "count": 1
+    "count": 3
   }
 }

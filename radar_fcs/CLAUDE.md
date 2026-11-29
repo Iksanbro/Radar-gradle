@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет - п. 73-80).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет - п. 73-81).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -163,7 +163,8 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `RocketGameTests`, `CopyGameTests` (ключ, крафт, схематика). Схематики Create: передатчики, камера, носы -
   `PartialSafeNBT.writeSafe` (только сеть и настройки). Модели носов - геометрия носа ES по ссылке
   (`parent: cbc_enhanced_shells:block/nose_cone_base`) + своя обшивка 16x32 (`devtools/rocket_nose_textures.py`).
-  Жидкостный ракетный заряд: `LiquidChargeBlock` (наследник `PowderChargeBlock` CBC - иначе площадка ES его не берёт),
+  Жидкостный ракетный заряд (аналог фюзеляжа ES, только ракетный - `canBeLoaded` = false, текстуры под фюзеляж):
+  `LiquidChargeBlock` (наследник `PowderChargeBlock` CBC, как фюзеляж ES - иначе площадка ES его не берёт),
   `LiquidChargeBlockEntity` (бак 1000 мБ), `LiquidChargeItem` (+ `Handler` для дозатора), `RocketFuels` (тики тяги по
   топливу), `LiquidCharges` (тяга ракеты при появлении, рефлексией); тесты `LiquidChargeGameTests`. Dev: ES 1.2.2 (с FPC 0.4.4), свежий - `-Pes_runtime_version=1.5.1 -PfcsNoFpc`.
 - `block/`, `registry/`, `client/FcsClient` (цвет транспондера).
