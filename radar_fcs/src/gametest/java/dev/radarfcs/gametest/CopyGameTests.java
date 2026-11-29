@@ -102,7 +102,7 @@ public class CopyGameTests {
         }
         nn.setNetwork(net);
         nn.apply(NetNoseBlockEntity.Mode.AUTO_DESIGNATED, Category.SHIPS.ordinal());
-        hn.setCategories(ships);
+        hn.setSettings(ships, 30);                                       // тепловизор - через 1.5 с
 
         // 1. ключ: нос - в инвентарь с настройками
         ItemStack netItem = wrench(h, netPos, RocketNoses.NET_ITEM.get());
@@ -112,7 +112,7 @@ public class CopyGameTests {
         if (!"AUTO_DESIGNATED".equals(nd.getString("Mode")) || nd.getInt("Trigger") != Category.SHIPS.ordinal()) {
             h.fail("wrenched network nose lost its mode: " + nd);
         }
-        if (hd.getInt("Targets") != ships) h.fail("wrenched heat seeker lost its targets: " + hd);
+        if (hd.getInt("Targets") != ships || hd.getInt("SeekDelay") != 30) h.fail("wrenched heat seeker lost its settings: " + hd);
 
         // 2. крафт: настроенный + 2 ненастроенных
         ItemStack blankNet = new ItemStack(RocketNoses.NET_ITEM.get());
@@ -238,15 +238,15 @@ public class CopyGameTests {
             }
             nose.setNetwork(radar);
             nose.apply(NetNoseBlockEntity.Mode.AUTO, -1);
-            heat.setCategories(HeatNoseBlockEntity.bit(Category.SHIPS));
+            heat.setSettings(HeatNoseBlockEntity.bit(Category.SHIPS), 30);
             if (!(print(h, noseAt, new BlockPos(16, 1, 10)) instanceof NetNoseBlockEntity nose2) || !radar.equals(nose2.network())
                     || nose2.mode() != NetNoseBlockEntity.Mode.AUTO) {
                 h.fail("printed network nose lost its network or mode");
                 return;
             }
             if (!(print(h, new BlockPos(20, 1, 4), new BlockPos(20, 1, 10)) instanceof HeatNoseBlockEntity heat2)
-                    || heat2.categories() != HeatNoseBlockEntity.bit(Category.SHIPS)) {
-                h.fail("printed heat seeker lost its targets");
+                    || heat2.categories() != HeatNoseBlockEntity.bit(Category.SHIPS) || heat2.seekDelay() != 30) {
+                h.fail("printed heat seeker lost its settings");
                 return;
             }
         }

@@ -27,10 +27,11 @@ public final class RocketNosePayloads {
 
     private RocketNosePayloads() {}
 
-    public record OpenHeat(BlockPos pos, int mask) implements CustomPacketPayload {
+    /** Тепловая головка: типы целей и задержка включения тепловизора (тиков). */
+    public record OpenHeat(BlockPos pos, int mask, int delay) implements CustomPacketPayload {
         public static final Type<OpenHeat> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "heat_nose_open"));
         public static final StreamCodec<ByteBuf, OpenHeat> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, OpenHeat::pos, ByteBufCodecs.VAR_INT, OpenHeat::mask, OpenHeat::new);
+                BlockPos.STREAM_CODEC, OpenHeat::pos, ByteBufCodecs.VAR_INT, OpenHeat::mask, ByteBufCodecs.VAR_INT, OpenHeat::delay, OpenHeat::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -38,10 +39,10 @@ public final class RocketNosePayloads {
         }
     }
 
-    public record SaveHeat(BlockPos pos, int mask) implements CustomPacketPayload {
+    public record SaveHeat(BlockPos pos, int mask, int delay) implements CustomPacketPayload {
         public static final Type<SaveHeat> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "heat_nose_save"));
         public static final StreamCodec<ByteBuf, SaveHeat> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, SaveHeat::pos, ByteBufCodecs.VAR_INT, SaveHeat::mask, SaveHeat::new);
+                BlockPos.STREAM_CODEC, SaveHeat::pos, ByteBufCodecs.VAR_INT, SaveHeat::mask, ByteBufCodecs.VAR_INT, SaveHeat::delay, SaveHeat::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -74,7 +75,7 @@ public final class RocketNosePayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var r = event.registrar("1");
+        var r = event.registrar("2");
         r.playToClient(OpenHeat.TYPE, OpenHeat.CODEC, (p, ctx) -> ctx.enqueueWork(() -> dev.radarfcs.client.FcsClientHooks.openHeatNose(p)));
         r.playToClient(OpenNet.TYPE, OpenNet.CODEC, (p, ctx) -> ctx.enqueueWork(() -> dev.radarfcs.client.FcsClientHooks.openNetNose(p)));
         r.playToServer(SaveHeat.TYPE, SaveHeat.CODEC, RocketNosePayloads::handleHeat);
@@ -82,7 +83,7 @@ public final class RocketNosePayloads {
     }
 
     public static void openHeat(ServerPlayer sp, HeatNoseBlockEntity be) {
-        PacketDistributor.sendToPlayer(sp, new OpenHeat(be.getBlockPos(), be.categories()));
+        PacketDistributor.sendToPlayer(sp, new OpenHeat(be.getBlockPos(), be.categories(), be.seekDelay()));
     }
 
     public static void openNet(ServerPlayer sp, NetNoseBlockEntity be) {
@@ -100,7 +101,7 @@ public final class RocketNosePayloads {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || !near(sp, p.pos())) return;
             if (!(sp.level().getBlockEntity(p.pos()) instanceof HeatNoseBlockEntity be)) return;
-            be.setCategories(p.mask());
+            be.setSettings(p.mask(), p.delay());
             sp.displayClientMessage(Component.translatable("radar_fcs.rocket_nose.saved").withStyle(ChatFormatting.GREEN), true);
         });
     }

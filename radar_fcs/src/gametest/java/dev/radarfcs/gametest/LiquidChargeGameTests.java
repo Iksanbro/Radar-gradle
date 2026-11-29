@@ -5,6 +5,7 @@ import dev.radarfcs.compat.Mods;
 import dev.radarfcs.compat.rocket.LiquidChargeBlock;
 import dev.radarfcs.compat.rocket.LiquidChargeBlockEntity;
 import dev.radarfcs.compat.rocket.LiquidChargeItem;
+import dev.radarfcs.compat.rocket.LiquidCharges;
 import dev.radarfcs.compat.rocket.RocketFuels;
 import dev.radarfcs.compat.rocket.RocketNoses;
 import java.util.LinkedHashMap;
@@ -17,6 +18,7 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -203,6 +205,62 @@ public class LiquidChargeGameTests {
         });
     }
 
+    /**
+     * Пушка схематик Create: заряд с лавой требует заряд с лавой не меньше 1000 мБ (пустой, с 500 мБ - нет), пустой -
+     * только пустой; напечатанный заряд - с топливом схематики и уровнем в окошке.
+     */
+    @GameTest(template = ARENA, batch = "liquid_spout", timeoutTicks = 100)
+    public static void liquidChargeInSchematics(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        ServerLevel level = h.getLevel();
+        BlockState charge = RocketNoses.LIQUID.get().defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.Y);
+        BlockPos full = new BlockPos(14, 1, 4), empty = new BlockPos(16, 1, 4), printed = new BlockPos(14, 1, 8), printedEmpty = new BlockPos(16, 1, 8);
+        h.setBlock(full, charge);
+        h.setBlock(empty, charge);
+        if (!(level.getBlockEntity(h.absolutePos(full)) instanceof LiquidChargeBlockEntity be)) {
+            h.fail("charge not placed");
+            return;
+        }
+        be.tank().fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.EXECUTE);
+        ItemStack lava1000 = LiquidCharges.itemWith(new FluidStack(Fluids.LAVA, 1000)), lava500 = LiquidCharges.itemWith(new FluidStack(Fluids.LAVA, 500));
+        ItemStack blank = new ItemStack(RocketNoses.LIQUID_ITEM.get());
+        var req = com.simibubi.create.content.schematics.requirement.ItemRequirement.of(h.getBlockState(full), be).getRequiredItems();
+        if (req.size() != 1) {
+            h.fail("schematic requirement: " + req.size() + " items");
+            return;
+        }
+        var r = req.get(0);
+        if (!LiquidChargeItem.fuel(r.stack).getFluid().isSame(Fluids.LAVA) || LiquidChargeItem.fuel(r.stack).getAmount() != 1000) {
+            h.fail("schematic asks for " + LiquidChargeItem.fuel(r.stack).getAmount() + " mB of " + LiquidChargeItem.fuel(r.stack).getHoverName().getString());
+        }
+        if (!r.matches(lava1000)) h.fail("a lava charge does not satisfy the schematic");
+        if (r.matches(blank) || r.matches(lava500)) h.fail("an empty or half charge satisfies a full lava charge");
+        var reqEmpty = com.simibubi.create.content.schematics.requirement.ItemRequirement.of(h.getBlockState(empty),
+                level.getBlockEntity(h.absolutePos(empty))).getRequiredItems().get(0);
+        if (!reqEmpty.matches(blank) || reqEmpty.matches(lava1000)) h.fail("empty charge requirement is wrong");
+        // печать, как пушкой схематик
+        for (BlockPos[] pair : new BlockPos[][]{{full, printed}, {empty, printedEmpty}}) {
+            BlockState st = h.getBlockState(pair[0]);
+            CompoundTag data = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, st, level.getBlockEntity(h.absolutePos(pair[0])));
+            com.simibubi.create.foundation.utility.BlockHelper.placeSchematicBlock(level, st, h.absolutePos(pair[1]), r.stack.copy(), data);
+        }
+        if (!(level.getBlockEntity(h.absolutePos(printed)) instanceof LiquidChargeBlockEntity p) || p.fuel().getAmount() != 1000
+                || !p.fuel().getFluid().isSame(Fluids.LAVA) || h.getBlockState(printed).getValue(LiquidChargeBlock.LEVEL) != 4) {
+            h.fail("printed charge is not full of lava");
+            return;
+        }
+        if (!(level.getBlockEntity(h.absolutePos(printedEmpty)) instanceof LiquidChargeBlockEntity pe) || !pe.fuel().isEmpty()) {
+            h.fail("printed empty charge has fuel");
+            return;
+        }
+        FcsMod.LOG.info("[radar_fcs test] liquid_schematic: needs a lava charge, printed full of lava");
+        h.succeed();
+    }
+
     /** Площадка ES вдоль востока: заряды (каждый - настройка блока), ядро. */
     private static void pad(GameTestHelper h, BlockPos base, List<java.util.function.Function<BlockPos, Boolean>> charges) {
         for (int y = 1; y < base.getY(); y++) h.setBlock(new BlockPos(base.getX(), y, base.getZ()), Blocks.STONE.defaultBlockState());
@@ -233,8 +291,8 @@ public class LiquidChargeGameTests {
 
     /**
      * Тяга ракет с жидкостными зарядами: лава 1000 мБ - 20 тиков; лава 500 мБ + пороховой - 10 + 30; пустой +
-     * пороховой - 30; с модами топлива - керосин TFMG + очищенный керосин Petrochem + керосин TFMG - 390 (максимум,
-     * 19.5 с), биодизель Diesel Generators + нафта TFMG + тяжёлая нафта Petrochem - 40 + 10 + 10.
+     * пороховой - 30; с модами топлива - керосин TFMG + очищенный керосин Petrochem + керосин TFMG - 300 (максимум,
+     * 15 с), биодизель Diesel Generators + нафта TFMG + тяжёлая нафта Petrochem - 37 + 10 + 10.
      */
     @GameTest(template = ARENA, batch = "liquid_thrust", timeoutTicks = 200)
     public static void liquidChargesSetRocketThrust(GameTestHelper h) {
@@ -257,12 +315,12 @@ public class LiquidChargeGameTests {
         Fluid naphtha = fluid("tfmg:naphtha"), heavyNaphta = fluid("petrochem:heavy_naphta");
         boolean mods = tfmgKero != Fluids.EMPTY && petroKero != Fluids.EMPTY && dg != Fluids.EMPTY;
         if (mods) {
-            // максимум: три полных заряда керосина - 3 x 130 = 390 тиков (19.5 с)
+            // максимум: три полных заряда керосина - 3 x 100 = 300 тиков (15 с)
             pads.put(new BlockPos(6, 16, 22), List.of(liquid(h, tfmgKero, 1000), liquid(h, petroKero, 1000), liquid(h, tfmgKero, 1000)));
-            expect.put(new BlockPos(6, 16, 22), 390);
-            // готовое Diesel Generators и неготовое (нафты) - 40 + 10 + 10
+            expect.put(new BlockPos(6, 16, 22), 300);
+            // готовое Diesel Generators и неготовое (нафты) - 37 + 10 + 10
             pads.put(new BlockPos(6, 16, 28), List.of(liquid(h, dg, 1000), liquid(h, naphtha, 1000), liquid(h, heavyNaphta, 1000)));
-            expect.put(new BlockPos(6, 16, 28), 60);
+            expect.put(new BlockPos(6, 16, 28), 57);
         }
         for (var e : pads.entrySet()) pad(h, e.getKey(), e.getValue());
         Map<BlockPos, Integer> got = new LinkedHashMap<>();
@@ -283,6 +341,11 @@ public class LiquidChargeGameTests {
                     if (!expect.get(b).equals(got.get(b))) h.fail("rocket at " + b + ": thrust " + got.get(b) + " ticks, expected " + expect.get(b));
                 }
                 FcsMod.LOG.info("[radar_fcs test] liquid_thrust: thrust {} (fuel mods {})", got.values(), mods ? "on" : "off");
+                // ракеты с долгой тягой улетели бы за загруженные чанки и «ожили» бы в соседних тестах
+                for (BlockPos b : pads.keySet()) {
+                    Vec3 c = h.absoluteVec(Vec3.atBottomCenterOf(b));
+                    h.getLevel().getEntities((Entity) null, new AABB(c, c).inflate(40), Es::isRocket).forEach(Entity::discard);
+                }
                 h.succeed();
             } else if (t > 30) {
                 h.fail("rockets did not launch: " + got);

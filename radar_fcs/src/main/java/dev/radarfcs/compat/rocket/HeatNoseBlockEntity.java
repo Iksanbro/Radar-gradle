@@ -26,7 +26,10 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
     /** По умолчанию - корабли и мобы. */
     public static final int DEFAULT = bit(Category.SHIPS) | bit(Category.MOBS);
     public static final int ALL = (1 << Category.values().length) - 1;
+    /** Тепловизор включается через столько тиков после старта: 0.1-10 с, по умолчанию 2 с. */
+    public static final int SEEK_MIN = 2, SEEK_MAX = 200, SEEK_DEFAULT = 40;
     private int categories = DEFAULT;
+    private int seekDelay = SEEK_DEFAULT;
 
     public HeatNoseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -40,10 +43,29 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
         return categories;
     }
 
+    public int seekDelay() {
+        return seekDelay;
+    }
+
+    public static int clampDelay(int ticks) {
+        return Math.max(SEEK_MIN, Math.min(SEEK_MAX, ticks));
+    }
+
+    /** Типы целей и задержка включения тепловизора (тиков). */
+    public void setSettings(int mask, int delay) {
+        seekDelay = clampDelay(delay);
+        setCategories(mask);
+    }
+
     public void setCategories(int mask) {
         categories = mask & ALL;
         setChanged();
         if (level != null && !level.isClientSide) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /** Тики -> «2.0». */
+    public static String seconds(int ticks) {
+        return String.format(Locale.ROOT, "%.1f", ticks / 20.0);
     }
 
     /** Список типов целей для подсказок. */
@@ -63,24 +85,28 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Targets", categories);
+        tag.putInt("SeekDelay", seekDelay);
     }
 
-    /** Схематика Create: типы целей сохраняются и ставятся пушкой схематик вместе с блоком. */
+    /** Схематика Create: типы целей и задержка тепловизора ставятся пушкой схематик вместе с блоком. */
     @Override
     public void writeSafe(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("Targets", categories);
+        tag.putInt("SeekDelay", seekDelay);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         categories = tag.contains("Targets") ? tag.getInt("Targets") & ALL : DEFAULT;
+        seekDelay = tag.contains("SeekDelay") ? clampDelay(tag.getInt("SeekDelay")) : SEEK_DEFAULT;
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag t = super.getUpdateTag(registries);
         t.putInt("Targets", categories);
+        t.putInt("SeekDelay", seekDelay);
         return t;
     }
 
@@ -95,6 +121,7 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
         super.collectImplicitComponents(components);
         CompoundTag t = new CompoundTag();
         t.putInt("Targets", categories);
+        t.putInt("SeekDelay", seekDelay);
         components.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(t));
     }
 
@@ -105,6 +132,7 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
         if (data != null) {
             CompoundTag t = data.copyTag();
             if (t.contains("Targets")) categories = t.getInt("Targets") & ALL;
+            if (t.contains("SeekDelay")) seekDelay = clampDelay(t.getInt("SeekDelay"));
         }
     }
 
@@ -112,6 +140,8 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         tooltip.add(Component.literal("    ").append(Component.translatable("block.radar_fcs.heat_seeker_nose")).withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.literal("    ").append(Component.translatable("radar_fcs.rocket_nose.targets", describe(categories)))
+                .withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.literal("    ").append(Component.translatable("radar_fcs.rocket_nose.seek_delay", seconds(seekDelay)))
                 .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.literal("    ").append(Component.translatable("radar_fcs.rocket_nose.heat_goggles")).withStyle(ChatFormatting.GRAY));
         return true;

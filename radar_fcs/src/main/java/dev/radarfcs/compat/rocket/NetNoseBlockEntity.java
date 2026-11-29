@@ -116,8 +116,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     /** Настройки для ракеты: сеть и цель, захваченная при пуске (если пуск был этим носом). */
     public NoseData noseData() {
-        UUID ship = level == null ? null : SableCompat.containingId(level, worldPosition);
-        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, ship);
+        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, 0);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState st, NetNoseBlockEntity be) {

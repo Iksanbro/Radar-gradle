@@ -30,7 +30,8 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.PowderChargeB
  * Свойства пороха CBC выключены: в пушку не заряжается, от огня, огнива, горящего снаряда и взрыва не воспламеняется.
  * Заправка: дозатор Create (предмет на депо или конвейере), помпа и трубы (блок в мире), ведро (ПКМ).
  */
-public class LiquidChargeBlock extends PowderChargeBlock implements EntityBlock {
+public class LiquidChargeBlock extends PowderChargeBlock implements EntityBlock,
+        com.simibubi.create.api.schematic.requirement.SpecialBlockItemRequirement {
     /** Уровень топлива в окошке: 0 - пусто, 4 - полон. */
     public static final IntegerProperty LEVEL = IntegerProperty.create("level", 0, 4);
 
@@ -60,6 +61,38 @@ public class LiquidChargeBlock extends PowderChargeBlock implements EntityBlock 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new LiquidChargeBlockEntity(RocketNoses.LIQUID_BE.get(), pos, state);
+    }
+
+    // ---------------------------------------------------------------- схематика
+
+    /**
+     * Пушка схематик Create: заряд с топливом схематики - того же типа и не меньше количества (поставится с топливом
+     * схематики); пустой - только пустой заряд.
+     */
+    @Override
+    public com.simibubi.create.content.schematics.requirement.ItemRequirement getRequiredItems(BlockState state, @Nullable BlockEntity be) {
+        net.neoforged.neoforge.fluids.FluidStack fuel = be instanceof LiquidChargeBlockEntity c ? c.fuel().copy()
+                : net.neoforged.neoforge.fluids.FluidStack.EMPTY;
+        ItemStack stack = LiquidCharges.itemWith(fuel);
+        return new com.simibubi.create.content.schematics.requirement.ItemRequirement(new FuelRequirement(stack, fuel));
+    }
+
+    /** Предмет заряда с нужным топливом: тот же тип жидкости, количество не меньше; пустой - только пустой. */
+    public static final class FuelRequirement extends com.simibubi.create.content.schematics.requirement.ItemRequirement.StackRequirement {
+        private final net.neoforged.neoforge.fluids.FluidStack fuel;
+
+        FuelRequirement(ItemStack stack, net.neoforged.neoforge.fluids.FluidStack fuel) {
+            super(stack, com.simibubi.create.content.schematics.requirement.ItemRequirement.ItemUseType.CONSUME);
+            this.fuel = fuel;
+        }
+
+        @Override
+        public boolean matches(ItemStack other) {
+            if (!ItemStack.isSameItem(stack, other)) return false;
+            net.neoforged.neoforge.fluids.FluidStack has = LiquidChargeItem.fuel(other);
+            if (fuel.isEmpty()) return has.isEmpty();
+            return net.neoforged.neoforge.fluids.FluidStack.isSameFluidSameComponents(fuel, has) && has.getAmount() >= fuel.getAmount();
+        }
     }
 
     // ---------------------------------------------------------------- не порох

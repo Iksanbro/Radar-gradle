@@ -39,6 +39,13 @@ public final class LiquidCharges {
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> PENDING.clear());
     }
 
+    /** Предмет заряда с этим топливом. */
+    public static net.minecraft.world.item.ItemStack itemWith(net.neoforged.neoforge.fluids.FluidStack fuel) {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(RocketNoses.LIQUID_ITEM.get());
+        if (!fuel.isEmpty()) stack.set(dev.radarfcs.registry.FcsRegistry.ROCKET_FUEL.get(), net.neoforged.neoforge.fluids.SimpleFluidContent.copyOf(fuel));
+        return stack;
+    }
+
     static void noteRemoved(Level level, BlockPos pos, int ticks) {
         long now = level.getGameTime();
         PENDING.removeIf(p -> now - p.tick() > 1);

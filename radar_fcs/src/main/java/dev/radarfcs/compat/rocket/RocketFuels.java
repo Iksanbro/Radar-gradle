@@ -13,8 +13,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /**
  * Топливо жидкостных ракетных зарядов: сколько тиков тяги даёт полный заряд (1000 мБ). Пороховой заряд ракеты
  * CBC Enchanced Shells - 30 тиков (1.5 с). Неготовое топливо (нефть, нафта, неочищенные фракции) - 0.5 с, лава - 1 с,
- * готовое топливо Create: Diesel Generators - 1.75-2.25 с, готовое топливо Create: The Factory Must Grow и
- * Create: Petrochem - 3-6.5 с (три полных заряда керосина - 19.5 с). Топливо других модов - по общим тегам {@code c:}.
+ * готовое топливо Create: Diesel Generators - 1.7-2.05 с, готовое топливо Create: The Factory Must Grow и
+ * Create: Petrochem - 2.55-5 с (три полных заряда керосина - 15 с, максимум). Топливо других модов - по общим тегам {@code c:}.
  * Неполный заряд - пропорционально количеству.
  */
 public final class RocketFuels {
@@ -32,22 +32,22 @@ public final class RocketFuels {
         // Create: Diesel Generators - готовое топливо средне; сырьё (нефть, растительное масло) - как неготовое
         put("createdieselgenerators", "crude_oil", RAW);
         put("createdieselgenerators", "plant_oil", RAW);
-        put("createdieselgenerators", "ethanol", 35);
-        put("createdieselgenerators", "biodiesel", 40);
-        put("createdieselgenerators", "diesel", 45);
-        put("createdieselgenerators", "gasoline", 45);
-        // Create: The Factory Must Grow - сырьё и полупродукты слабые, готовое топливо - сильное (3 керосина - 19.5 с)
+        put("createdieselgenerators", "ethanol", 34);
+        put("createdieselgenerators", "biodiesel", 37);
+        put("createdieselgenerators", "diesel", 41);
+        put("createdieselgenerators", "gasoline", 41);
+        // Create: The Factory Must Grow - сырьё и полупродукты слабые, готовое топливо - сильное (3 керосина - 15 с)
         put("tfmg", "crude_oil", RAW);
         put("tfmg", "heavy_oil", RAW);
         put("tfmg", "creosote", RAW);
         put("tfmg", "naphtha", RAW);
-        put("tfmg", "diesel", 100);
-        put("tfmg", "gasoline", 110);
-        put("tfmg", "lpg", 110);
-        put("tfmg", "butane", 110);
-        put("tfmg", "propane", 110);
-        put("tfmg", "hydrogen", 120);
-        put("tfmg", "kerosene", 130);
+        put("tfmg", "diesel", 79);
+        put("tfmg", "gasoline", 86);
+        put("tfmg", "lpg", 86);
+        put("tfmg", "butane", 86);
+        put("tfmg", "propane", 86);
+        put("tfmg", "hydrogen", 93);
+        put("tfmg", "kerosene", 100);
         // Create: Petrochem - нефть, нафты и неочищенные фракции слабые, готовое (очищенное) топливо - сильное
         put("petrochem", "petroleum", RAW);
         put("petrochem", "oil", RAW);
@@ -58,23 +58,23 @@ public final class RocketFuels {
         put("petrochem", "heavy_diesel", RAW);
         put("petrochem", "light_diesel", RAW);
         put("petrochem", "kerosene", RAW);
-        put("petrochem", "fuel_oil", 60);
-        put("petrochem", "diesel", 100);
-        put("petrochem", "desulfurized_heavy_diesel", 100);
-        put("petrochem", "gasoline", 110);
-        put("petrochem", "lpg", 110);
-        put("petrochem", "butane", 110);
-        put("petrochem", "hydrocracked_gasoline", 120);
-        put("petrochem", "hydrogen", 120);
-        put("petrochem", "desulfurized_kerosene", 130);
+        put("petrochem", "fuel_oil", 51);
+        put("petrochem", "diesel", 79);
+        put("petrochem", "desulfurized_heavy_diesel", 79);
+        put("petrochem", "gasoline", 86);
+        put("petrochem", "lpg", 86);
+        put("petrochem", "butane", 86);
+        put("petrochem", "hydrocracked_gasoline", 93);
+        put("petrochem", "hydrogen", 93);
+        put("petrochem", "desulfurized_kerosene", 100);
         // топливо других модов по общим тегам - средние значения, нефть - как неготовое
-        tag("kerosene", 60);
-        tag("lpg", 50);
-        tag("gasoline", 45);
-        tag("diesel", 45);
-        tag("biodiesel", 40);
-        tag("ethanol", 35);
-        tag("fuel", 40);
+        tag("kerosene", 51);
+        tag("lpg", 44);
+        tag("gasoline", 41);
+        tag("diesel", 41);
+        tag("biodiesel", 37);
+        tag("ethanol", 34);
+        tag("fuel", 37);
         tag("crude_oil", RAW);
     }
 

@@ -51,8 +51,7 @@ public class HeatNoseBlock extends RocketNoseConeBlock implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!level.isClientSide && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof HeatNoseBlockEntity be) {
-            RocketGuidance.noteRemoved(level, pos, new NoseData(NoseData.Kind.HEAT, be.categories(), null, null,
-                    dev.radarfcs.compat.SableCompat.containingId(level, pos)));
+            RocketGuidance.noteRemoved(level, pos, new NoseData(NoseData.Kind.HEAT, be.categories(), null, null, be.seekDelay()));
         }
         super.onRemove(state, level, pos, newState, moving);
     }

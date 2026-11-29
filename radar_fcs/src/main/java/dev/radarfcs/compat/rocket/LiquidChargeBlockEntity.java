@@ -20,7 +20,8 @@ import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /** Бак жидкостного ракетного заряда: 1 ведро топлива из {@link RocketFuels}; уровень - в окошке блока. */
-public class LiquidChargeBlockEntity extends BlockEntity implements IHaveGoggleInformation {
+public class LiquidChargeBlockEntity extends BlockEntity implements IHaveGoggleInformation,
+        com.simibubi.create.api.schematic.nbt.PartialSafeNBT {
     private final FluidTank tank = new FluidTank(RocketFuels.CAPACITY, RocketFuels::accepts) {
         @Override
         protected void onContentsChanged() {
@@ -56,6 +57,15 @@ public class LiquidChargeBlockEntity extends BlockEntity implements IHaveGoggleI
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("Fuel", tank.writeToNBT(registries, new CompoundTag()));
+    }
+
+    /**
+     * Схематика Create: топливо ставится вместе с зарядом. Пушка схематик требует заряд с тем же топливом не меньше
+     * этого количества ({@link LiquidChargeBlock#getRequiredItems}) - заливку не размножить.
+     */
+    @Override
+    public void writeSafe(CompoundTag tag, HolderLookup.Provider registries) {
+        if (!tank.isEmpty()) tag.put("Fuel", tank.writeToNBT(registries, new CompoundTag()));
     }
 
     @Override

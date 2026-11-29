@@ -49,7 +49,7 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCan
  * ({@link #noteRemoved}), с ракетного станка - нос ещё лежит в постройке станка.
  */
 public final class RocketGuidance {
-    /** Тепловая головка начинает поиск с этого тика полёта (ракета отошла от площадки). */
+    /** Ракета отошла от площадки (раньше выгорание не проверяется). */
     static final int SEEK_FROM = 6;
     static final double SEEK_RANGE = 192;
     /**
@@ -57,11 +57,6 @@ public final class RocketGuidance {
      * (передняя полусфера). Вне обзора цель не захватывается, а захваченная - не видна (ракета летит в её последнюю точку).
      */
     static final double SEEK_HALF_ANGLE = 90;
-    /**
-     * Свой корабль (с которого пущена ракета) и сущности на нём тепловая головка не берёт только первые столько тиков
-     * полёта (2 с); потом защиты нет - свой корабль в обзоре и прямой видимости может стать целью.
-     */
-    static final int OWN_SHIP_TICKS = 40;
     /** Цель не видна дольше - ракета летит в последнюю точку без упреждения. */
     static final int LOST_TICKS = 40;
     /** Ракета рулит к ориентиру только после этого тика полёта (штатно у CBC Enchanced Shells). */
@@ -147,7 +142,7 @@ public final class RocketGuidance {
         if (kind == null) return;
         NoseData data = takePending(level, rocket, kind);
         if (data == null) data = fromMount(level, rocket, kind);
-        if (data == null && kind == NoseData.Kind.HEAT) data = new NoseData(kind, HeatNoseBlockEntity.DEFAULT, null, null, null);
+        if (data == null && kind == NoseData.Kind.HEAT) data = new NoseData(kind, HeatNoseBlockEntity.DEFAULT, null, null, HeatNoseBlockEntity.SEEK_DEFAULT);
         if (data == null) return;
         Guided g = new Guided(rocket, data);
         if (kind == NoseData.Kind.NETWORK) {
@@ -203,10 +198,9 @@ public final class RocketGuidance {
     private static NoseData fromMount(ServerLevel level, RocketEntity rocket, NoseData.Kind kind) {
         for (AbstractContraptionEntity ace : level.getEntitiesOfClass(AbstractContraptionEntity.class, rocket.getBoundingBox().inflate(16))) {
             if (!(ace.getContraption() instanceof AbstractMountedCannonContraption mc)) continue;
-            UUID ship = SableCompat.trackingShipId(ace);
             for (BlockEntity be : mc.presentBlockEntities.values()) {
-                if (kind == NoseData.Kind.HEAT && be instanceof HeatNoseBlockEntity h) return new NoseData(kind, h.categories(), null, null, ship);
-                if (kind == NoseData.Kind.NETWORK && be instanceof NetNoseBlockEntity n) return new NoseData(kind, 0, n.network(), null, ship);
+                if (kind == NoseData.Kind.HEAT && be instanceof HeatNoseBlockEntity h) return new NoseData(kind, h.categories(), null, null, h.seekDelay());
+                if (kind == NoseData.Kind.NETWORK && be instanceof NetNoseBlockEntity n) return new NoseData(kind, 0, n.network(), null, 0);
             }
         }
         return null;
@@ -237,7 +231,8 @@ public final class RocketGuidance {
 
     private static void steer(ServerLevel level, Guided g, long now) {
         if (g.lock == null) {
-            if (g.data.kind() != NoseData.Kind.HEAT || g.rocket.tickCount < SEEK_FROM) return;
+            // тепловизор включается через заданное в носе время после старта (0.1-10 с); до этого целей не ищет
+            if (g.data.kind() != NoseData.Kind.HEAT || g.rocket.tickCount < Math.max(HeatNoseBlockEntity.SEEK_MIN, g.data.seekDelay())) return;
             seek(level, g, now);
             if (g.lock == null) return;
         }
@@ -315,7 +310,6 @@ public final class RocketGuidance {
         Vec3 p = g.rocket.position();
         Vec3 fwd = nose(g.rocket);
         int mask = g.data.categories();
-        UUID own = g.rocket.tickCount < OWN_SHIP_TICKS ? g.data.ownShip() : null;   // защита своего корабля - 2 с
         AABB box = new AABB(p, p).inflate(SEEK_RANGE);
         double bestScore = Double.POSITIVE_INFINITY;
         String best = null, bestName = null;
@@ -323,7 +317,6 @@ public final class RocketGuidance {
         for (Entity e : level.getEntities(g.rocket, box, x -> true)) {
             Category c = heatCategory(e);
             if (c == null || (mask & HeatNoseBlockEntity.bit(c)) == 0) continue;
-            if (own != null && own.equals(SableCompat.trackingShipId(e))) continue;      // на своём корабле
             Vec3 tc = e.getBoundingBox().getCenter();
             double s = score(level, p, fwd, tc);
             if (s < bestScore) {
@@ -335,7 +328,6 @@ public final class RocketGuidance {
         }
         if ((mask & HeatNoseBlockEntity.bit(Category.SHIPS)) != 0) {
             for (SableCompat.Ship ship : SableCompat.shipsIn(level, box)) {
-                if (ship.id().equals(own)) continue;
                 double s = score(level, p, fwd, ship.center());
                 if (s < bestScore) {
                     bestScore = s;
