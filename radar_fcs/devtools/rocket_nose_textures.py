@@ -1,16 +1,29 @@
 #!/usr/bin/env python3
-"""Текстуры носов ракет (32x32): тепловая головка (оранжевая полоса, тёмно-красная линза) и программируемый нос
-(синяя полоса, панель с зелёным огнём). Раскладка (в единицах UV 0..16):
-  корпус  - u 0..16, v 0..8  (бока ступеней: сталь с полосой и заклёпками);
-  крышка  - u 0..8,  v 8..16 (верх ступеней: стальная пластина);
-  вершина - u 8..16, v 8..16 (линза головки / панель с огнём).
-Запуск: python3 devtools/rocket_nose_textures.py
+"""Текстуры носов ракет - «обшивка» (skin) 16x32 под геометрию носа CBC Enchanced Shells.
+
+Модели наших носов берут геометрию носа ES по ссылке (parent cbc_enhanced_shells:block/nose_cone_base - ступенчатый
+конус из 7 ступеней, модель грузится из установленного ES, к нам не копируется) и подставляют свою обшивку. Обшивка
+рисуется здесь целиком своими пикселями, в стиле носов ES: сталь с поперечными полосами по ступеням.
+Раскладка обшивки (строки пикселей; ступени - снизу вверх):
+  0..1   вершина (7-я ступень)        1..3   6-я       3..6   5-я       6..9   4-я (кромка и цветная полоса)
+  9..13  3-я                          13..17 2-я       17..22 1-я (основание, заклёпки)
+  24..25 верх ступеней (кольца) и дно
+Тепловая головка - тёмный стеклянный купол с красно-янтарным свечением и оранжевая полоса; программируемый нос -
+графитовый обтекатель, синяя полоса и голубые огни. Сталь, швы, заклёпки - в духе носов ES (свои пиксели).
+Запуск: python3 devtools/rocket_nose_textures.py [--preview файл.png] (предпросмотр: вид сбоку наших носов и, если
+ES есть в кэше Gradle, его носов рядом - для сравнения, только локально).
 """
+import glob
+import json
 import os
-from PIL import Image, ImageDraw
+import sys
+import zipfile
+from io import BytesIO
+from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'radar_fcs', 'textures', 'block')
+W, H = 16, 32
 
 
 def lerp(a, b, t):
@@ -18,78 +31,137 @@ def lerp(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
-STEEL_HI, STEEL, STEEL_LO, STEEL_DARK = (196, 202, 210), (150, 157, 168), (104, 110, 122), (58, 62, 72)
+# оружейная сталь, синевато-серая (свои значения): блик, светлая, основная, тень, шов
+HI, LIGHT, MID, SHADE, SEAM = (138, 144, 158), (120, 126, 140), (102, 108, 122), (80, 86, 100), (34, 36, 44)
 
 
-def body(d, stripe, stripe_lo):
-    # корпус 32x16: вертикальный градиент стали, тёмные швы сверху и снизу, цветная полоса, заклёпки
-    for y in range(16):
-        for x in range(32):
-            t = y / 15
-            c = lerp(STEEL_HI, STEEL_LO, t)
-            if (x * 7 + y * 3) % 11 == 0:
-                c = lerp(c, STEEL_DARK, 0.15)                     # лёгкая зернистость
-            d.point((x, y), fill=c)
-    d.line([(0, 0), (31, 0)], fill=STEEL_DARK)
-    d.line([(0, 15), (31, 15)], fill=STEEL_DARK)
-    d.line([(0, 1), (31, 1)], fill=lerp(STEEL_HI, (255, 255, 255), 0.4))
-    for x in range(32):                                            # полоса
-        d.point((x, 6), fill=stripe)
-        d.point((x, 7), fill=stripe)
-        d.point((x, 8), fill=stripe_lo)
-    for x in range(3, 32, 8):                                      # заклёпки
-        d.point((x, 11), fill=STEEL_HI)
-        d.point((x, 12), fill=STEEL_DARK)
+def grain(x, y):
+    """Лёгкая зернистость металла (детерминированная), -1..1."""
+    return (((x * 73 + y * 151 + x * y * 7) % 17) - 8) / 8
 
 
-def cap(d):
-    # крышка 16x16 (u 0..8, v 8..16): пластина с фаской
-    for y in range(16, 32):
-        for x in range(0, 16):
-            d.point((x, y), fill=lerp(STEEL_HI, STEEL, (x + y - 16) / 30))
-    d.rectangle([0, 16, 15, 31], outline=STEEL_DARK)
-    d.line([(1, 17), (14, 17)], fill=lerp(STEEL_HI, (255, 255, 255), 0.35))
-    d.line([(1, 17), (1, 30)], fill=lerp(STEEL_HI, (255, 255, 255), 0.35))
+def px(img, x, y, c):
+    img.putpixel((x, y), tuple(c) + (255,))
 
 
-def lens(d, inner, outer, glare):
-    # вершина 16x16 (u 8..16, v 8..16): тёмное стекло головки с радиальным свечением и бликом
-    cx, cy = 23.5, 23.5
-    for y in range(16, 32):
-        for x in range(16, 32):
-            r = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 / 8.5
-            d.point((x, y), fill=lerp(inner, outer, r))
-    d.rectangle([16, 16, 31, 31], outline=(30, 16, 12))
-    for (x, y) in ((19, 19), (20, 19), (19, 20)):
-        d.point((x, y), fill=glare)
+def steel_rows(img, y0, y1, top, bottom, amount=0.09):
+    for y in range(y0, y1):
+        base = lerp(top, bottom, (y - y0) / max(1, y1 - y0 - 1))
+        for x in range(W):
+            g = grain(x, y) * amount
+            px(img, x, y, lerp(base, (255, 255, 255), g) if g > 0 else lerp(base, (0, 0, 0), -g))
 
 
-def panel(d, led):
-    # вершина программируемого носа: тёмная панель, зелёный огонь, решётка
-    for y in range(16, 32):
-        for x in range(16, 32):
-            d.point((x, y), fill=lerp((70, 76, 88), (40, 44, 54), (y - 16) / 15))
-    d.rectangle([16, 16, 31, 31], outline=STEEL_DARK)
-    d.rectangle([21, 20, 26, 23], fill=(20, 24, 30))
-    d.point((22, 21), fill=led)
-    d.point((23, 21), fill=lerp(led, (255, 255, 255), 0.4))
-    d.point((22, 22), fill=lerp(led, (0, 0, 0), 0.35))
-    for x in range(19, 29, 2):
-        d.line([(x, 26), (x, 29)], fill=(28, 30, 36))
+def line(img, y, col):
+    for x in range(W):
+        px(img, x, y, col)
 
 
-def make(name, stripe, stripe_lo, top):
-    im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    body(d, stripe, stripe_lo)
-    cap(d)
-    top(d)
-    path = os.path.join(OUT, name + '.png')
-    im.save(path, optimize=True)
+def body(img, band, band_lo):
+    """Общее: кромка под вершиной, тонкая цветная полоса, сталь ступеней с тёмными швами, ряд заклёпок у основания,
+    кольца (верх ступеней)."""
+    line(img, 6, lerp(HI, (255, 255, 255), 0.2))     # светлая кромка под вершиной
+    line(img, 7, band)                               # цветная полоса - 2 строки
+    line(img, 8, band_lo)
+    steel_rows(img, 9, 13, HI, LIGHT)                # 3-я ступень
+    line(img, 13, SEAM)                              # шов
+    steel_rows(img, 14, 18, LIGHT, MID)              # 2-я ступень
+    line(img, 18, SEAM)                              # шов
+    steel_rows(img, 19, 23, MID, SHADE)              # основание
+    for x in range(1, W, 3):                         # заклёпки
+        px(img, x, 20, lerp(SHADE, SEAM, 0.75))
+        px(img, x, 19, lerp(MID, HI, 0.4))
+    steel_rows(img, 24, 26, LIGHT, MID, 0.03)        # верх ступеней (кольца) и дно
+
+
+def heat_seeker():
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    body(img, (226, 118, 34), (168, 76, 22))
+    # купол головки (вершина, 6-я и 5-я ступени): тёмное стекло с красно-янтарным свечением снизу и бликом сверху
+    for y in range(0, 6):
+        for x in range(W):
+            c = lerp((40, 20, 24), (118, 36, 22), y / 5)
+            c = lerp(c, (180, 70, 30), max(0.0, 0.35 - abs(x - 7.5) / 20) * (y / 5))
+            px(img, x, y, c)
+    px(img, 6, 3, (196, 132, 108))                    # блик на стекле
+    px(img, 7, 2, (120, 70, 66))
+    return img
+
+
+def network_nose():
+    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    body(img, (58, 128, 214), (34, 82, 160))
+    # обтекатель (вершина, 6-я и 5-я ступени): графит, светлее к кромке, голубой датчик на вершине
+    for y in range(0, 6):
+        for x in range(W):
+            g = grain(x, y) * 0.04
+            c = lerp((34, 37, 46), (62, 67, 80), y / 5)
+            px(img, x, y, lerp(c, (255, 255, 255), g) if g > 0 else lerp(c, (0, 0, 0), -g))
+    for x in (7, 8):
+        px(img, x, 0, (110, 214, 245))
+    for x in (2, 7, 12):                              # огни на 2-й ступени
+        px(img, x, 15, (92, 210, 250))
+        px(img, x, 16, (40, 108, 150))
+    return img
+
+
+# ------------------------------------------------------------------ предпросмотр
+
+def es_jar():
+    found = sorted(glob.glob(os.path.expanduser(
+        '~/.gradle/caches/modules-2/files-2.1/maven.modrinth/cbc-enchanced-shells-create-big-cannons/*/*/*.jar')))
+    return found[-1] if found else None
+
+
+def side_view(model, skin, scale=12):
+    """Вид сбоку (грань north) модели из ступеней: каждая ступень - её прямоугольник обшивки."""
+    els = model['elements']
+    top = max(e['to'][1] for e in els)
+    im = Image.new('RGBA', (int(16 * scale), int(top * scale) + 4), (0, 0, 0, 0))
+    for e in els:
+        f = e['faces']['north']
+        u0, v0, u1, v1 = f['uv']
+        sx0, sy0 = u0 * skin.width / 16, v0 * skin.height / 16
+        sx1, sy1 = u1 * skin.width / 16, v1 * skin.height / 16
+        w = int(round((e['to'][0] - e['from'][0]) * scale))
+        h = int(round((e['to'][1] - e['from'][1]) * scale))
+        part = skin.transform((max(1, w), max(1, h)), Image.EXTENT, (sx0, sy0, sx1, sy1), Image.NEAREST)
+        x = int(round(e['from'][0] * scale))
+        y = int(round((top - e['to'][1]) * scale)) + 2
+        im.alpha_composite(part, (x, y))
+    return im
+
+
+def preview(path):
+    jar = es_jar()
+    if jar is None:
+        print('ES jar not found in the Gradle cache - no preview')
+        return
+    z = zipfile.ZipFile(jar)
+    base = 'assets/cbc_enhanced_shells/'
+    model = json.loads(z.read(base + 'models/block/nose_cone_base.json'))
+    skins = [Image.open(BytesIO(z.read(base + 'textures/block/' + n + '.png'))).convert('RGBA')
+             for n in ('nose_cone_steel', 'guided_nose_cone')]
+    skins += [heat_seeker(), network_nose()]
+    views = [side_view(model, s) for s in skins]
+    sheet = Image.new('RGBA', (sum(v.width for v in views) + 20 * (len(views) + 1), max(v.height for v in views) + 40),
+                      (60, 66, 76, 255))
+    x = 20
+    for v in views:
+        sheet.alpha_composite(v, (x, 20))
+        x += v.width + 20
+    sheet.save(path)
     print(path)
 
 
+def main():
+    for name, img in (('heat_seeker_nose', heat_seeker()), ('network_nose', network_nose())):
+        p = os.path.join(OUT, name + '.png')
+        img.save(p, optimize=True)
+        print(p)
+    if '--preview' in sys.argv:
+        preview(sys.argv[sys.argv.index('--preview') + 1])
+
+
 if __name__ == '__main__':
-    make('heat_seeker_nose', (236, 128, 36), (176, 84, 20),
-         lambda d: lens(d, (255, 120, 48), (70, 12, 10), (255, 230, 200)))
-    make('network_nose', (60, 140, 230), (32, 86, 170), lambda d: panel(d, (80, 240, 110)))
+    main()

@@ -160,6 +160,7 @@ neoForge {
                 if (project.hasProperty('fcsCameraOnly')) systemProperty 'radar_fcs.screenshot.camera', 'true'
                 if (project.hasProperty('fcsSwivelOnly')) systemProperty 'radar_fcs.screenshot.swivel', 'true'
                 if (project.hasProperty('fcsPonderOnly')) systemProperty 'radar_fcs.screenshot.ponder', 'true'
+                if (project.hasProperty('fcsNoseOnly')) systemProperty 'radar_fcs.screenshot.noses', 'true'
                 if (project.hasProperty('fcsCamGun')) { systemProperty 'radar_fcs.screenshot.swivel', 'true'; systemProperty 'radar_fcs.screenshot.camgun', 'true' }
                 if (project.hasProperty('fcsGallery')) systemProperty 'radar_fcs.screenshot.gallery', 'true'
                 if (project.hasProperty('fcsSettingsOnly')) systemProperty 'radar_fcs.screenshot.settings', 'true'

@@ -64,6 +64,10 @@ public final class DevScreenshots {
             ServerPlayer p = server.getPlayerList().getPlayers().get(0);
             p.teleportTo(server.overworld(), p.getX() + 640, p.getY(), p.getZ(), p.getYRot(), p.getXRot());
         });
+        if (Boolean.getBoolean("radar_fcs.screenshot.noses")) {
+            noseShots(mc, server);
+            return;
+        }
         if (tick == 20) server.execute(() -> build(server.overworld(), server.getPlayerList().getPlayers().get(0)));
         if (husk != null && tick > 20) {
             final int t = tick;
@@ -430,6 +434,39 @@ public final class DevScreenshots {
         level.setBlock(w.offset(12, 1, 0), FcsRegistry.RADAR_MONITOR.get().defaultBlockState().setValue(dev.radarfcs.block.RadarMonitorBlock.FACING, Direction.EAST), 3);
         level.setBlock(w.offset(0, 2, 0), FcsRegistry.RADAR_LINK.get().defaultBlockState().setValue(dev.radarfcs.block.RadarLinkBlock.FACING, Direction.UP), 3);
         level.setBlock(w.offset(8, 2, 0), FcsRegistry.GUN_LINK.get().defaultBlockState().setValue(dev.radarfcs.block.RadarLinkBlock.FACING, Direction.UP), 3);
+    }
+
+    /**
+     * Носы ракет рядом с носами CBC Enchanced Shells (-PfcsNoseOnly): стальной и управляемый нос ES, тепловая головка и
+     * программируемый нос - вверх (нижний ряд) и на камеру (верхний ряд).
+     */
+    private static void noseShots(Minecraft mc, net.minecraft.server.MinecraftServer server) {
+        if (tick == 20) server.execute(() -> {
+            ServerLevel level = server.overworld();
+            ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+            p.setGameMode(GameType.CREATIVE);
+            level.setDayTime(6000);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, server);
+            base = p.blockPosition().offset(4, 0, 0);
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            var stone = block("minecraft:smooth_stone").defaultBlockState();
+            for (int dx = -2; dx < 10; dx++) for (int dy = 0; dy < 5; dy++) for (int dz = -2; dz < 4; dz++) level.setBlock(base.offset(dx, dy, dz), air, 3);
+            for (int dx = -2; dx < 10; dx++) for (int dy = 0; dy < 5; dy++) level.setBlock(base.offset(dx, dy, -2), stone, 3);
+            String[] ids = {"cbc_enhanced_shells:nose_cone_steel", "cbc_enhanced_shells:guided_nose_cone", "radar_fcs:heat_seeker_nose", "radar_fcs:network_nose"};
+            for (int i = 0; i < ids.length; i++) {
+                Block b = block(ids[i]);
+                BlockPos at = base.offset(i * 2, 0, 0);
+                level.setBlock(at, stone, 3);
+                level.setBlock(at.above(), b.defaultBlockState().trySetValue(BlockStateProperties.FACING, Direction.UP), 3);
+                level.setBlock(at.above(3), b.defaultBlockState().trySetValue(BlockStateProperties.FACING, Direction.SOUTH), 3);
+                level.setBlock(at.above(3).north(), stone, 3);
+            }
+        });
+        if (tick == 40) server.execute(() -> look(server, Vec3.atCenterOf(base.offset(3, 2, 0)), Vec3.atCenterOf(base.offset(3, 3, 0)).add(0.6, 0.6, 7.5)));
+        if (tick == 80) shot(mc, "noses_compare");
+        if (tick == 82) server.execute(() -> look(server, Vec3.atCenterOf(base.offset(5, 2, 0)), Vec3.atCenterOf(base.offset(5, 2, 0)).add(-2.4, 1.6, 4.2)));
+        if (tick == 120) shot(mc, "noses_ours");
+        if (tick == 124) mc.stop();
     }
 
     private static void cam(ServerLevel level, BlockPos at, Direction facing, float yaw, float pitch) {
