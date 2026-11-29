@@ -10,7 +10,7 @@
 - Ponder scene for the rocket noses.
 - The noses use the shape of the CBC Enchanced Shells nose cone with their own skins in the same style.
 - A heat seeker ignores the ship it was launched from only for the first 2 seconds of flight; after that its own ship in view can become its target.
-- **Liquid rocket charge** (1 bucket of fuel; a liquid version of the Enchanced Shells rocket fuselage, rockets only — not a cannon propellant) instead of a powder charge on a launchpad: thrust time depends on the fuel — lava the weakest, Create: Diesel Generators fuels medium, Create: The Factory Must Grow and Create: Petrochem fuels medium to strongest. Filled with a spout (item on a depot or belt), a pump (block in the world) or a bucket.
+- **Liquid rocket charge** (1 bucket of fuel; a liquid version of the Enchanced Shells rocket fuselage, rockets only — not a cannon propellant) instead of a powder charge on a launchpad: thrust time depends on the fuel — unrefined fuels (crude oil, naphtha) 0.5 s, lava 1 s, Create: Diesel Generators fuels up to 2.25 s, refined Create: The Factory Must Grow and Create: Petrochem fuels up to 6.5 s (19.5 s for three kerosene charges). Filled with a spout (item on a depot or belt), a pump (block in the world) or a bucket.
 - The **Create Wrench** picks rocket noses up with their settings; **crafting** a configured nose with unconfigured noses of the same kind copies its settings (the configured one stays in the grid).
 - Radar and gun network links, cameras and rocket noses keep their **network in Create schematics**.
 
@@ -31,7 +31,7 @@
 - Сцена Ponder для носов ракет.
 - Носы — той же формы, что носы CBC Enchanced Shells, со своей обшивкой в том же стиле.
 - Тепловая головка не трогает корабль, с которого пущена, только первые 2 с полёта; потом свой корабль в обзоре может стать её целью.
-- **Жидкостный ракетный заряд** (1 ведро топлива; жидкостный аналог фюзеляжа ракеты Enchanced Shells, только для ракет — не порох для пушек) вместо порохового на стартовой площадке: время тяги зависит от топлива — лава слабее всего, топливо Create: Diesel Generators — средне, Create: The Factory Must Grow и Create: Petrochem — от среднего до самого сильного. Заправка — дозатор (предмет на депо или конвейере), помпа (блок в мире) или ведро.
+- **Жидкостный ракетный заряд** (1 ведро топлива; жидкостный аналог фюзеляжа ракеты Enchanced Shells, только для ракет — не порох для пушек) вместо порохового на стартовой площадке: время тяги зависит от топлива — неготовое (нефть, нафта) — 0,5 с, лава — 1 с, топливо Create: Diesel Generators — до 2,25 с, готовое топливо Create: The Factory Must Grow и Create: Petrochem — до 6,5 с (три заряда керосина — 19,5 с). Заправка — дозатор (предмет на депо или конвейере), помпа (блок в мире) или ведро.
 - **Ключ Create** снимает носы ракет с настройками; **крафт** настроенного носа с ненастроенными того же вида копирует его настройки (настроенный остаётся в сетке).
 - Передатчики радарной и орудийной сети, камеры и носы ракет сохраняют **сеть в схематиках Create**.
 

@@ -233,8 +233,8 @@ public class LiquidChargeGameTests {
 
     /**
      * Тяга ракет с жидкостными зарядами: лава 1000 мБ - 20 тиков; лава 500 мБ + пороховой - 10 + 30; пустой +
-     * пороховой - 30; с модами топлива - дизель TFMG + очищенный керосин Petrochem + биодизель Diesel Generators -
-     * 55 + 70 + 40.
+     * пороховой - 30; с модами топлива - керосин TFMG + очищенный керосин Petrochem + керосин TFMG - 390 (максимум,
+     * 19.5 с), биодизель Diesel Generators + нафта TFMG + тяжёлая нафта Petrochem - 40 + 10 + 10.
      */
     @GameTest(template = ARENA, batch = "liquid_thrust", timeoutTicks = 200)
     public static void liquidChargesSetRocketThrust(GameTestHelper h) {
@@ -253,11 +253,16 @@ public class LiquidChargeGameTests {
         expect.put(new BlockPos(6, 16, 10), 40);
         pads.put(new BlockPos(6, 16, 16), List.of(liquid(h, Fluids.EMPTY, 0), powder(h)));
         expect.put(new BlockPos(6, 16, 16), 30);
-        Fluid tfmg = fluid("tfmg:diesel"), petro = fluid("petrochem:desulfurized_kerosene"), dg = fluid("createdieselgenerators:biodiesel");
-        boolean mods = tfmg != Fluids.EMPTY && petro != Fluids.EMPTY && dg != Fluids.EMPTY;
+        Fluid tfmgKero = fluid("tfmg:kerosene"), petroKero = fluid("petrochem:desulfurized_kerosene"), dg = fluid("createdieselgenerators:biodiesel");
+        Fluid naphtha = fluid("tfmg:naphtha"), heavyNaphta = fluid("petrochem:heavy_naphta");
+        boolean mods = tfmgKero != Fluids.EMPTY && petroKero != Fluids.EMPTY && dg != Fluids.EMPTY;
         if (mods) {
-            pads.put(new BlockPos(6, 16, 22), List.of(liquid(h, tfmg, 1000), liquid(h, petro, 1000), liquid(h, dg, 1000)));
-            expect.put(new BlockPos(6, 16, 22), 55 + 70 + 40);
+            // максимум: три полных заряда керосина - 3 x 130 = 390 тиков (19.5 с)
+            pads.put(new BlockPos(6, 16, 22), List.of(liquid(h, tfmgKero, 1000), liquid(h, petroKero, 1000), liquid(h, tfmgKero, 1000)));
+            expect.put(new BlockPos(6, 16, 22), 390);
+            // готовое Diesel Generators и неготовое (нафты) - 40 + 10 + 10
+            pads.put(new BlockPos(6, 16, 28), List.of(liquid(h, dg, 1000), liquid(h, naphtha, 1000), liquid(h, heavyNaphta, 1000)));
+            expect.put(new BlockPos(6, 16, 28), 60);
         }
         for (var e : pads.entrySet()) pad(h, e.getKey(), e.getValue());
         Map<BlockPos, Integer> got = new LinkedHashMap<>();
