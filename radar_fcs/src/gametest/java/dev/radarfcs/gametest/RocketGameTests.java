@@ -102,6 +102,85 @@ public class RocketGameTests {
         static int thrust(net.minecraft.world.entity.Entity rocket) {
             return ((com.example.cbcenhancedshells.rocket.RocketEntity) rocket).getThrustRemaining();
         }
+
+        static boolean isRocket(net.minecraft.world.entity.Entity e) {
+            return e instanceof com.example.cbcenhancedshells.rocket.RocketEntity;
+        }
+    }
+
+    /**
+     * Под тягой ракеты с носами наведения летят прямо: управляемый нос CBC Enchanced Shells (без цели), тепловая
+     * головка (целей нет), программируемый нос (без сети) - высота и курс не меняются, пока есть топливо, после
+     * выгорания ракета падает. Ракета с обычным носом под тягой проседает по баллистике, как в моде.
+     */
+    @GameTest(template = ARENA, batch = "rocket_straight", timeoutTicks = 240)
+    public static void nosedRocketsFlyStraightUnderThrust(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 70, 70));
+        String[] names = {"guided (ES)", "heat seeker", "programmable", "plain (ES)"};
+        Block[] noses = {block("cbc_enhanced_shells:guided_nose_cone"), RocketNoses.HEAT.get(), RocketNoses.NET.get(),
+                block("cbc_enhanced_shells:nose_cone_steel")};
+        int n = noses.length;
+        int[] zs = new int[n];
+        for (int i = 0; i < n; i++) {
+            zs[i] = 14 + 8 * i;
+            BlockPos nose = rocket(h, new BlockPos(6, 50, zs[i]), Direction.EAST, noses[i], 1);
+            if (i == 1) quick(h, nose);
+        }
+        net.minecraft.world.entity.Entity[] rockets = new net.minecraft.world.entity.Entity[n];
+        Vec3[] start = new Vec3[n];
+        double[] drift = new double[n];
+        int[] burnAt = new int[n];
+        java.util.Arrays.fill(burnAt, -1);
+        boolean[] fell = new boolean[n];
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 10) for (int z : zs) h.setBlock(new BlockPos(6, 50, z - 1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            if (t < 11) return;
+            for (int i = 0; i < n; i++) {
+                if (rockets[i] == null) {
+                    Vec3 c = h.absoluteVec(new Vec3(8, 50.5, zs[i] + 0.5));
+                    for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(c, c).inflate(4), Es::isRocket)) {
+                        rockets[i] = e;
+                        start[i] = e.position();
+                    }
+                    if (rockets[i] == null) {
+                        if (t > 16) h.fail(names[i] + " rocket did not launch");
+                        continue;
+                    }
+                }
+                var e = rockets[i];
+                if (burnAt[i] < 0) {
+                    if (e.isRemoved()) h.fail(names[i] + " rocket ended under thrust");
+                    Vec3 d = e.position().subtract(start[i]);
+                    drift[i] = Math.max(drift[i], Math.max(Math.abs(d.y), Math.abs(d.z)));
+                    if (Es.thrust(e) <= 0) {
+                        burnAt[i] = t;
+                        FcsMod.LOG.info("[radar_fcs test] rocket_straight {}: burned out after {} blocks, drift {} (nograv {})",
+                                names[i], f(d.x), f(drift[i]), e.isNoGravity());
+                        boolean steered = i < 3;
+                        if (steered && drift[i] > 0.3) h.fail(names[i] + " rocket did not fly straight under thrust: drift " + f(drift[i]));
+                        if (!steered && drift[i] < 3) h.fail("plain rocket flew straight too (drift " + f(drift[i]) + ") - gravity off for it");
+                        if (d.x < 20) h.fail(names[i] + " rocket flew only " + f(d.x) + " blocks under thrust");
+                    }
+                    continue;
+                }
+                if (t - burnAt[i] >= 2 && e.isNoGravity()) h.fail(names[i] + " burned-out rocket has no gravity");
+                if (e.getDeltaMovement().y < -0.1) fell[i] = true;
+            }
+            boolean done = true;
+            for (int i = 0; i < n; i++) if (burnAt[i] < 0 || t - burnAt[i] < 15) done = false;
+            if (!done) return;
+            for (int i = 0; i < n; i++) if (!fell[i]) h.fail(names[i] + " rocket did not fall after burnout");
+            for (var e : rockets) e.discard();
+            h.succeed();
+        });
     }
 
     /** Ближайший подход ракет к мобу и захваченные ими цели. */
@@ -144,7 +223,8 @@ public class RocketGameTests {
         FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));   // ракеты летят за площадку
         BlockPos nose = rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.HEAT.get());
         Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(100.5, 14, 30.5), 0, 0));
-        Mob cow = FcsGameTests.movingTarget(h, EntityType.COW, new Vec3(60.5, 15, 22.5), 0, 0);
+        // корова у оси полёта (в обзоре), но по другую сторону от пути к хаску: под тягой ракета летит прямо и задела бы её
+        Mob cow = FcsGameTests.movingTarget(h, EntityType.COW, new Vec3(60.5, 15, 17.5), 0, 0);
         if (!(h.getLevel().getBlockEntity(h.absolutePos(nose)) instanceof HeatNoseBlockEntity be)) {
             h.fail("no heat seeker nose");
             return;

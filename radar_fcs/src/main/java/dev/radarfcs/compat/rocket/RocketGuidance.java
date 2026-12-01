@@ -40,8 +40,9 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCan
  * Наведение ракет CBC Enchanced Shells с нашими носами. Ракета сама доворачивает к точке {@code setGuidanceTarget}
  * (штатное наведение мода, после 20 тиков полёта); здесь каждый тик ей подставляется упреждённая точка цели:
  * позиция + скорость x время подлёта. Цель - одна на весь полёт: программируемый нос захватывает цель сети при пуске,
- * тепловая головка - первую подходящую цель после пуска; пропала из виду - ракета летит в её последнюю точку. Топливо
- * кончилось - наведение снимается, ракета падает по баллистике.
+ * тепловая головка - первую подходящую цель после пуска; пропала из виду - ракета летит в её последнюю точку. Пока есть
+ * топливо, ракета летит без гравитации ({@link RocketThrustFlight}); топливо кончилось - наведение снимается, ракета
+ * падает по баллистике.
  * <p>
  * Настройки носа ракета получает при пуске: со стартовой площадки - нос снимается перед появлением ракеты
  * ({@link #noteRemoved}), с ракетного станка - нос ещё лежит в постройке станка.
@@ -110,6 +111,7 @@ public final class RocketGuidance {
 
     public static void init() {
         LiquidCharges.register();                                       // тяга жидкостных зарядов - при появлении ракеты
+        RocketThrustFlight.register();                                  // под тягой ракеты с носами наведения летят прямо
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class, RocketGuidance::onJoin);
         NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, RocketGuidance::onTick);
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> {

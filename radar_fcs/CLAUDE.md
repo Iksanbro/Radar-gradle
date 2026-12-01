@@ -155,6 +155,7 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
 - Носы ракет (только с CBC Enchanced Shells, ассеты/код мода - All Rights Reserved, только API): `compat/rocket/`
   (`RocketNoses` - регистрация, `HeatNoseBlock(Entity)`, `NetNoseBlock(Entity)` + `NetNoseItem` (сеть как у камеры),
   `RocketGuidance` - наведение ракет: цель одна на полёт, упреждение, ориентир `steerPoint` под смесь 0.9/0.1 мода,
+  под тягой ракета с носом наведения (наш или `GuidedNoseConeBlock` ES) летит без гравитации - `RocketThrustFlight`,
   без тяги наведение снимается (падает), тепловизор головки - через задержку носа (`seekDelay`, 0.1-10 с, по умолчанию 2 с),
   `RocketLaunch` - пуск площадки рефлексией `tryLaunch`, `RocketSalvo` - автопуск сети по вкладке «Ракеты» вычислителя:
   одиночные / очередь, задержка, пауза; прерванная очередь не продолжается; свои цели ракет - `EngageSettings.rocketTargets`,

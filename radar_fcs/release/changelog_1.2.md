@@ -18,6 +18,7 @@
 **Fixed**
 - The game client crashed on start without Create Aeronautics (the gun bearing renderer was set up even without it).
 - A rocket with our nose that runs out of fuel now falls instead of circling around the target forever.
+- While it has fuel, a rocket with a guiding nose — heat seeker, programmable nose or the Enchanced Shells guided nose — flies straight without dropping (no gravity under thrust); out of fuel, gravity returns. Rockets with a plain nose arc as before.
 - An interrupted rocket queue (out of rockets or the target was lost) is no longer continued: the next queue is a full one.
 
 **Note**
@@ -41,6 +42,7 @@
 **Исправлено**
 - Клиент игры падал при запуске без Create Aeronautics (рендер подшипника орудия настраивался и без него).
 - Ракета с нашим носом, у которой кончилось топливо, теперь падает, а не кружит вокруг цели бесконечно.
+- Пока есть топливо, ракета с носом наведения — тепловой головкой, программируемым носом или управляемым носом Enchanced Shells — летит прямо, без снижения (под тягой гравитации нет); топливо кончилось — гравитация возвращается. Ракеты с обычным носом идут дугой, как раньше.
 - Прерванная очередь ракет (ракеты кончились или цель пропала) больше не продолжается: следующая очередь — полная.
 
 **Важно**
