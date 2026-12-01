@@ -56,7 +56,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships — and e
 - Docking on "no target" with an orbit set: while all ports are busy or locked, the ship flies the orbit.
 
 ### 🚀 Rocket noses (requires CBC Enchanced Shells)
-- **Heat-seeking rocket nose**: after launch it finds a target of the chosen types ahead (180° field of view horizontally and vertically around the nose) (Sable ships, players, hostile mobs, other entities — the computer's target types; rockets do not intercept shells or rockets) and steers the rocket to it; the locked target never changes.
+- **Heat-seeking rocket nose**: after launch it finds a target of the chosen types ahead (180° field of view horizontally and vertically around the nose) (Sable ships, players, hostile mobs, entities — the computer's target types; rockets do not intercept shells or rockets) and steers the rocket to it; the locked target never changes.
 - **Programmable rocket nose**: joins a radar network like a camera (right-click a network link with it) and sends the rocket to the network's selected target — designated on a monitor or chosen by the fire control computer, even beyond gun range. The target is locked at launch and never changes, even if the network drops it.
 - Modes: **automatic launch** when the network has a target of the allowed type (any or one type), **automatic launch only on a target designated by hand** (monitor or Laser Designator), or **launch by redstone**.
 - The computer's **Rockets** tab sets automatic launches: **single** (one rocket per target, time between launches) or **queue** (rockets per queue, delay between rockets, pause between queues), plus **own allowed targets for rockets** — like cannons have.
