@@ -25,7 +25,8 @@ public class HeatNoseBlockEntity extends BlockEntity implements IHaveGoggleInfor
         com.simibubi.create.api.schematic.nbt.PartialSafeNBT {
     /** По умолчанию - корабли и мобы. */
     public static final int DEFAULT = bit(Category.SHIPS) | bit(Category.MOBS);
-    public static final int ALL = (1 << Category.values().length) - 1;
+    /** Все типы, которые может искать головка: без снарядов и ракет (ракеты их не перехватывают). */
+    public static final int ALL = java.util.Arrays.stream(Category.values()).filter(Category::rocketTarget).mapToInt(HeatNoseBlockEntity::bit).sum();
     /** Тепловизор включается через столько тиков после старта: 0.1-10 с, по умолчанию 2 с. */
     public static final int SEEK_MIN = 2, SEEK_MAX = 200, SEEK_DEFAULT = 40;
     private int categories = DEFAULT;

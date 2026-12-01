@@ -102,8 +102,13 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     public void apply(Mode m, int trig) {
         mode = m == null ? Mode.REDSTONE : m;
-        trigger = trig < 0 || trig >= Category.values().length ? -1 : trig;
+        trigger = validTrigger(trig);
         changed();
+    }
+
+    /** Допустимая цель автопуска: -1 (любая) или тип, годный ракетам (снаряды и ракеты - нет, будет «любая»). */
+    public static int validTrigger(int trig) {
+        return trig < 0 || trig >= Category.values().length || !Category.values()[trig].rocketTarget() ? -1 : trig;
     }
 
     public boolean accepts(Category c) {
@@ -209,8 +214,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
         } catch (IllegalArgumentException e) {
             mode = Mode.REDSTONE;
         }
-        trigger = tag.contains("Trigger") ? tag.getInt("Trigger") : -1;
-        if (trigger >= Category.values().length) trigger = -1;
+        trigger = validTrigger(tag.contains("Trigger") ? tag.getInt("Trigger") : -1);
     }
 
     @Override

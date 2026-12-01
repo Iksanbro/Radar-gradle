@@ -1268,3 +1268,17 @@
    любом клиенте, класс ссылается на `ExtraKinetics` Simulated) - теперь только при `Mods.SIMULATED`. Игровые тесты -
    серверные и клиентские классы не грузят; лёгкий клиент `-PfcsMinimal -PfcsWithEs` - проверка клиента без
    Aeronautics/Sable/Flight Control.
+85. (1.2; «у меня ракеты не хотели перехватывать ракеты во время теста. В принципе убери ракетам возможность
+   перехватывать ракеты и снаряды. Сделай полные тесты с аддонами. Проверь на неточности и сделай версию 1.2»).
+   Ракеты не наводятся на снаряды и ракеты никогда: `EngageSettings.Category.rocketTarget()` (всё, кроме `intercept()`).
+   Тепловая головка: `HeatNoseBlockEntity.ALL` - 4 типа (маска из NBT, схематики, крафта режется по `ALL`),
+   `RocketGuidance.heatCategory` снаряды и ракеты не классифицирует. Программируемый нос: цель автопуска
+   (`NetNoseBlockEntity.validTrigger`) - «любая» или один из 4 типов. `NetworkTargets`: назначенные вручную снаряды/ракеты
+   (монитор, монитор Create Radars, назначение вычислителя) пропускаются (`projectile`), цели пушек - `rocketAllowed`
+   false, лучшая цель - без них, итоговая проверка - `rocketTarget()`. Свои цели ракет: `sanitize` выключает в
+   `rocketTargets` снаряды и ракеты; на вкладке «Ракеты» и в окнах носов - только 4 типа (`ROCKET_CATEGORIES`, `CATS`).
+   Тест `rocketsNeverTargetProjectiles` (маски, цель автопуска, чистка настроек; снаряд CBC `createbigcannons:shot`,
+   висящий впереди ракеты, головка не берёт - захватывает хаска). Неточности документации: списки типов целей носов
+   (README, Ponder, CurseForge, changelog) без снарядов и ракет; тяга топлива Diesel Generators в changelog - до 2,05 с
+   (было 2,25). Версия `1.2` (`changelog_1.2-Test.md` -> `changelog_1.2.md`, `release/radar_fcs-1.2.jar`;
+   `radar_fcs-1.2-Test.jar` оставлен).

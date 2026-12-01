@@ -22,7 +22,8 @@ import org.jetbrains.annotations.Nullable;
  * Create Radars), иначе цель, которую ведёт или по которой стреляет вычислитель сети, иначе цель, выбранная им для
  * пушек вне их досягаемости, иначе лучшая цель вычислителя по его настройкам (для ракет: они летят дальше пушек).
  * Цели пушек и лучшая цель - только разрешённых ракетам типов (свои цели ракет на вкладке «Ракеты» вычислителя или
- * общие); назначенная вручную и белый список - в обход типов, как у пушек.
+ * общие); назначенная вручную и белый список - в обход типов, как у пушек. Снаряды и ракеты - не цели для ракет:
+ * такие цели не берутся никогда.
  * Сведения - из сенсора вычислителя или монитора, который её сопровождает.
  */
 public final class NetworkTargets {
@@ -69,22 +70,29 @@ public final class NetworkTargets {
             }
         }
         String id = null;
+        // снаряды и ракеты - не цели для ракет: такие цели не берутся, даже назначенные вручную
         for (RadarMonitorBlockEntity m : monitors) {
             UUID d = m.localDesignation(now);
-            if (d != null) {
+            if (d != null && !projectile(computers, monitors, d.toString())) {
                 id = d.toString();
                 break;
             }
         }
         if (id == null) for (BlockEntity be : crMonitors) {
-            id = RadarLink.monitorSelection(be);
-            if (id != null) break;
+            String sel = RadarLink.monitorSelection(be);
+            if (sel != null && !projectile(computers, monitors, sel)) {
+                id = sel;
+                break;
+            }
         }
         if (id == null && manualOnly) return null;
         // назначенная вычислителю вручную - в обход типов (как у пушек); цели пушек - только разрешённые ракетам
         if (id == null) for (FireControlBlockEntity f : computers) {
-            id = f.currentDesignation();
-            if (id != null) break;
+            String d = f.currentDesignation();
+            if (d != null && !projectile(computers, monitors, d)) {
+                id = d;
+                break;
+            }
             for (MountState m : f.mountStates()) {
                 if (m.targetId != null && (m.status == Status.FIRE || m.status == Status.AIMING) && rocketAllowed(f, m.targetId)) {
                     id = m.targetId;
@@ -109,7 +117,7 @@ public final class NetworkTargets {
             EngageSettings s = f.effectiveSettings().forRockets();
             List<Track> pool = new ArrayList<>();
             for (Track t : f.sensor().active()) {
-                if (t.pos == null || f.isDropped(t.id)) continue;
+                if (t.pos == null || f.isDropped(t.id) || !EngageSettings.Category.of(t).rocketTarget()) continue;
                 if (!TargetLists.matches(s.whitelist, t) && !s.enabled(EngageSettings.Category.of(t))) continue;
                 pool.add(t);
             }
@@ -126,15 +134,27 @@ public final class NetworkTargets {
         Track t = null;
         for (FireControlBlockEntity f : computers) if ((t = f.sensor().get(id)) != null) break;
         if (t == null) for (RadarMonitorBlockEntity m : monitors) if ((t = m.sensor().get(id)) != null) break;
-        if (t == null || t.pos == null) return null;
+        if (t == null || t.pos == null || !EngageSettings.Category.of(t).rocketTarget()) return null;
         return new Target(id, EngageSettings.Category.of(t), t.pos, t.vel == null ? Vec.ZERO : t.vel, t.name == null ? "?" : t.name);
     }
 
-    /** Цель пушки годится ракетам: её тип разрешён ракетам вычислителя (свои цели ракет или общие) или она в белом списке. */
+    /**
+     * Цель пушки годится ракетам: не снаряд и не ракета, а её тип разрешён ракетам вычислителя (свои цели ракет или
+     * общие) или она в белом списке.
+     */
     static boolean rocketAllowed(FireControlBlockEntity f, String id) {
         Track t = f.sensor().get(id);
         if (t == null) return true;
+        if (!EngageSettings.Category.of(t).rocketTarget()) return false;
         EngageSettings s = f.effectiveSettings().forRockets();
         return TargetLists.matches(s.whitelist, t) || s.enabled(EngageSettings.Category.of(t));
+    }
+
+    /** Цель - летящий снаряд или ракета (по сенсору вычислителя или монитора сети). */
+    private static boolean projectile(List<FireControlBlockEntity> computers, List<RadarMonitorBlockEntity> monitors, String id) {
+        Track t = null;
+        for (FireControlBlockEntity f : computers) if ((t = f.sensor().get(id)) != null) break;
+        if (t == null) for (RadarMonitorBlockEntity m : monitors) if ((t = m.sensor().get(id)) != null) break;
+        return t != null && !EngageSettings.Category.of(t).rocketTarget();
     }
 }

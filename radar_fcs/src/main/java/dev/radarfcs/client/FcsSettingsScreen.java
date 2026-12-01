@@ -148,7 +148,7 @@ public final class FcsSettingsScreen extends Screen {
                 () -> s.rocketTargets = own != null ? null : dev.radarfcs.core.MountTargets.from(s));
         custom.setTooltip(Tooltip.create(Component.translatable(own != null ? "radar_fcs.gui.rocket_targets_hint_own"
                 : "radar_fcs.gui.rocket_targets_hint_common")));
-        targetGrid(y + ROW + HEADER, own, false);
+        targetGrid(y + ROW + HEADER, own, false, true);
     }
 
     /** Столбцы строки типа цели: переключатель, уровень, скорость от, скорость до. */
@@ -250,17 +250,24 @@ public final class FcsSettingsScreen extends Screen {
             if (own != null) s.mountTargets.remove(key);
             else s.mountTargets.put(key, dev.radarfcs.core.MountTargets.from(s));
         });
-        targetGrid(y + ROW + HEADER, own, true);
+        targetGrid(y + ROW + HEADER, own, true, false);
     }
 
+    /** Типы целей ракет: без снарядов и ракет (ракеты их не перехватывают). */
+    private static final Category[] ROCKET_CATEGORIES = java.util.Arrays.stream(Category.values()).filter(Category::rocketTarget)
+            .toArray(Category[]::new);
+
     /**
-     * Сетка типов целей (2 столбца по 3): свои - переключатель и уровень (own), иначе - общие настройки вычислителя
-     * серым. interceptGate - снаряды и ракеты серые без мода перехвата (пушки сбивают их только с ним).
+     * Сетка типов целей (2 столбца): свои - переключатель и уровень (own), иначе - общие настройки вычислителя серым.
+     * interceptGate - снаряды и ракеты серые без мода перехвата (пушки сбивают их только с ним); rockets - только типы
+     * целей ракет (без снарядов и ракет).
      */
-    private void targetGrid(int y, @org.jetbrains.annotations.Nullable dev.radarfcs.core.MountTargets own, boolean interceptGate) {
-        for (Category c : Category.values()) {
+    private void targetGrid(int y, @org.jetbrains.annotations.Nullable dev.radarfcs.core.MountTargets own, boolean interceptGate, boolean rockets) {
+        Category[] cats = rockets ? ROCKET_CATEGORIES : Category.values();
+        for (int n = 0; n < cats.length; n++) {
+            Category c = cats[n];
             int i = c.ordinal();
-            int x = left + 8 + (i % 2) * MOUNT_COL, yy = y + (i / 2) * ROW;
+            int x = left + 8 + (n % 2) * MOUNT_COL, yy = y + (n / 2) * ROW;
             String typeKey = "radar_fcs.gui.type_short." + c.name().toLowerCase(Locale.ROOT);
             if (own != null) {
                 int before = renderables.size();
@@ -477,7 +484,7 @@ public final class FcsSettingsScreen extends Screen {
                     g.drawCenteredString(font, Component.translatable("radar_fcs.gui.level"),
                             left + 8 + c * MOUNT_COL + MOUNT_TOGGLE_W + 2 + 48, hy, 0xA0A0A0);
                 }
-                int ry = top + 30 + (ROCKET_TARGETS_ROW + 1) * ROW + HEADER + 3 * ROW + 4;
+                int ry = top + 30 + (ROCKET_TARGETS_ROW + 1) * ROW + HEADER + (ROCKET_CATEGORIES.length + 1) / 2 * ROW + 4;
                 g.drawWordWrap(font, Component.translatable(s.rocketTargets != null ? "radar_fcs.gui.rocket_targets_short_own"
                         : "radar_fcs.gui.rocket_targets_short_common").withStyle(ChatFormatting.GRAY), left + 8, ry, W - 184, 0xA0A0A0);
             }

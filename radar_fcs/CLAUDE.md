@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет - п. 73-84).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-85).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -137,7 +137,7 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   рамки 12 рёбрами через позу отрисовки корабля Sable, каждый кадр).
 - Сборное орудие: `fcs/Turret` (прицел - единственный ориентир наводки, если он есть; поворачивают только приводы
   `block/GunDrive*` - через подшипники Aeronautics или валы станка; валы станков орудия не блокируются; вращатель
-  орудия убран в 1.2-Test; постройки самих орудий - свои для вычислителя: `FcsControl.gunShips` ->
+  орудия убран в 1.1; постройки самих орудий - свои для вычислителя: `FcsControl.gunShips` ->
   `FireControlBlockEntity.turretShips`, тест `gunNeverTargetsItsOwnTurretParts`). Подшипник орудия (только с Aeronautics,
   регистрация `block/GunBearings`) - повтор поворотного подшипника Aeronautics через API Simulated (`compileOnly`):
   `block/GunBearingBlock(Entity)` (кольцо `ExtraKinetics` с `ExtraBlockPos`, блокировка `LockMode`, ПКМ - собрать/разобрать;
@@ -158,7 +158,7 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   без тяги наведение снимается (падает), тепловизор головки - через задержку носа (`seekDelay`, 0.1-10 с, по умолчанию 2 с),
   `RocketLaunch` - пуск площадки рефлексией `tryLaunch`, `RocketSalvo` - автопуск сети по вкладке «Ракеты» вычислителя:
   одиночные / очередь, задержка, пауза; прерванная очередь не продолжается; свои цели ракет - `EngageSettings.rocketTargets`,
-  `forRockets`, `NetworkTargets.rocketAllowed`; `NoseCopyRecipe` - копирование настроек
+  `forRockets`, `NetworkTargets.rocketAllowed`; снаряды и ракеты ракеты не берут никогда - `Category.rocketTarget()`; `NoseCopyRecipe` - копирование настроек
   крафтом), `fcs/NetworkTargets` - выбранная цель сети (монитор ->
   вычислитель -> пушки -> лучшая по настройкам), `client/RocketNoseScreen`, `net/RocketNosePayloads`; тесты
   `RocketGameTests`, `CopyGameTests` (ключ, крафт, схематика). Схематики Create: передатчики, камера, носы -

@@ -43,13 +43,16 @@ public final class RocketNoseScreen extends Screen {
         network = p.network();
     }
 
+    /** Типы целей носов: без снарядов и ракет (ракеты их не перехватывают). */
+    private static final Category[] CATS = java.util.Arrays.stream(Category.values()).filter(Category::rocketTarget).toArray(Category[]::new);
+
     private static Component typeName(Category c) {
         return Component.translatable("radar_fcs.gui.type_short." + c.name().toLowerCase(Locale.ROOT));
     }
 
     @Override
     protected void init() {
-        Category[] cats = Category.values();
+        Category[] cats = CATS;
         h = heat ? 58 + ((cats.length + 1) / 2) * 24 + 30 + 28 : 150;
         left = (width - W) / 2;
         top = (height - h) / 2;
@@ -80,7 +83,10 @@ public final class RocketNoseScreen extends Screen {
                 b.setMessage(modeLabel());
             }).bounds(left + 8, top + 50, W - 16, 20).build());
             addRenderableWidget(Button.builder(triggerLabel(), b -> {
-                trigger = trigger + 1 >= cats.length ? -1 : trigger + 1;
+                // по кругу: любая -> типы целей ракет -> любая
+                int k = -1;
+                for (int n = 0; n < cats.length; n++) if (cats[n].ordinal() == trigger) k = n;
+                trigger = k + 1 >= cats.length ? -1 : cats[k + 1].ordinal();
                 b.setMessage(triggerLabel());
             }).bounds(left + 8, top + 76, W - 16, 20).build());
         }
@@ -125,7 +131,7 @@ public final class RocketNoseScreen extends Screen {
         g.drawString(font, title, left + 8, top + 8, 0xFFD27F, false);
         if (heat) {
             g.drawWordWrap(font, Component.translatable("radar_fcs.rocket_nose.heat_hint"), left + 8, top + 22, W - 16, 0x8A9098);
-            int dy = top + 40 + ((Category.values().length + 1) / 2) * 24 + 4;
+            int dy = top + 40 + ((CATS.length + 1) / 2) * 24 + 4;
             g.drawString(font, Component.translatable("radar_fcs.rocket_nose.seek_delay_label"), left + 8, dy + 6, 0xD0D4DA, false);
         } else {
             g.drawString(font, network.isEmpty() ? Component.translatable("radar_fcs.rocket_nose.no_network")

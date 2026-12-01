@@ -4,10 +4,8 @@ import com.example.cbcenhancedshells.rocket.RocketEntity;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import dev.radarfcs.FcsMod;
 import dev.radarfcs.compat.ContraptionCompat;
-import dev.radarfcs.compat.Munitions;
 import dev.radarfcs.compat.SableCompat;
 import dev.radarfcs.core.EngageSettings.Category;
-import dev.radarfcs.core.ProjectileType;
 import dev.radarfcs.core.Vec;
 import dev.radarfcs.fcs.NetworkTargets;
 import java.util.ArrayList;
@@ -384,10 +382,7 @@ public final class RocketGuidance {
         if (e instanceof Player pl) return pl.isCreative() ? null : Category.PLAYERS;
         if (e instanceof Mob) return e instanceof Enemy ? Category.MOBS : null;
         if (ContraptionCompat.isContraption(e) || e instanceof VehicleEntity) return Category.ENTITIES;
-        ProjectileType t = Munitions.classify(e);
-        if (t == ProjectileType.SHELL) return Category.SHELLS;
-        if (t == ProjectileType.ROCKET) return Category.ROCKETS;
-        return null;
+        return null;                                                    // снаряды и ракеты головка не берёт
     }
 
     /** Полезная нагрузка - кассетный снаряд (по имени класса: он есть не во всех версиях мода). */

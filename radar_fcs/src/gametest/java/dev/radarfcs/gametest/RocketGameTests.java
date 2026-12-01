@@ -64,6 +64,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_heat_delay") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_targets") public static void b12(ServerLevel l) { FcsGameTests.direct(l, 200); }
     @AfterBatch(batch = "rocket_targets") public static void a12(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_no_projectiles") public static void b13(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "rocket_no_projectiles") public static void a13(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); }
@@ -191,7 +193,7 @@ public class RocketGameTests {
             int t = (int) h.getTick();
             ServerLevel level = h.getLevel();
             if (t == 10) h.setBlock(new BlockPos(6, 16, 19), Blocks.REDSTONE_BLOCK.defaultBlockState());
-            if (t == 60) above[0] = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(16.5, 52, 4.5), 0, 0));
+            if (t == 60) above[0] = standingHusk(h, new Vec3(16.5, 52, 4.5));
             if (t == 70) h.setBlock(new BlockPos(6, 16, 3), Blocks.REDSTONE_BLOCK.defaultBlockState());
             for (RocketGuidance.Guided g : RocketGuidance.guided(level)) {
                 int id = g.rocket().getId();
@@ -214,6 +216,17 @@ public class RocketGameTests {
 
     /** Тепловизор головок в тестах наведения - через 6 тиков (0.3 с), как до настройки задержки. */
     static final int QUICK = 6;
+
+    /**
+     * Неподвижный крепкий хаск без ИИ - для появления цели посреди теста (внутри onEachTick). Не movingTarget: тот сам
+     * добавляет onEachTick, а новая задача внутри обхода задач теста ломает обход Minecraft (падение сервера).
+     */
+    static Mob standingHusk(GameTestHelper h, Vec3 rel) {
+        Mob m = h.spawn(EntityType.HUSK, rel);
+        m.setNoAi(true);
+        m.setPersistenceRequired();
+        return SettingsGameTests.tough(m);
+    }
 
     private static void quick(GameTestHelper h, BlockPos nose) {
         if (h.getLevel().getBlockEntity(h.absolutePos(nose)) instanceof HeatNoseBlockEntity be) be.setSettings(be.categories(), QUICK);
@@ -265,6 +278,74 @@ public class RocketGameTests {
             } else if (t > 120) {
                 h.fail("rockets did not lock the mob: " + lockAge + " " + startZ);
             }
+        });
+    }
+
+    /**
+     * Ракеты не перехватывают снаряды и ракеты: у тепловой головки их не включить, допустимая цель программируемого носа
+     * «снаряды»/«ракеты» становится «любая», в целях ракет вычислителя они выключены; головка со всеми типами не берёт
+     * снаряд CBC, висящий впереди в обзоре, а моба, появившегося потом, - берёт.
+     */
+    @GameTest(template = ARENA, batch = "rocket_no_projectiles", timeoutTicks = 300)
+    public static void rocketsNeverTargetProjectiles(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));
+        BlockPos nosePos = rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.HEAT.get());
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(nosePos)) instanceof HeatNoseBlockEntity be)) {
+            h.fail("no heat seeker nose");
+            return;
+        }
+        be.setSettings(-1, QUICK);                                                  // все типы, какие можно
+        int intercept = HeatNoseBlockEntity.bit(Category.SHELLS) | HeatNoseBlockEntity.bit(Category.ROCKETS);
+        if ((be.categories() & intercept) != 0) h.fail("heat seeker can be set to shells or rockets: " + be.categories());
+        if (NetNoseBlockEntity.validTrigger(Category.SHELLS.ordinal()) != -1 || NetNoseBlockEntity.validTrigger(Category.ROCKETS.ordinal()) != -1
+                || NetNoseBlockEntity.validTrigger(Category.MOBS.ordinal()) != Category.MOBS.ordinal()) {
+            h.fail("network nose accepts shells or rockets as its allowed target");
+        }
+        var st = new dev.radarfcs.core.EngageSettings();
+        st.rocketTargets = dev.radarfcs.core.MountTargets.from(st);
+        java.util.Arrays.fill(st.rocketTargets.enabled, true);
+        st.sanitize();
+        if (st.rocketTargets.enabled[Category.SHELLS.ordinal()] || st.rocketTargets.enabled[Category.ROCKETS.ordinal()]) {
+            h.fail("rocket targets of the computer keep shells or rockets");
+        }
+        // снаряд CBC висит впереди на высоте полёта, в обзоре головки
+        net.minecraft.world.entity.Entity shot = EntityType.byString("createbigcannons:shot").map(t -> t.create(h.getLevel())).orElse(null);
+        if (shot == null) {
+            h.fail("no CBC shot entity");
+            return;
+        }
+        Vec3 sp = h.absoluteVec(new Vec3(50.5, 16, 21.5));
+        shot.moveTo(sp.x, sp.y, sp.z);
+        shot.setNoGravity(true);
+        shot.setDeltaMovement(Vec3.ZERO);
+        h.getLevel().addFreshEntity(shot);
+        Mob[] husk = {null};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (t == 10) h.setBlock(new BlockPos(6, 16, 19), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            for (RocketGuidance.Guided g : RocketGuidance.guided(h.getLevel())) {
+                int age = g.rocket().tickCount;
+                if (g.lock() != null && g.lock().equals(shot.getUUID().toString())) h.fail("heat seeker locked a CBC shell");
+                if (age == 14 && !shot.isAlive()) h.fail("the shell is gone before the seeker could see it");
+                if (age == 16 && husk[0] == null) {
+                    if (g.lock() != null) h.fail("heat seeker locked something: " + g.lock());
+                    husk[0] = standingHusk(h, new Vec3(100.5, 14, 24.5));
+                }
+                if (husk[0] != null && husk[0].getUUID().toString().equals(g.lock())) {
+                    FcsMod.LOG.info("[radar_fcs test] rocket_no_projectiles: shell in view ignored, husk locked at age {}", age);
+                    g.rocket().discard();
+                    shot.discard();
+                    h.succeed();
+                    return;
+                }
+            }
+            if (t > 100) h.fail("heat seeker did not lock the husk" + (husk[0] == null ? " (husk not spawned)" : ""));
         });
     }
 
@@ -382,7 +463,7 @@ public class RocketGameTests {
                     }
                     // вычислитель больше не ведёт цель: убрать его; второй моб - ближе к оси полёта
                     h.setBlock(fcsPos, Blocks.AIR.defaultBlockState());
-                    decoy[0] = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(80.5, 15, 22.5), 0, 0));
+                    decoy[0] = standingHusk(h, new Vec3(80.5, 15, 22.5));
                     phase.set(2);
                 }
                 default -> {

@@ -58,6 +58,9 @@ public final class EngageSettings {
         }
 
         public boolean intercept() { return this == SHELLS || this == ROCKETS; }
+
+        /** Цель для ракет (носов ракет и целей ракет вычислителя): всё, кроме снарядов и ракет - их ракеты не перехватывают. */
+        public boolean rocketTarget() { return !intercept(); }
     }
 
     /** Какие снаряды и ракеты перехватывать. */
@@ -260,7 +263,10 @@ public final class EngageSettings {
         mountTargets.values().removeIf(java.util.Objects::isNull);
         while (mountTargets.size() > MAX_MOUNT_TARGETS) mountTargets.remove(mountTargets.keySet().iterator().next());
         for (MountTargets mt : mountTargets.values()) for (int i = 0; i < CATEGORIES; i++) mt.level[i] = clamp(mt.level[i], 1, MAX_LEVEL);
-        if (rocketTargets != null) for (int i = 0; i < CATEGORIES; i++) rocketTargets.level[i] = clamp(rocketTargets.level[i], 1, MAX_LEVEL);
+        if (rocketTargets != null) for (Category c : Category.values()) {
+            rocketTargets.level[c.ordinal()] = clamp(rocketTargets.level[c.ordinal()], 1, MAX_LEVEL);
+            if (!c.rocketTarget()) rocketTargets.enabled[c.ordinal()] = false;         // ракеты не перехватывают
+        }
         return this;
     }
 
