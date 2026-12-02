@@ -1,6 +1,5 @@
 package dev.radarfcs.compat.rocket;
 
-import com.example.cbcenhancedshells.rocket.GuidedNoseConeBlock;
 import com.example.cbcenhancedshells.rocket.RocketEntity;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,10 +17,10 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
- * Прямой полёт под тягой: ракета CBC Enchanced Shells с носом наведения - управляемым носом мода, тепловой головкой
- * или программируемым носом - пока есть топливо, летит без гравитации: прямо по направлению носа, а наведение
- * доворачивает её как обычно. Топливо кончилось - гравитация возвращается, ракета падает по баллистике. Ракеты с
- * обычным носом летят как в моде (дугой).
+ * Прямой полёт под тягой: ракета CBC Enchanced Shells с нашим носом - тепловой головкой или программируемым носом -
+ * пока есть топливо, летит без гравитации: прямо по направлению носа, а наведение доворачивает её как обычно. Топливо
+ * кончилось - гравитация возвращается, ракета падает по баллистике. Ракеты с носами самого мода (обычным и
+ * управляемым) летят как в моде (дугой).
  * <p>
  * Гравитация снарядов CBC - {@code getDefaultGravity()}, при {@code isNoGravity()} - 0; флаг уходит клиенту и
  * сохраняется с ракетой (после загрузки чанка ракета снова под присмотром или, без тяги, снова с гравитацией).
@@ -38,11 +37,11 @@ public final class RocketThrustFlight {
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> FLYING.clear());
     }
 
-    /** В стеке ракеты - нос наведения (управляемый нос мода, тепловая головка, программируемый нос). */
+    /** В стеке ракеты - наш нос (тепловая головка или программируемый нос). */
     public static boolean steered(RocketEntity rocket) {
         for (var st : rocket.getStackedBlocks()) {
             Block b = st.getBlock();
-            if (b instanceof HeatNoseBlock || b instanceof NetNoseBlock || b instanceof GuidedNoseConeBlock) return true;
+            if (b instanceof HeatNoseBlock || b instanceof NetNoseBlock) return true;
         }
         return false;
     }

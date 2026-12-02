@@ -109,9 +109,9 @@ public class RocketGameTests {
     }
 
     /**
-     * Под тягой ракеты с носами наведения летят прямо: управляемый нос CBC Enchanced Shells (без цели), тепловая
-     * головка (целей нет), программируемый нос (без сети) - высота и курс не меняются, пока есть топливо, после
-     * выгорания ракета падает. Ракета с обычным носом под тягой проседает по баллистике, как в моде.
+     * Под тягой ракеты с нашими носами летят прямо: тепловая головка (целей нет), программируемый нос (без сети) -
+     * высота и курс не меняются, пока есть топливо, после выгорания ракета падает. Ракеты с носами самого
+     * CBC Enchanced Shells - управляемым (без цели) и обычным - под тягой проседают по баллистике, как в моде.
      */
     @GameTest(template = ARENA, batch = "rocket_straight", timeoutTicks = 240)
     public static void nosedRocketsFlyStraightUnderThrust(GameTestHelper h) {
@@ -122,15 +122,16 @@ public class RocketGameTests {
         FcsGameTests.floor(h);
         FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
         FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 70, 70));
-        String[] names = {"guided (ES)", "heat seeker", "programmable", "plain (ES)"};
-        Block[] noses = {block("cbc_enhanced_shells:guided_nose_cone"), RocketNoses.HEAT.get(), RocketNoses.NET.get(),
+        String[] names = {"heat seeker", "programmable", "guided (ES)", "plain (ES)"};
+        Block[] noses = {RocketNoses.HEAT.get(), RocketNoses.NET.get(), block("cbc_enhanced_shells:guided_nose_cone"),
                 block("cbc_enhanced_shells:nose_cone_steel")};
+        int ours = 2;                                                               // первые - наши носы
         int n = noses.length;
         int[] zs = new int[n];
         for (int i = 0; i < n; i++) {
             zs[i] = 14 + 8 * i;
             BlockPos nose = rocket(h, new BlockPos(6, 50, zs[i]), Direction.EAST, noses[i], 1);
-            if (i == 1) quick(h, nose);
+            if (i == 0) quick(h, nose);
         }
         net.minecraft.world.entity.Entity[] rockets = new net.minecraft.world.entity.Entity[n];
         Vec3[] start = new Vec3[n];
@@ -164,9 +165,9 @@ public class RocketGameTests {
                         burnAt[i] = t;
                         FcsMod.LOG.info("[radar_fcs test] rocket_straight {}: burned out after {} blocks, drift {} (nograv {})",
                                 names[i], f(d.x), f(drift[i]), e.isNoGravity());
-                        boolean steered = i < 3;
+                        boolean steered = i < ours;
                         if (steered && drift[i] > 0.3) h.fail(names[i] + " rocket did not fly straight under thrust: drift " + f(drift[i]));
-                        if (!steered && drift[i] < 3) h.fail("plain rocket flew straight too (drift " + f(drift[i]) + ") - gravity off for it");
+                        if (!steered && drift[i] < 3) h.fail(names[i] + " rocket flew straight too (drift " + f(drift[i]) + "): its nose must keep the mod's own flight");
                         if (d.x < 20) h.fail(names[i] + " rocket flew only " + f(d.x) + " blocks under thrust");
                     }
                     continue;
