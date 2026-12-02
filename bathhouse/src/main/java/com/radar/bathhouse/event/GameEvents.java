@@ -1,12 +1,10 @@
 package com.radar.bathhouse.event;
 
 import com.radar.bathhouse.Bathhouse;
-import com.radar.bathhouse.effect.ImmunityEffect;
 import com.radar.bathhouse.plunge.PlungeRegistry;
 import com.radar.bathhouse.registry.ModEffects;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.neoforged.neoforge.common.Tags;
-import net.minecraft.world.effect.MobEffectInstance;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.session.PlungeTracker;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +12,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -25,30 +22,29 @@ public final class GameEvents {
     private GameEvents() {
     }
 
-    @SubscribeEvent
-    public static void onEffectApplicable(MobEffectEvent.Applicable event) {
-        for (MobEffectInstance active : event.getEntity().getActiveEffects()) {
-            if (active.getEffect().value() instanceof ImmunityEffect immunity && immunity.blocks(event.getEffectInstance().getEffect())) {
-                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
-                return;
-            }
-        }
-    }
-
-    /** Toxins (failed mist hall): poison and wither hurt 50 % more — the inverse of Cleansing at half strength. */
+    /**
+     * Cleansing (mist hall): poison and wither hurt 30 % less. Toxins (its failed-steaming inverse): 15 % more.
+     */
     @SubscribeEvent
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity().hasEffect(ModEffects.TOXINS)
-                && (event.getSource().is(Tags.DamageTypes.IS_POISON) || event.getSource().is(DamageTypes.WITHER))) {
-            event.setAmount(event.getAmount() * 1.5F);
+        if (!event.getSource().is(Tags.DamageTypes.IS_POISON) && !event.getSource().is(DamageTypes.WITHER)) {
+            return;
         }
+        float amount = event.getAmount();
+        if (event.getEntity().hasEffect(ModEffects.CLEANSING)) {
+            amount *= ModEffects.CLEANSING_POISON_DAMAGE;
+        }
+        if (event.getEntity().hasEffect(ModEffects.TOXINS)) {
+            amount *= ModEffects.TOXINS_POISON_DAMAGE;
+        }
+        event.setAmount(amount);
     }
 
-    /** Unsteadiness (failed steam lodge): knockback +10 % — the inverse of Steadfastness at half strength. */
+    /** Unsteadiness (failed steam lodge): knockback +5 % — Steadfastness (+10 % resistance) inverted at half strength. */
     @SubscribeEvent
     public static void onKnockBack(LivingKnockBackEvent event) {
         if (event.getEntity().hasEffect(ModEffects.UNSTEADINESS)) {
-            event.setStrength(event.getStrength() * 1.1F);
+            event.setStrength(event.getStrength() * ModEffects.UNSTEADINESS_KNOCKBACK);
         }
     }
 

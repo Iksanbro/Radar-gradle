@@ -64,7 +64,7 @@
   "item.bathhouse.scrub_mitt.tooltip": "Scrubbing in a mist hall: speeds up the session, heals, counts for the ritual (2 times).",
   "item.bathhouse.scrub_mitt.not_here": "Use the mitt in a ready mist hall",
   "effect.bathhouse.purity": "Purity",
-  "effect.bathhouse.clarity": "Clarity",
+  "effect.bathhouse.satiety": "Satiety",
   "effect.bathhouse.cleansing": "Cleansing",
   "effect.bathhouse.fortitude": "Fortitude",
   "effect.bathhouse.prowess": "Prowess",

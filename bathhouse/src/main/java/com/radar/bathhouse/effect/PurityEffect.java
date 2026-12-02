@@ -2,15 +2,17 @@ package com.radar.bathhouse.effect;
 
 import net.minecraft.world.entity.LivingEntity;
 
-/** Mist hall, part 1: steamed-open pores — slow regeneration. */
+/** Mist hall, part 1: steamed-open pores — slow regeneration, 1 HP every 10 seconds. */
 public class PurityEffect extends BathEffect {
+    public static final int INTERVAL = 200;
+
     public PurityEffect(int color) {
         super(color);
     }
 
     @Override
     public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
-        return duration % Math.max(20, 100 >> amplifier) == 0;
+        return duration % INTERVAL == 0;
     }
 
     @Override

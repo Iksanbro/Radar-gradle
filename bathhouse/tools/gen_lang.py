@@ -80,7 +80,7 @@ L = {
 
     # ---- effects (three parts each)
     "effect.bathhouse.purity": ("Чистота", "Purity"),
-    "effect.bathhouse.clarity": ("Ясность", "Clarity"),
+    "effect.bathhouse.satiety": ("Сытость", "Satiety"),
     "effect.bathhouse.cleansing": ("Очищение", "Cleansing"),
     "effect.bathhouse.fortitude": ("Крепость", "Fortitude"),
     "effect.bathhouse.prowess": ("Удаль", "Prowess"),

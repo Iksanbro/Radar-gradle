@@ -384,7 +384,7 @@ public class BathGameTests {
         int duration = player.getEffect(ModEffects.FRAILTY).getDuration();
         expect(helper, duration <= BathConfig.BUFF_DURATION_TICKS.get() / 2 && duration > BathConfig.BUFF_DURATION_TICKS.get() / 2 - 10,
                 "half as long as the buff, got " + duration);
-        expect(helper, Math.abs(player.getMaxHealth() - 18.0F) < 0.01F, "half of +4 health, inverted: 18, got " + player.getMaxHealth());
+        expect(helper, Math.abs(player.getMaxHealth() - 19.0F) < 0.01F, "half of +2 health, inverted: 19, got " + player.getMaxHealth());
 
         // A proper steam afterwards washes the debuff away.
         assess(gauge, 70, 55, 0);
@@ -437,7 +437,7 @@ public class BathGameTests {
         failFor(player, gauge, BathConfig.FAILED_STEAM_SECONDS.get());
         double slowed = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
         expect(helper, player.hasEffect(ModEffects.HEAVINESS), "failed ember room: Heaviness");
-        expect(helper, Math.abs(slowed / base - 0.95) < 1e-6, "Lightness gives +10 %, Heaviness takes 5 %: " + base + " -> " + slowed);
+        expect(helper, Math.abs(slowed / base - 0.975) < 1e-6, "Lightness gives +5 %, Heaviness takes 2.5 %: " + base + " -> " + slowed);
         remove(helper, player);
         helper.succeed();
     }
@@ -455,7 +455,15 @@ public class BathGameTests {
         toxic.invulnerableTime = 0;
         toxic.hurt(poison, 2.0F);
         expect(helper, Math.abs((before - clean.getHealth()) - 2.0F) < 0.01F, "plain poison hurts 2");
-        expect(helper, Math.abs((before - toxic.getHealth()) - 3.0F) < 0.01F, "with Toxins poison hurts 50 % more, lost " + (before - toxic.getHealth()));
+        expect(helper, Math.abs((before - toxic.getHealth()) - 2.3F) < 0.01F, "with Toxins poison hurts 15 % more, lost " + (before - toxic.getHealth()));
+
+        // Cleansing softens poison but is no immunity: poison still takes hold.
+        var cleansed = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(4, 2, 4));
+        cleansed.addEffect(new net.minecraft.world.effect.MobEffectInstance(ModEffects.CLEANSING, 200));
+        cleansed.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100));
+        expect(helper, cleansed.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "Cleansing is not an immunity");
+        cleansed.hurt(poison, 2.0F);
+        expect(helper, Math.abs((before - cleansed.getHealth()) - 1.4F) < 0.01F, "with Cleansing poison hurts 30 % less, lost " + (before - cleansed.getHealth()));
 
         var steady = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(2, 2, 6));
         var shaky = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(6, 2, 6));
@@ -465,7 +473,29 @@ public class BathGameTests {
         steady.knockback(0.4, 1.0, 0.0);
         shaky.knockback(0.4, 1.0, 0.0);
         double ratio = shaky.getDeltaMovement().horizontalDistance() / steady.getDeltaMovement().horizontalDistance();
-        expect(helper, Math.abs(ratio - 1.1) < 1e-3, "Unsteadiness: knockback +10 %, ratio " + ratio);
+        expect(helper, Math.abs(ratio - 1.05) < 1e-3, "Unsteadiness: knockback +5 %, ratio " + ratio);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void softEffectsAreNotImmunities(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getFoodData().setExhaustion(1.0F);
+        for (int i = 0; i < 100; i++) {
+            ModEffects.SATIETY.value().applyEffectTick(player, 0);
+        }
+        float afterSatiety = player.getFoodData().getExhaustionLevel();
+        expect(helper, Math.abs(afterSatiety - 0.8F) < 1e-4, "Satiety slows hunger (-0.002/tick), got " + afterSatiety);
+        for (int i = 0; i < 100; i++) {
+            ModEffects.STUFFINESS.value().applyEffectTick(player, 0);
+        }
+        float afterStuffiness = player.getFoodData().getExhaustionLevel();
+        expect(helper, Math.abs(afterStuffiness - 0.9F) < 1e-4, "Stuffiness speeds hunger at half that rate, got " + afterStuffiness);
+
+        var pig = helper.spawn(net.minecraft.world.entity.EntityType.PIG, new BlockPos(2, 2, 2));
+        pig.setTicksFrozen(100);
+        ModEffects.FROSTPROOF.value().applyEffectTick(pig, 0);
+        expect(helper, pig.getTicksFrozen() == 99, "Frostproof only slows freezing, got " + pig.getTicksFrozen());
         helper.succeed();
     }
 
