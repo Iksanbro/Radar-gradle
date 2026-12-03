@@ -1,20 +1,48 @@
 # Aeronautics Schematics
 
-NeoForge 1.21.1 addon that lets you save **Create Aeronautics / Sable physics structures** (airships, planes,
-cars...) as ordinary **Create schematics** and build them again exactly like any other schematic — with the
-Schematic and Quill, the Schematic Table, the creative schematic tool and the **Schematicannon**.
+NeoForge 1.21.1 addon that copies **Create Aeronautics / Sable physics structures** (airships, planes, cars...) with
+its own **Ship Schematic** item: right-click a ship to save it, right-click a block to build the copy there at once, as a
+physics structure.
 
-Device settings, links between devices and Drive-By-Wire wires are kept. Stored items, fluids, ammunition, fuel and
-energy are never copied, so a schematic cannot be used to duplicate anything.
+Device settings, links between devices (Flight Control computers, thrusters, autopilot...) and Drive-By-Wire wires are
+kept. Stored items, fluids, ammunition, fuel and energy are never copied, so nothing can be duplicated. The original
+ship is only read, never changed, and the copy works next to it.
+
+Create's own schematics are left exactly as Create and Sable make them. The same features can be switched on for them
+(`general.createSchematics`, see below): the Schematic and Quill, the Schematic Table, the creative schematic tool and the
+**Schematicannon** then keep settings, links and wires too.
 
 ## Download
 
-[aeroschematics-1.2.1.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.2.1.jar)
+[aeroschematics-1.3.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.3.0.jar)
 — put it into the `mods` folder (NeoForge 1.21.1). Every released version is kept in [`release/`](release/).
 
 ## How to use
 
-Nothing new to learn — it is Create's schematic workflow:
+### Ship Schematic
+
+Crafted from an *Empty Schematic*, a *Feather* and a *Phantom Membrane* (or taken from the Tools tab in creative).
+
+1. **Save** – right-click any block of a ship. The ship is saved together with every physics structure connected to it
+   (bearings, ropes, structures that refer to each other, such as a flight computer and thrusters on a swivel bearing).
+   It is saved on the server, which knows all the data of every block: nothing depends on what your client sees. The
+   item shows the ship's name, block count and size.
+2. **Build** – hold the filled schematic: an outline shows where the ship will stand. Right-click a block to build it
+   there at once, as a physics structure. It stands in front of you the way it stood when you saved it (turned with
+   you). It is only built if the space is free (no solid blocks, other structures or players in the way).
+   * creative: free;
+   * survival: takes exactly what a schematicannon would charge from your inventory (every block, thruster nozzles,
+     autopilot profiles, ropes, Drive-By-Wire wires per `wireCharging`), all at once. If something is missing, nothing
+     is taken and the message lists what is missing. Blocks that have no item (Create's schematicannon skips them
+     too) are left out.
+3. The filled schematic can be used again and again. **Sneak + right-click in the air** clears it.
+
+Saved ships are stored in the world folder (`<world>/aeroschematics/ships/<id>.nbt`, Create's schematic format with
+Sable's `sub_levels`): a filled schematic works in the world where it was filled.
+
+### Create's schematics (option `general.createSchematics`, off by default)
+
+When the option is on, Create's schematic workflow handles physics structures the same way:
 
 1. **Save** – select an area around the ship with the *Schematic and Quill* and save it. Every physics structure that
    intersects the selection is saved completely (Sable's own integration), plus the extra data from this mod.
@@ -77,12 +105,21 @@ between the copy's own connectors wherever the copy is built. Simulated stores r
 they are saved relative to the structure and moved with the copy. Otherwise the rope would lie where the original's
 rope is and drag the copy there.
 
+The same goes for every other id that must be unique in the world: Flight Control redstone proxies, AFN broadcasters
+and arrester devices get new ids in the copy, and the links inside the copy that use them (a computer's proxy links, a
+terminal following a broadcaster of the same ship) follow. So the copy's computer drives the copy's proxies, never the
+original's.
+
 Assembled contraptions (e.g. a cannon that is currently assembled on its mount) are entities without an item form;
 like in Create they are only placed by the creative tool (with their storages emptied), not by the schematicannon.
 Disassemble them before saving if you want them printed in survival.
 
 ## Configuration (`config/aeroschematics-common.toml`)
 
+* `general.createSchematics` (default `false`) – also give Create's own schematics this mod's features (see above).
+  When off, saving and printing a Create schematic works exactly as without this mod. Note that Create's Schematic and
+  Quill saves on the **client**, from the client's copy of the world: Simulated ropes are not sent to clients and are
+  lost there. The Ship Schematic saves on the server and keeps them.
 * `sanitizing.extraStripRules` – more keys to remove for other mods: `namespace:block_entity#Key`,
   `namespace#Key`, or `...#Key=0` to zero a counter.
 * `sanitizing.extraGhostKeys` – more keys that only hold configuration items (careful).
@@ -109,6 +146,11 @@ Flight Control 0.8.3) and the newest ones they were built against (1.3.3, 0.4.4,
 # the same on the oldest supported versions
 ./gradlew --no-configuration-cache runGameTestServer -Paeronautics_version=1.3.2+mc1.21.1 \
     -Pflight_control_version=0.8.3 -Pfirepower_version=0.4.0
+
+# a real client (xvfb-run without a display): creates a world, saves the Flight Control ship on the client exactly
+# like the Schematic and Quill does, places that file and compares it with the server's save; also shows the
+# Ship Schematic preview (screenshot in run/client/screenshots)
+./gradlew --no-configuration-cache runClient -PclientRepro
 ```
 
 The game tests build a ship carrying Flight Control, Create Big Cannons, Firepower Components and Drive-By-Wire devices
@@ -134,12 +176,28 @@ profile, a rope and a chest. The thrusters are fuelled and the chest is filled:
 | `creativeCopyFliesOnAutopilotWithoutDupes`, `printedCopyFliesOnAutopilotWithoutDupes` | the original is removed and copied back by the creative tool / the schematicannon. The copy keeps every link (computer ↔ thrusters, altitude hold, velocity coupler, terminal), every setting, the route and powered kinetics, and has its own new rope. It has no fuel and no chest items and stays on the ground. Once refuelled it flies to the target on its own |
 | `creativeCopyAndOriginalFlyAtTheSameTime`, `printedCopyAndOriginalFlyAtTheSameTime` | the copy is built 7 blocks beside the original, which stays. Each computer is linked only to its own ship. Each ship has its own rope between its own connectors. The original keeps its fuel, chest, route and rope. The copy has no fuel and stays put until refuelled. Then both ships fly at the same time, each to its own target |
 | `survivalPrintChargesNozzleProfileAndRope` | survival print from a supply chest: exactly the blocks plus 2 nozzles, 1 navigation profile and 1 rope coupling are consumed. The copy keeps its nozzles, route and rope, with zero fuel and an empty chest |
+| `shipSchematicCopyFliesOnAutopilotWithoutDupes`, `shipSchematicCopyAndOriginalFlyAtTheSameTime` | the same two flights with the copy made by the Ship Schematic. Saving is also checked to change nothing in the original (every block entity and its pose, compared before and after) |
+| `shipSchematicSurvivalTakesTheBlocksFromTheInventory` | survival Ship Schematic: with the nozzle missing nothing is built and nothing is taken; with it, exactly the blocks plus nozzle, profile and rope coupling are taken from the inventory. The copy is wired, keeps its route and rope, and has no fuel and an empty chest |
+
+`ShipSchematicGameTests`:
+
+| Test | Checks |
+| --- | --- |
+| `shipSchematicTurnsWithThePlayer` | saved looking south, built looking west: the copy is turned a quarter to the right and keeps every setting, link and wire without contents |
+| `shipSchematicNeedsRoom` | nothing is built into the original or into the floor; on free space the copy is built |
+| `shipSchematicSavesStructuresJoinedByARope` | two structures joined only by a rope are saved together (clicking one); the copy is two new structures joined by their own rope, the original rope is untouched |
+| `createSchematicsAreUntouchedByDefault` | with `createSchematics` off, a Create schematic gets nothing from this mod |
 
 The build uses ModDevGradle 2.0.148 from the Gradle plugin portal; the third-party mods are resolved from Modrinth's
 maven and installed into `run/*/mods` automatically.
 
 ## How it works (for developers)
 
+* `ship/` – the Ship Schematic. `ShipCapture` finds the connected structures (Sable's connection chains, plus nearby
+  structures one of them refers to: its id or a block position in its plot) and writes each one under Sable's SAVE
+  context, exactly like Sable writes the structures of a Create schematic, so the capture hooks below apply.
+  `ShipPlacement` turns the structures around the middle of the footprint, checks the space block by block, charges
+  the player and builds everything at once through `PlacementSession`. `ShipStorage` keeps the files on the server.
 * `capture/` – hooks `StructureTemplate.fillFromWorld/save` while Sable's schematic SAVE context is active: strips
   stored contents and records the source plot (center, square, origin), the source sub-level id and the wires.
 * `place/PlacementSession` – allocates new sub-levels and prints every block at the **same offset from the plot

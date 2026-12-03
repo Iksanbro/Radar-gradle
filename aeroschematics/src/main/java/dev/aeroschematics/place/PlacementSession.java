@@ -69,6 +69,12 @@ import org.joml.Vector3d;
  */
 public final class PlacementSession {
     private static final int MAX_WIRES = 4096;
+    /**
+     * Keys under which a block stores its own identity in a level-wide registry (Flight Control redstone proxies, AFN
+     * broadcasters, arrester devices). The copy gets new ids, and the links inside the copy that use them (a flight
+     * computer's proxy links, a terminal following a broadcaster of the same ship) are re-targeted to the new ids.
+     */
+    private static final List<String> DEVICE_ID_KEYS = List.of("proxyId", "afnBroadcastDeviceId", "DeviceId", "EndpointId");
 
     private final ServerLevel level;
     private final BlockPos anchor;
@@ -109,6 +115,11 @@ public final class PlacementSession {
                     CompoundTag tag = blockEntity.saveWithoutMetadata(this.level.registryAccess());
                     if (tag.get("Strand") instanceof CompoundTag strand && strand.contains("uuid", Tag.TAG_STRING)) {
                         this.uniqueObjectOwners.putIfAbsent(UUID.fromString(strand.getString("uuid")), entry.schematicUuid);
+                    }
+                    for (String key : DEVICE_ID_KEYS) {
+                        if (tag.hasUUID(key)) {
+                            this.uniqueObjectOwners.putIfAbsent(tag.getUUID(key), entry.schematicUuid);
+                        }
                     }
                 } catch (RuntimeException e) {
                     AeroSchematics.LOGGER.debug("Could not scan {} for unique ids", blockEntity.getType(), e);

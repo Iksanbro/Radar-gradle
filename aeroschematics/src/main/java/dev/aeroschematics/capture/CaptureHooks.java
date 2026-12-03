@@ -34,6 +34,9 @@ public final class CaptureHooks {
     @Nullable
     public static SubLevelCaptureMeta onFillFromWorld(Level level, BlockPos origin, List<StructureTemplate.Palette> palettes,
                                                      List<StructureTemplate.StructureEntityInfo> entities) {
+        if (!dev.aeroschematics.ship.ShipCapture.isActive() && !dev.aeroschematics.config.AeroConfig.createSchematics()) {
+            return null; // An ordinary Create schematic, saved as Create does.
+        }
         SubLevelSchematicSerializationContext context = SubLevelSchematicSerializationContext.getCurrentContext();
         if (context == null || context.getType() != SubLevelSchematicSerializationContext.Type.SAVE) {
             return null;

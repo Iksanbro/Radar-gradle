@@ -28,6 +28,8 @@ public abstract class SchematicPlacePacketMixin {
             )
     )
     private void aeroschematics$placePhysicsStructures(ServerPlayer player, CallbackInfo ci, @Local SchematicPrinter printer) {
-        CreativePlacer.placeAll(player, printer, this.stack);
+        if (dev.aeroschematics.config.AeroConfig.createSchematics()) {
+            CreativePlacer.placeAll(player, printer, this.stack);
+        }
     }
 }

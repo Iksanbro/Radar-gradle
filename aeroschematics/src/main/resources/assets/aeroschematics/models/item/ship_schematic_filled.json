@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "aeroschematics:item/ship_schematic_filled"
+  }
+}

@@ -23,6 +23,13 @@ public final class AeroSchematics {
         container.registerConfig(ModConfig.Type.COMMON, AeroConfig.SPEC);
         modBus.addListener(ModConfigEvent.Loading.class, e -> AeroSanitizer.reload());
         modBus.addListener(ModConfigEvent.Reloading.class, e -> AeroSanitizer.reload());
+        AeroRegistries.register(modBus);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            dev.aeroschematics.ship.client.ShipSchematicClient.register(modBus);
+        }
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient() && dev.aeroschematics.gametest.ClientRepro.enabled()) {
+            dev.aeroschematics.gametest.ClientReproClient.register();
+        }
         NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, e -> {
             if (e.getLevel() instanceof ServerLevel level) {
                 FreedPlots.watch(level);

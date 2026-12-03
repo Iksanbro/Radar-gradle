@@ -19,9 +19,19 @@ public final class AeroConfig {
     public static final ModConfigSpec.EnumValue<WireCharging> WIRE_CHARGING;
     public static final ModConfigSpec.BooleanValue RESTORE_WIRES;
     public static final ModConfigSpec.BooleanValue LOG_SANITIZING;
+    public static final ModConfigSpec.BooleanValue CREATE_SCHEMATICS;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        builder.push("general");
+        CREATE_SCHEMATICS = builder
+                .comment("Also change how Create's own schematics (Schematic and Quill, schematic table, schematicannon) handle",
+                        "physics structures: keep device settings, links and wires, strip stored contents, print structures with",
+                        "the schematicannon. Off by default: Create's schematics then work exactly as without this mod and ships",
+                        "are copied with this mod's own Ship Schematic item, which has all these features.")
+                .define("createSchematics", false);
+        builder.pop();
+
         builder.push("sanitizing");
         EXTRA_STRIP_RULES = builder
                 .comment("Additional block entity keys holding stored resources that must never be copied.",
@@ -54,5 +64,14 @@ public final class AeroConfig {
     }
 
     private AeroConfig() {
+    }
+
+    /** Whether Create's own schematics get this mod's features (false while the config is not loaded yet). */
+    public static boolean createSchematics() {
+        try {
+            return SPEC.isLoaded() && CREATE_SCHEMATICS.get();
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 }

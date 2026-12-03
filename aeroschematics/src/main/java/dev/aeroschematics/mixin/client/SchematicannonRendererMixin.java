@@ -20,7 +20,7 @@ public abstract class SchematicannonRendererMixin {
     private static Vec3 aeroschematics$projectTarget(Vec3i target, Operation<Vec3> original) {
         Vec3 center = original.call(target);
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) {
+        if (minecraft.level == null || !dev.aeroschematics.config.AeroConfig.createSchematics()) {
             return center;
         }
         return Sable.HELPER.projectOutOfSubLevel(minecraft.level, center);

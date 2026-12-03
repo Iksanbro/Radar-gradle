@@ -94,12 +94,13 @@ public abstract class SchematicannonBlockEntityMixin implements AeroCannonExt {
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/schematics/SchematicPrinter;isWorldEmpty()Z")
     )
     private boolean aeroschematics$notEmptyWithSubLevels(SchematicPrinter printer, Operation<Boolean> original) {
-        return original.call(printer) && !SubLevelBlueprint.hasSubLevels(printer);
+        return original.call(printer) && !(dev.aeroschematics.config.AeroConfig.createSchematics() && SubLevelBlueprint.hasSubLevels(printer));
     }
 
     @Inject(method = "initializePrinter", at = @At("TAIL"))
     private void aeroschematics$printerLoaded(ItemStack blueprint, CallbackInfo ci) {
-        if (this.printer.isLoaded() && !this.printer.isErrored() && this.state != SchematicannonBlockEntity.State.STOPPED) {
+        if (dev.aeroschematics.config.AeroConfig.createSchematics()
+                && this.printer.isLoaded() && !this.printer.isErrored() && this.state != SchematicannonBlockEntity.State.STOPPED) {
             try {
                 this.aeroschematics$stage.onPrinterLoaded(this.aeroschematics$self());
             } catch (RuntimeException e) {

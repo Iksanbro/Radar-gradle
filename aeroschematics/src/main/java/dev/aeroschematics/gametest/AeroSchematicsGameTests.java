@@ -61,7 +61,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(AeroSchematics.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class AeroSchematicsGameTests {
-    private static final String OWNER = "aerotest";
+    static final String OWNER = "aerotest";
     static final int OFFSET = 14;
     static final int SETTLE_TICKS = 5;
 
@@ -487,6 +487,8 @@ public final class AeroSchematicsGameTests {
 
     /** Selects the air around the ship (not the test platform floor), like a player would. */
     static CompoundTag save(GameTestHelper helper, String file) {
+        // These tests are about Create's own schematics with this mod's features switched on for them.
+        dev.aeroschematics.config.AeroConfig.CREATE_SCHEMATICS.set(true);
         Path dir = CreatePaths.UPLOADED_SCHEMATICS_DIR.resolve(OWNER);
         SchematicExport.SchematicExportResult result = SchematicExport.saveSchematic(dir, file, true, helper.getLevel(),
                 helper.absolutePos(new BlockPos(1, 2, 1)), helper.absolutePos(new BlockPos(9, 6, 9)));
@@ -563,7 +565,7 @@ public final class AeroSchematicsGameTests {
         return null;
     }
 
-    private static void assertCopy(ServerLevel level, TestShip ship, ServerSubLevel copy, CompoundTag originalThruster) {
+    static void assertCopy(ServerLevel level, TestShip ship, ServerSubLevel copy, CompoundTag originalThruster) {
         HolderLookup.Provider registries = level.registryAccess();
         ship.devices.keySet().forEach(name -> {
             BlockPos pos = ship.in(copy, name);
@@ -652,7 +654,7 @@ public final class AeroSchematicsGameTests {
         }
     }
 
-    private static Vec3 worldPos(SubLevel subLevel, BlockPos plotPos) {
+    static Vec3 worldPos(SubLevel subLevel, BlockPos plotPos) {
         return subLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotPos));
     }
 

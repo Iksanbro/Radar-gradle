@@ -70,6 +70,25 @@ public final class SubLevelBlueprint {
         return new SubLevelBlueprint(List.of());
     }
 
+    /** A blueprint made of the given structures (ship schematics, which do not go through Create's printer). */
+    public static SubLevelBlueprint of(List<Entry> entries) {
+        List<Entry> nonEmpty = new ArrayList<>();
+        for (Entry entry : entries) {
+            if (!entry.order.isEmpty()) {
+                nonEmpty.add(entry);
+            }
+        }
+        return new SubLevelBlueprint(Collections.unmodifiableList(nonEmpty));
+    }
+
+    /**
+     * One structure: its blocks loaded into {@code level} (template coordinates), the world position of its template
+     * origin relative to the placement anchor and its orientation.
+     */
+    public static Entry entry(int index, UUID schematicUuid, Vector3d corner, Quaterniond orientation, SchematicLevel level, @Nullable SubLevelCaptureMeta meta) {
+        return new Entry(index, schematicUuid, corner, orientation, level, meta);
+    }
+
     /** Reads the physics structures of a loaded printer (empty if the schematic has none). */
     public static SubLevelBlueprint from(SchematicPrinter printer) {
         if (!printer.isLoaded() || printer.isErrored()) {

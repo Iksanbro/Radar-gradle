@@ -2,5 +2,22 @@
   "create.schematicannon.status.aeroschematicsPrinting": "Печать физических структур",
   "create.schematicannon.status.aeroschematicsWaiting": "Ожидание приземления блоков",
   "create.schematicannon.status.aeroschematicsWiring": "Восстановление проводов",
-  "create.schematicannon.status.aeroschematicsMirror": "Физические структуры нельзя отражать"
+  "create.schematicannon.status.aeroschematicsMirror": "Физические структуры нельзя отражать",
+  "item.aeroschematics.ship_schematic": "Схематика корабля",
+  "aeroschematics.ship.tooltip.empty": "ПКМ по физической структуре (кораблю) — сохранить её вместе со всем, что с ней связано",
+  "aeroschematics.ship.tooltip.blocks": "%s блоков, структур: %s",
+  "aeroschematics.ship.tooltip.size": "Размер: %s x %s x %s",
+  "aeroschematics.ship.tooltip.place": "ПКМ по блоку — построить корабль (в выживании блоки берутся из инвентаря)",
+  "aeroschematics.ship.tooltip.clear": "Shift + ПКМ в воздух — очистить",
+  "aeroschematics.ship.saved": "Корабль сохранён: %s блоков, структур: %s",
+  "aeroschematics.ship.not_a_ship": "Это не физическая структура: нажмите ПКМ по блоку корабля",
+  "aeroschematics.ship.built": "Корабль построен (%s блоков)",
+  "aeroschematics.ship.built_skipped": "Корабль построен; пропущено блоков без предмета: %s",
+  "aeroschematics.ship.blocked": "Нет места: %s на %s %s %s",
+  "aeroschematics.ship.blocked_you": "там стоите вы",
+  "aeroschematics.ship.blocked_height": "предел высоты мира",
+  "aeroschematics.ship.missing": "Не хватает: %s",
+  "aeroschematics.ship.lost": "Сохранённого корабля нет на этом сервере (он сохранён в другом мире)",
+  "aeroschematics.ship.cleared": "Схематика корабля очищена",
+  "aeroschematics.ship.error": "Что-то пошло не так, подробности в логе сервера"
 }

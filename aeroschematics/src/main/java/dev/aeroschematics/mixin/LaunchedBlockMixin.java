@@ -33,6 +33,9 @@ public abstract class LaunchedBlockMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
     private void aeroschematics$skipDeadPlots(Level level, CallbackInfo ci) {
+        if (!dev.aeroschematics.config.AeroConfig.createSchematics()) {
+            return;
+        }
         LaunchedItem self = (LaunchedItem) (Object) this;
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container != null && container.inBounds(self.target) && Sable.HELPER.getContaining(level, self.target) == null) {
@@ -43,7 +46,7 @@ public abstract class LaunchedBlockMixin {
     @Inject(method = "place", at = @At("TAIL"))
     private void aeroschematics$reapplyData(Level level, CallbackInfo ci) {
         LaunchedItem self = (LaunchedItem) (Object) this;
-        if (this.data == null || Sable.HELPER.getContaining(level, self.target) == null) {
+        if (!dev.aeroschematics.config.AeroConfig.createSchematics() || this.data == null || Sable.HELPER.getContaining(level, self.target) == null) {
             return;
         }
         BlockEntity blockEntity = level.getBlockEntity(self.target);

@@ -2,5 +2,22 @@
   "create.schematicannon.status.aeroschematicsPrinting": "Printing Physics Structures",
   "create.schematicannon.status.aeroschematicsWaiting": "Waiting for Blocks to Land",
   "create.schematicannon.status.aeroschematicsWiring": "Restoring Wires",
-  "create.schematicannon.status.aeroschematicsMirror": "Physics Structures cannot be Mirrored"
+  "create.schematicannon.status.aeroschematicsMirror": "Physics Structures cannot be Mirrored",
+  "item.aeroschematics.ship_schematic": "Ship Schematic",
+  "aeroschematics.ship.tooltip.empty": "Right-click a physics structure (ship) to save it with everything connected to it",
+  "aeroschematics.ship.tooltip.blocks": "%s blocks in %s structures",
+  "aeroschematics.ship.tooltip.size": "Size: %s x %s x %s",
+  "aeroschematics.ship.tooltip.place": "Right-click a block: build the ship there (survival: takes the blocks from your inventory)",
+  "aeroschematics.ship.tooltip.clear": "Sneak + right-click in the air: clear",
+  "aeroschematics.ship.saved": "Ship saved: %s blocks in %s structures",
+  "aeroschematics.ship.not_a_ship": "This is not a physics structure: right-click a block of a ship",
+  "aeroschematics.ship.built": "Ship built (%s blocks)",
+  "aeroschematics.ship.built_skipped": "Ship built; %s blocks that have no item were left out",
+  "aeroschematics.ship.blocked": "No room: %s at %s %s %s",
+  "aeroschematics.ship.blocked_you": "you are standing",
+  "aeroschematics.ship.blocked_height": "the build height limit",
+  "aeroschematics.ship.missing": "Missing: %s",
+  "aeroschematics.ship.lost": "The saved ship is not on this server (it was saved in another world)",
+  "aeroschematics.ship.cleared": "Ship schematic cleared",
+  "aeroschematics.ship.error": "Something went wrong, see the server log"
 }

@@ -103,6 +103,12 @@ neoForge {
         client {
             client()
             gameDirectory = project.file('run/client')
+            if (project.hasProperty('clientRepro')) {
+                // Real-client reproduction harness (see ClientRepro): runs a game test in the integrated server.
+                systemProperty 'aeroschematics.clientRepro', 'true'
+                systemProperty 'neoforge.enableGameTest', 'true'
+                systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            }
         }
         server {
             server()
