@@ -9,7 +9,7 @@ energy are never copied, so a schematic cannot be used to duplicate anything.
 
 ## Download
 
-[aeroschematics-1.0.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.0.0.jar)
+[aeroschematics-1.1.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.1.0.jar)
 — put it into the `mods` folder (NeoForge 1.21.1). Every released version is kept in [`release/`](release/).
 
 ## How to use
@@ -62,6 +62,17 @@ is **placed/printed** (an edited schematic file cannot bring them back):
 Blocks whose item requirement already pays for their content (Offroad wheel mounts with a tire, navigation tables with
 a map, CBC cartridges with powder) keep it — the schematicannon charges for it.
 
+Some content is part of how a ship works, so it is kept, and this mod adds its item to the block's requirement. The
+schematicannon charges it and it shows on the material list:
+
+| Content | Charged as |
+| --- | --- |
+| Flight Control thruster / ion thruster nozzle (`hasNozzle`) | 1 nozzle per thruster |
+| Flight Control autopilot route: the navigation profile in a navigation terminal or profile builder | 1 navigation profile |
+| Simulated rope (owned by a rope connector or winch) | 1 rope coupling |
+
+Every printed rope gets its own new rope id, so a copy never shares or steals the original's rope.
+
 Assembled contraptions (e.g. a cannon that is currently assembled on its mount) are entities without an item form;
 like in Create they are only placed by the creative tool (with their storages emptied), not by the schematicannon.
 Disassemble them before saving if you want them printed in survival.
@@ -102,6 +113,16 @@ changed settings, a lectern-hub link and a wire, assemble it with Sable and save
 | `schematicannonResumesAfterReloadWithoutDuplicating` | the schematicannon is reloaded from its saved data mid-print and finishes the same structure, no second copy |
 | `creativePlacementCopiesNoFluids`, `schematicannonPrintsNoFluids` | a "tanker" with a lava-filled Create tank, spout, item drain, basin, hose pulley, Simulated docking connector, CBC fluid shell, Flight Control thruster, waterlogged slab and lava cauldron: every printed container is empty when measured through its real fluid capability, the original keeps its fluids, the empty tank does not glow |
 
+`FlightControlGameTests` build a Flight Control ship (`FcShip`) with a configured autopilot. It has a flight control
+computer with four thrusters, altitude hold, a velocity coupler, kinetic power, a navigation terminal with a "fly to"
+profile, a rope and a chest. The thrusters are fuelled and the chest is filled:
+
+| Test | Checks |
+| --- | --- |
+| `originalShipFliesOnAutopilot` | the original takes off and reaches the autopilot target |
+| `creativeCopyFliesOnAutopilotWithoutDupes`, `printedCopyFliesOnAutopilotWithoutDupes` | the original is removed and copied back by the creative tool / the schematicannon. The copy keeps every link (computer ↔ thrusters, altitude hold, velocity coupler, terminal), every setting, the route and powered kinetics, and has its own new rope. It has no fuel and no chest items and stays on the ground. Once refuelled it flies to the target on its own |
+| `survivalPrintChargesNozzleProfileAndRope` | survival print from a supply chest: exactly the blocks plus 2 nozzles, 1 navigation profile and 1 rope coupling are consumed. The copy keeps its nozzles, route and rope, with zero fuel and an empty chest |
+
 The build uses ModDevGradle 2.0.148 from the Gradle plugin portal; the third-party mods are resolved from Modrinth's
 maven and installed into `run/*/mods` automatically.
 
@@ -115,4 +136,13 @@ maven and installed into `run/*/mods` automatically.
   re-targeted by `nbt/LinkRemapper`, then run through Create's `NBTProcessors`.
 * `print/SubLevelPrintStage` – the schematicannon stage: seeds every structure first, then prints blocks in
   connectivity order (`place/ConnectivityOrder`, so Sable never splits a half-built ship), entities, wires.
-* `nbt/NbtSanitizer` + `nbt/SanitizerRules` – the anti-duplication rules.
+* `nbt/NbtSanitizer` + `nbt/SanitizerRules` – the anti-duplication rules; `nbt/ContentCharges` – the extra items
+  charged for kept content (nozzles, navigation profiles, rope couplings).
+* `nbt/DeferredData` – data held back while the schematicannon prints block by block. While a block's partner is
+  still missing, a Flight Control computer drops its thruster links and a thruster drops its computer. A rope owner
+  cuts its rope and drops the coupling. So these parts are applied only once every block of the structure has landed,
+  and the step can be resumed after a restart.
+* `place/Kinetics` – printed Create kinetic blocks rejoin their network once their data is restored (otherwise a
+  printed motor-powered Flight Control computer stays at speed 0).
+* `place/FreedPlots` – a plot freed a moment ago is not reused while other plots are free. Sable still tears the old
+  structure down there, which would break a copy printed into it.

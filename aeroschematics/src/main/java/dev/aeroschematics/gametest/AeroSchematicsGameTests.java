@@ -62,8 +62,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class AeroSchematicsGameTests {
     private static final String OWNER = "aerotest";
-    private static final int OFFSET = 14;
-    private static final int SETTLE_TICKS = 5;
+    static final int OFFSET = 14;
+    static final int SETTLE_TICKS = 5;
 
     private AeroSchematicsGameTests() {
     }
@@ -468,7 +468,7 @@ public final class AeroSchematicsGameTests {
     }
 
     /** Selects the air around the ship (not the test platform floor), like a player would. */
-    private static CompoundTag save(GameTestHelper helper, String file) {
+    static CompoundTag save(GameTestHelper helper, String file) {
         Path dir = CreatePaths.UPLOADED_SCHEMATICS_DIR.resolve(OWNER);
         SchematicExport.SchematicExportResult result = SchematicExport.saveSchematic(dir, file, true, helper.getLevel(),
                 helper.absolutePos(new BlockPos(1, 2, 1)), helper.absolutePos(new BlockPos(9, 6, 9)));
@@ -483,7 +483,7 @@ public final class AeroSchematicsGameTests {
     }
 
     /** The file itself must not contain any stored item/fluid and must carry the metadata and the wire. */
-    private static void assertSchematicFile(GameTestHelper helper, CompoundTag schematic, boolean full) {
+    static void assertSchematicFile(GameTestHelper helper, CompoundTag schematic, boolean full) {
         ListTag subLevels = schematic.getList("sub_levels", Tag.TAG_COMPOUND);
         if (subLevels.size() != 1) {
             throw new GameTestAssertException("expected 1 physics structure in the schematic, found " + subLevels.size());
@@ -500,9 +500,14 @@ public final class AeroSchematicsGameTests {
             throw new GameTestAssertException("expected 1 Drive-By-Wire connection in the schematic, found " + meta.wires().size());
         }
         NbtSanitizer scanner = new NbtSanitizer(new SanitizerRules(), AeroSanitizer.REGISTRY_LOOKUP);
+        SanitizerRules rules = SanitizerRules.defaults();
         for (Tag block : subLevel.getList("blocks", Tag.TAG_COMPOUND)) {
             CompoundTag nbt = ((CompoundTag) block).getCompound("nbt");
-            String found = findContents(scanner, nbt, "");
+            // Parts deliberately kept inside the block (the autopilot profile in a navigation terminal...) are charged
+            // by the schematicannon instead (ContentCharges); everything else must be gone.
+            CompoundTag scanned = nbt.copy();
+            rules.ghostKeysFor(nbt.getString("id")).forEach(scanned::remove);
+            String found = findContents(scanner, scanned, "");
             if (found != null) {
                 throw new GameTestAssertException("schematic file still contains stored contents at " + found + " in " + nbt);
             }
@@ -623,7 +628,7 @@ public final class AeroSchematicsGameTests {
         }
     }
 
-    private static void assertNear(Vec3 expected, Vec3 actual, double tolerance, String what) {
+    static void assertNear(Vec3 expected, Vec3 actual, double tolerance, String what) {
         if (expected.distanceTo(actual) > tolerance) {
             throw new GameTestAssertException(what + ": expected " + expected + " but was " + actual);
         }
@@ -633,14 +638,14 @@ public final class AeroSchematicsGameTests {
         return subLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotPos));
     }
 
-    private static ItemStack schematicItem(ServerLevel level, String file, BlockPos anchor) {
+    static ItemStack schematicItem(ServerLevel level, String file, BlockPos anchor) {
         ItemStack stack = SchematicItem.create(level, file, OWNER);
         stack.set(AllDataComponents.SCHEMATIC_ANCHOR, anchor);
         stack.set(AllDataComponents.SCHEMATIC_DEPLOYED, true);
         return stack;
     }
 
-    private static SchematicannonBlockEntity schematicannon(GameTestHelper helper, BlockPos relative, ItemStack schematic) {
+    static SchematicannonBlockEntity schematicannon(GameTestHelper helper, BlockPos relative, ItemStack schematic) {
         helper.setBlock(relative, AllBlocks.SCHEMATICANNON.getDefaultState());
         SchematicannonBlockEntity cannon = (SchematicannonBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(relative));
         cannon.inventory.setStackInSlot(0, schematic);
@@ -649,13 +654,13 @@ public final class AeroSchematicsGameTests {
     }
 
     /** What a player does in the schematicannon screen: press "play" (again after the schematic was loaded). */
-    private static void keepRunning(SchematicannonBlockEntity cannon) {
+    static void keepRunning(SchematicannonBlockEntity cannon) {
         if (cannon.state == SchematicannonBlockEntity.State.PAUSED && "ready".equals(cannon.statusMsg)) {
             cannon.state = SchematicannonBlockEntity.State.RUNNING;
         }
     }
 
-    private static Set<UUID> subLevelIds(ServerLevel level) {
+    static Set<UUID> subLevelIds(ServerLevel level) {
         Set<UUID> ids = new HashSet<>();
         for (SubLevel subLevel : SubLevelContainer.getContainer(level).getAllSubLevels()) {
             ids.add(subLevel.getUniqueId());
@@ -663,13 +668,13 @@ public final class AeroSchematicsGameTests {
         return ids;
     }
 
-    private static List<ServerSubLevel> newSubLevels(ServerLevel level, Set<UUID> before) {
+    static List<ServerSubLevel> newSubLevels(ServerLevel level, Set<UUID> before) {
         return SubLevelContainer.getContainer(level).getAllSubLevels().stream()
                 .filter(subLevel -> !before.contains(subLevel.getUniqueId()) && !subLevel.isRemoved())
                 .toList();
     }
 
-    private static ServerSubLevel single(List<ServerSubLevel> subLevels, String what) {
+    static ServerSubLevel single(List<ServerSubLevel> subLevels, String what) {
         if (subLevels.size() != 1) {
             throw new GameTestAssertException(what + " should create exactly one physics structure, created " + subLevels.size());
         }

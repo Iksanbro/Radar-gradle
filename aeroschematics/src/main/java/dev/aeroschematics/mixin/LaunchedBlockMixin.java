@@ -1,6 +1,7 @@
 package dev.aeroschematics.mixin;
 
 import com.simibubi.create.content.schematics.cannon.LaunchedItem;
+import dev.aeroschematics.place.Kinetics;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import net.minecraft.nbt.CompoundTag;
@@ -54,6 +55,7 @@ public abstract class LaunchedBlockMixin {
         tag.putInt("y", self.target.getY());
         tag.putInt("z", self.target.getZ());
         blockEntity.loadWithComponents(tag, level.registryAccess());
+        Kinetics.rejoinNetwork(blockEntity);
         blockEntity.setChanged();
         level.sendBlockUpdated(self.target, blockEntity.getBlockState(), blockEntity.getBlockState(), 3);
     }

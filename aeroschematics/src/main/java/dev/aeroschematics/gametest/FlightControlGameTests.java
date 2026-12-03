@@ -1,0 +1,467 @@
+package dev.aeroschematics.gametest;
+
+import static dev.aeroschematics.gametest.AeroSchematicsGameTests.OFFSET;
+
+import ace.flight.block.FlightControlComputerBlockEntity;
+import ace.flight.item.NavigationProfileItem;
+import ace.flight.navigation.NavigationProfileDefinition;
+import com.mojang.authlib.GameProfile;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity;
+import com.simibubi.create.content.schematics.packet.SchematicPlacePacket;
+import com.simibubi.create.infrastructure.config.AllConfigs;
+import dev.aeroschematics.AeroSchematics;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import dev.simulated_team.simulated.content.blocks.rope.strand.server.RopeAttachment;
+import dev.simulated_team.simulated.content.blocks.rope.strand.server.ServerLevelRopeManager;
+import dev.simulated_team.simulated.content.physics_staff.PhysicsStaffServerHandler;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * Create: Flight Control end to end: a ship flown by a flight control computer and an autopilot (navigation terminal
+ * with a "fly to" profile), with a rope and a chest on board.
+ * <ol>
+ *     <li>Control experiment: the original flies to the autopilot target.</li>
+ *     <li>The ship is saved, removed, and re-created in the same place by the creative tool / the schematicannon. The
+ *     copy keeps every link and setting and its autopilot route, carries no fuel, no chest contents and a rope of its
+ *     own; it does not fly until a player refuels it, then the autopilot flies it to the same target.</li>
+ *     <li>Survival: the schematicannon charges exactly the blocks plus the parts kept inside them (thruster nozzle,
+ *     autopilot profile, rope coupling), nothing else, and the original keeps its own rope.</li>
+ * </ol>
+ */
+@GameTestHolder(AeroSchematics.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class FlightControlGameTests {
+    private static final double ARRIVAL_DISTANCE = 2.0;
+    /** Ticks for a freshly assembled ship to come to rest on the platform (it is saved standing, as a player would). */
+    private static final int SETTLE_TICKS = 40;
+
+    private FlightControlGameTests() {
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 900, batch = "aeroschematics_fc_original")
+    public static void originalShipFliesOnAutopilot(GameTestHelper helper) {
+        FcShip ship = new FcShip(helper);
+        ship.assemble();
+        Flight flight = new Flight(helper, ship, "original");
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    ship.configure();
+                    flight.watch(ship.subLevel);
+                })
+                .thenWaitUntil(flight::assertArrived)
+                .thenSucceed();
+    }
+
+    /**
+     * Watches a ship fly to the autopilot target: the closest it got counts (after arriving, the autopilot may finish
+     * the task and hand the ship back to gravity).
+     */
+    private static final class Flight {
+        private final FcShip ship;
+        private final String name;
+        private ServerSubLevel subLevel;
+        private double closest = Double.MAX_VALUE;
+        private int ticks;
+
+        Flight(GameTestHelper helper, FcShip ship, String name) {
+            this.ship = ship;
+            this.name = name;
+            helper.onEachTick(() -> {
+                if (this.subLevel == null || this.subLevel.isRemoved()) {
+                    return;
+                }
+                double distance = this.distance();
+                this.closest = Math.min(this.closest, distance);
+                if (++this.ticks % 40 == 0) {
+                    AeroSchematics.LOGGER.info("[fc {}] t={} distance={} closest={} orientation={} {}", this.name, this.ticks, distance, this.closest,
+                            this.subLevel.logicalPose().orientation(),
+                            FcDiagnostics.describe(helper.getLevel(), ship, this.subLevel));
+                }
+            });
+        }
+
+        void watch(ServerSubLevel subLevel) {
+            this.subLevel = subLevel;
+            this.closest = this.distance();
+            this.ticks = 0;
+        }
+
+        double distance() {
+            return this.ship.worldPos(this.subLevel, "computer").distanceTo(this.ship.autopilotTarget);
+        }
+
+        double climb(double fromY) {
+            return this.ship.worldPos(this.subLevel, "computer").y - fromY;
+        }
+
+        void assertArrived() {
+            if (this.closest > ARRIVAL_DISTANCE) {
+                throw new GameTestAssertException(this.name + ": closest " + this.closest + " blocks to the autopilot target, now " + this.distance());
+            }
+        }
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 1400, batch = "aeroschematics_fc_creative")
+    public static void creativeCopyFliesOnAutopilotWithoutDupes(GameTestHelper helper) {
+        copyFlies(helper, false);
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 3000, batch = "aeroschematics_fc_cannon")
+    public static void printedCopyFliesOnAutopilotWithoutDupes(GameTestHelper helper) {
+        copyFlies(helper, true);
+    }
+
+    private static void copyFlies(GameTestHelper helper, boolean schematicannon) {
+        ServerLevel level = helper.getLevel();
+        AllConfigs.server().schematics.schematicannonDelay.set(1);
+        FcShip ship = new FcShip(helper);
+        ship.assemble();
+        String file = "fc_" + (schematicannon ? "cannon_" : "creative_") + UUID.randomUUID() + ".nbt";
+        Original original = new Original();
+        AtomicReference<Set<UUID>> before = new AtomicReference<>(Set.of());
+        AtomicReference<SchematicannonBlockEntity> cannonRef = new AtomicReference<>();
+        AtomicReference<ServerSubLevel> copyRef = new AtomicReference<>();
+        AtomicReference<Double> restY = new AtomicReference<>();
+        Map<String, Integer> checklist = new HashMap<>();
+        Flight flight = new Flight(helper, ship, schematicannon ? "cannon copy" : "creative copy");
+
+        AtomicReference<String> watched = new AtomicReference<>("");
+        helper.onEachTick(() -> {
+            SchematicannonBlockEntity cannon = cannonRef.get();
+            if (cannon != null) {
+                AeroSchematicsGameTests.keepRunning(cannon);
+                if (cannon.printer.isLoaded() && checklist.isEmpty()) {
+                    recordChecklist(cannon, checklist);
+                }
+                // Diagnostics: how the printed thruster's computer link evolves while printing.
+                for (ServerSubLevel printed : AeroSchematicsGameTests.newSubLevels(level, before.get())) {
+                    BlockPos pos = ship.in(printed, "thruster_nw");
+                    String state = level.getBlockEntity(pos) == null ? "none"
+                            : "ocx=" + TestShip.saved(level, pos).get("ocx") + " state=" + level.getBlockState(pos);
+                    if (!state.equals(watched.get())) {
+                        watched.set(state);
+                        AeroSchematics.LOGGER.info("[fc print] placed={} phase={} thruster_nw {}", cannon.blocksPlaced, cannon.statusMsg, state);
+                    }
+                }
+            }
+        });
+
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    ship.configure();
+                    original.record(level, ship);
+                    AeroSchematicsGameTests.assertSchematicFile(helper, AeroSchematicsGameTests.save(helper, file), false);
+                    // The original goes away; the copy is created exactly where it was and must do the same flight.
+                    SubLevelContainer.getContainer(level).removeSubLevel(ship.subLevel, SubLevelRemovalReason.REMOVED);
+                    before.set(AeroSchematicsGameTests.subLevelIds(level));
+                    BlockPos anchor = helper.absolutePos(new BlockPos(1, 2, 1));
+                    ItemStack schematic = AeroSchematicsGameTests.schematicItem(level, file, anchor);
+                    if (schematicannon) {
+                        helper.setBlock(new BlockPos(10, 1, 9), AllBlocks.CREATIVE_CRATE.getDefaultState());
+                        cannonRef.set(AeroSchematicsGameTests.schematicannon(helper, new BlockPos(9, 1, 9), schematic));
+                    } else {
+                        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("0a0e0500-0000-4000-8000-00000000ae50"), "aerotest"));
+                        player.setGameMode(GameType.CREATIVE);
+                        new SchematicPlacePacket(schematic).handle(player);
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    SchematicannonBlockEntity cannon = cannonRef.get();
+                    if (cannon != null && !"finished".equals(cannon.statusMsg)) {
+                        throw new GameTestAssertException("schematicannon: " + cannon.state + " / " + cannon.statusMsg + " placed " + cannon.blocksPlaced);
+                    }
+                    copyRef.set(AeroSchematicsGameTests.single(AeroSchematicsGameTests.newSubLevels(level, before.get()), "copy"));
+                })
+                .thenExecute(() -> {
+                    ServerSubLevel copy = copyRef.get();
+                    AeroSchematics.LOGGER.info("[fc] original plot {} copy plot {}, original computer at {}, copy computer at {}", ship.subLevel.getPlot().plotPos,
+                            copy.getPlot().plotPos, original.computerPos, ship.worldPos(copy, "computer"));
+                    assertCopyWired(level, ship, copy, original);
+                    if (schematicannon) {
+                        assertCharged(checklist, Map.of(FcShip.item("create_flight_control:smart_vector_thruster_nozzle"), 2,
+                                FcShip.item("create_flight_control:navigation_profile"), 1, FcShip.item("simulated:rope_coupling"), 1));
+                        if (PhysicsStaffServerHandler.get(level).isLocked(copy)) {
+                            throw new GameTestAssertException("the printed ship is still locked");
+                        }
+                    }
+                    restY.set(ship.worldPos(copy, "computer").y);
+                    flight.watch(copy);
+                })
+                // No fuel was copied: the copy cannot take off on its own.
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    ServerSubLevel copy = copyRef.get();
+                    assertOwnRope(level, ship, copy, original, false);
+                    double climbed = flight.climb(restY.get());
+                    AeroSchematics.LOGGER.info("[fc] copy computer after {} idle ticks: {} (climbed {}), orientation {}, original was saved at orientation {}", 60,
+                            ship.worldPos(copy, "computer"), climbed, copy.logicalPose().orientation(), original.orientation);
+                    if (climbed > 0.3) {
+                        throw new GameTestAssertException("DUPE: the copy flew " + climbed + " blocks up without being refuelled");
+                    }
+                    // The player refuels it...
+                    ship.refuel(copy);
+                    flight.watch(copy);
+                })
+                // ...and the autopilot flies it to the same target as the original.
+                .thenWaitUntil(flight::assertArrived)
+                .thenSucceed();
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 1500, batch = "aeroschematics_fc_survival")
+    public static void survivalPrintChargesNozzleProfileAndRope(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        AllConfigs.server().schematics.schematicannonDelay.set(1);
+        FcShip ship = new FcShip(helper, false);
+        ship.assemble();
+        String file = "fc_survival_" + UUID.randomUUID() + ".nbt";
+        Original original = new Original();
+        AtomicReference<Set<UUID>> before = new AtomicReference<>(Set.of());
+        AtomicReference<SchematicannonBlockEntity> cannonRef = new AtomicReference<>();
+        AtomicReference<ChestBlockEntity> supplyRef = new AtomicReference<>();
+        Map<String, Integer> checklist = new HashMap<>();
+        AtomicReference<String> watched = new AtomicReference<>("");
+        helper.onEachTick(() -> {
+            SchematicannonBlockEntity cannon = cannonRef.get();
+            if (cannon != null) {
+                AeroSchematicsGameTests.keepRunning(cannon);
+                if (cannon.printer.isLoaded() && checklist.isEmpty()) {
+                    recordChecklist(cannon, checklist);
+                }
+                // Diagnostics: how the printed thruster's computer link evolves while printing.
+                for (ServerSubLevel printed : AeroSchematicsGameTests.newSubLevels(level, before.get())) {
+                    BlockPos pos = ship.in(printed, "thruster_nw");
+                    String state = level.getBlockEntity(pos) == null ? "none"
+                            : "ocx=" + TestShip.saved(level, pos).get("ocx") + " state=" + level.getBlockState(pos);
+                    if (!state.equals(watched.get())) {
+                        watched.set(state);
+                        AeroSchematics.LOGGER.info("[fc print] placed={} phase={} thruster_nw {}", cannon.blocksPlaced, cannon.statusMsg, state);
+                    }
+                }
+            }
+        });
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    ship.configure();
+                    original.record(level, ship);
+                    AeroSchematicsGameTests.save(helper, file);
+                    before.set(AeroSchematicsGameTests.subLevelIds(level));
+                    // Exactly what the structure costs, plus something unrelated that must stay.
+                    helper.setBlock(new BlockPos(10, 1, 9), Blocks.CHEST.defaultBlockState());
+                    ChestBlockEntity supply = (ChestBlockEntity) level.getBlockEntity(helper.absolutePos(new BlockPos(10, 1, 9)));
+                    List<ItemStack> stock = List.of(
+                            new ItemStack(Items.STONE, 9),
+                            new ItemStack(FcShip.item("create_flight_control:smart_vector_thruster")),
+                            new ItemStack(FcShip.item("create_flight_control:smart_vector_thruster_nozzle")),
+                            new ItemStack(FcShip.item("create_flight_control:flight_control_computer")),
+                            new ItemStack(FcShip.item("create_flight_control:navigation_terminal")),
+                            new ItemStack(FcShip.item("create_flight_control:navigation_profile")),
+                            new ItemStack(FcShip.item("simulated:rope_connector"), 2),
+                            new ItemStack(FcShip.item("simulated:rope_coupling")),
+                            new ItemStack(Items.CHEST),
+                            new ItemStack(Items.DIAMOND, 5));
+                    for (int slot = 0; slot < stock.size(); slot++) {
+                        supply.setItem(slot, stock.get(slot));
+                    }
+                    supplyRef.set(supply);
+                    SchematicannonBlockEntity cannon = AeroSchematicsGameTests.schematicannon(helper, new BlockPos(9, 1, 9),
+                            AeroSchematicsGameTests.schematicItem(level, file, helper.absolutePos(new BlockPos(1, 2, 1 + OFFSET))));
+                    cannon.inventory.setStackInSlot(4, new ItemStack(Items.GUNPOWDER, 4));
+                    cannonRef.set(cannon);
+                })
+                .thenWaitUntil(() -> {
+                    SchematicannonBlockEntity cannon = cannonRef.get();
+                    if (!"finished".equals(cannon.statusMsg)) {
+                        throw new GameTestAssertException("schematicannon: " + cannon.state + " / " + cannon.statusMsg + " missing " + cannon.missingItem
+                                + ", placed " + cannon.blocksPlaced);
+                    }
+                })
+                .thenExecute(() -> {
+                    ServerSubLevel copy = AeroSchematicsGameTests.single(AeroSchematicsGameTests.newSubLevels(level, before.get()), "survival copy");
+                    assertCharged(checklist, Map.of(FcShip.item("create_flight_control:smart_vector_thruster_nozzle"), 1,
+                            FcShip.item("create_flight_control:navigation_profile"), 1, FcShip.item("simulated:rope_coupling"), 1));
+                    ChestBlockEntity supply = supplyRef.get();
+                    StringBuilder left = new StringBuilder();
+                    for (int slot = 0; slot < supply.getContainerSize(); slot++) {
+                        ItemStack stack = supply.getItem(slot);
+                        if (!stack.isEmpty() && !stack.is(Items.DIAMOND)) {
+                            left.append(stack).append(' ');
+                        }
+                    }
+                    if (!left.isEmpty() || supply.countItem(Items.DIAMOND) != 5) {
+                        throw new GameTestAssertException("supply should hold only the 5 diamonds, holds: " + left + " diamonds=" + supply.countItem(Items.DIAMOND));
+                    }
+                    // Paid parts are in place...
+                    if (!TestShip.saved(level, ship.in(copy, "thruster_nw")).getBoolean("hasNozzle")) {
+                        throw new GameTestAssertException("the printed thruster has no nozzle");
+                    }
+                    assertSameRoute(original, ship.heldProfile(copy));
+                    // ...free contents are not.
+                    if (!TestShip.saved(level, ship.in(copy, "chest")).getList("Items", Tag.TAG_COMPOUND).isEmpty()) {
+                        throw new GameTestAssertException("DUPE: the printed chest has items");
+                    }
+                    if (TestShip.saved(level, ship.in(copy, "thruster_nw")).getInt("fluidAmountMb") != 0) {
+                        throw new GameTestAssertException("DUPE: the printed thruster has fuel");
+                    }
+                    assertOwnRope(level, ship, copy, original, true);
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------
+
+    /** What the original looked like when it was saved. */
+    private static final class Original {
+        final Map<String, CompoundTag> data = new HashMap<>();
+        final Map<String, Block> blocks = new HashMap<>();
+        NavigationProfileDefinition route;
+        String strand;
+        net.minecraft.world.phys.Vec3 computerPos;
+        org.joml.Quaterniond orientation;
+        boolean dryRun;
+
+        void record(ServerLevel level, FcShip ship) {
+            for (String name : ship.devices.keySet()) {
+                this.blocks.put(name, level.getBlockState(ship.plotPositions.get(name)).getBlock());
+                if (level.getBlockEntity(ship.plotPositions.get(name)) != null) {
+                    this.data.put(name, TestShip.saved(level, ship.plotPositions.get(name)));
+                }
+            }
+            this.route = NavigationProfileItem.readDefinition(ship.heldProfile(ship.subLevel)).definition().orElseThrow();
+            this.strand = ship.strandId(ship.subLevel);
+            this.dryRun = ship.computer(ship.subLevel).workDryRun;
+            this.computerPos = ship.worldPos("computer");
+            this.orientation = new org.joml.Quaterniond(ship.subLevel.logicalPose().orientation());
+        }
+    }
+
+    private static void recordChecklist(SchematicannonBlockEntity cannon, Map<String, Integer> into) {
+        cannon.checklist.required.forEach((item, count) -> into.put(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString(), count));
+        AeroSchematics.LOGGER.info("[fc] material list: {}", into);
+    }
+
+    private static void assertCharged(Map<String, Integer> checklist, Map<Item, Integer> expected) {
+        expected.forEach((item, count) -> {
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString();
+            if (!Objects.equals(checklist.get(id), count)) {
+                throw new GameTestAssertException("the material list should charge " + count + " x " + id + ", it charges " + checklist.get(id) + " (" + checklist + ")");
+            }
+        });
+    }
+
+    private static void assertSameRoute(Original original, ItemStack heldProfile) {
+        NavigationProfileDefinition route = NavigationProfileItem.readDefinition(heldProfile).definition().orElse(null);
+        if (!Objects.equals(original.route, route)) {
+            throw new GameTestAssertException("autopilot route changed: " + original.route + " -> " + route);
+        }
+    }
+
+    private static void assertOwnRope(ServerLevel level, FcShip ship, ServerSubLevel copy, Original original, boolean originalAlive) {
+        String strand = ship.strandId(copy);
+        if (strand == null) {
+            throw new GameTestAssertException("the copy has no rope");
+        }
+        if (strand.equals(original.strand)) {
+            throw new GameTestAssertException("the copy's rope uses the original rope's id " + strand + ": both ships would claim the same rope");
+        }
+        ServerLevelRopeManager ropes = ServerLevelRopeManager.getOrCreate(level);
+        if (ropes.getStrand(UUID.fromString(strand)) == null) {
+            throw new GameTestAssertException("the copy's rope was not registered with the rope manager");
+        }
+        if (originalAlive && ropes.getStrand(UUID.fromString(original.strand)) == null) {
+            throw new GameTestAssertException("the original rope disappeared");
+        }
+        // Its ends are the copy's connectors.
+        Set<BlockPos> ends = new HashSet<>();
+        for (RopeAttachment attachment : ropes.getStrand(UUID.fromString(strand)).getAttachments()) {
+            if (!copy.getUniqueId().equals(attachment.subLevelID())) {
+                throw new GameTestAssertException("the copy's rope is attached to another ship: " + attachment);
+            }
+            ends.add(attachment.blockAttachment());
+        }
+        if (!ends.equals(Set.of(ship.in(copy, "rope_a"), ship.in(copy, "rope_b")))) {
+            throw new GameTestAssertException("the copy's rope is not attached to the copy's connectors: " + ends);
+        }
+    }
+
+    /** Links, settings and the autopilot route survived; fuel and chest contents did not. */
+    private static void assertCopyWired(ServerLevel level, FcShip ship, ServerSubLevel copy, Original original) {
+        original.blocks.forEach((name, block) -> {
+            if (level.getBlockState(ship.in(copy, name)).getBlock() != block) {
+                throw new GameTestAssertException("'" + name + "' was not printed: " + level.getBlockState(ship.in(copy, name)));
+            }
+        });
+        FlightControlComputerBlockEntity computer = ship.computer(copy);
+        for (String thruster : ship.thrusters()) {
+            if (!computer.hasLinkedThrusterAt(ship.in(copy, thruster))) {
+                throw new GameTestAssertException("computer lost its link to " + thruster);
+            }
+        }
+        for (String controller : List.of("altitude", "velocity", "terminal")) {
+            if (!computer.hasLinkedControllerAt(ship.in(copy, controller))) {
+                throw new GameTestAssertException("computer lost its link to the " + controller);
+            }
+        }
+        if (computer.workDryRun != original.dryRun) {
+            throw new GameTestAssertException("computer setting 'preview thrust' changed");
+        }
+        compare(level, ship, copy, original, "computer", List.of("mode", "working", "considerGravity", "airframeMode", "workDryRun"));
+        for (String thruster : ship.thrusters()) {
+            compare(level, ship, copy, original, thruster, List.of("defaultEnabled", "flameColor", "maxThrust", "halfAngleDeg", "hasNozzle", "controlMode", "ocx", "ocy", "ocz"));
+            CompoundTag data = TestShip.saved(level, ship.in(copy, thruster));
+            if (data.getInt("fluidAmountMb") != 0 || data.contains("storedFluidId")) {
+                throw new GameTestAssertException("DUPE: printed " + thruster + " has fuel: " + data);
+            }
+        }
+        compare(level, ship, copy, original, "altitude", List.of("defaultEnabled", "altitudeMode", "presetAltitude", "hasSetAltitude", "kp", "kd", "ocx", "ocy", "ocz"));
+        compare(level, ship, copy, original, "velocity", List.of("defaultEnabled", "maxVyPos", "maxVyNeg", "kpY", "kdY", "ocx", "ocy", "ocz"));
+        compare(level, ship, copy, original, "terminal", List.of("navigationTerminalDefaultEnabled", "ocx", "ocy", "ocz", "PathDisplayEnabled"));
+        assertSameRoute(original, ship.heldProfile(copy));
+        if (!TestShip.saved(level, ship.in(copy, "chest")).getList("Items", Tag.TAG_COMPOUND).isEmpty()) {
+            throw new GameTestAssertException("DUPE: the printed chest has items");
+        }
+    }
+
+    private static void compare(ServerLevel level, FcShip ship, ServerSubLevel copy, Original original, String device, List<String> keys) {
+        CompoundTag before = original.data.get(device);
+        CompoundTag after = TestShip.saved(level, ship.in(copy, device));
+        for (String key : keys) {
+            if (!before.contains(key)) {
+                AeroSchematics.LOGGER.warn("[fc] {} has no '{}' to compare: {}", device, key, before);
+            }
+            if (!Objects.equals(before.get(key), after.get(key))) {
+                throw new GameTestAssertException(device + " setting '" + key + "' changed: " + before.get(key) + " -> " + after.get(key) + " in " + after);
+            }
+        }
+    }
+}

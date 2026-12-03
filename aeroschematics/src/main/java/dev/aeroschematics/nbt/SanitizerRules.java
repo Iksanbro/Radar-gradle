@@ -205,6 +205,10 @@ public final class SanitizerRules {
         // so the item is paid for by the schematicannon and may stay.
         rules.ghost("offroad:wheel_mount", "CurrentStack");
         rules.ghost("simulated:navigation_table", "CurrentStack");
+        // Flight Control autopilot route: the navigation profile item held by the terminal / profile builder. Kept (the
+        // autopilot would not work otherwise) and charged as one profile item by ContentCharges.
+        rules.ghost("create_flight_control:navigation_terminal", "HeldItem");
+        rules.ghost("create_flight_control:navigation_profile_builder", "HeldItem");
         return rules;
     }
 

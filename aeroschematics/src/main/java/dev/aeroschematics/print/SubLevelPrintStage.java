@@ -11,6 +11,7 @@ import dev.aeroschematics.compat.Mods;
 import dev.aeroschematics.compat.PhysicsLock;
 import dev.aeroschematics.config.AeroConfig;
 import dev.aeroschematics.mixin.SchematicannonAccessor;
+import dev.aeroschematics.nbt.DeferredData;
 import dev.aeroschematics.place.PlacementSession;
 import dev.aeroschematics.place.SchematicPrinterUtil;
 import dev.aeroschematics.place.SubLevelBlueprint;
@@ -333,7 +334,7 @@ public final class SubLevelPrintStage {
             return;
         }
         ServerSubLevel subLevel = session.allocate(entry);
-        session.placeNow(entry, seed);
+        session.placeNow(entry, seed, true);
         session.settlePose(entry);
         PhysicsLock.ensureLocked(level, subLevel);
         this.builtIds.put(entry.schematicUuid, subLevel.getUniqueId());
@@ -388,6 +389,10 @@ public final class SubLevelPrintStage {
             return;
         }
         CompoundTag data = session.prepareBlockData(entry, local, state);
+        if (DeferredData.has(data)) {
+            // Links to blocks that may not be there yet are handed over once every block has landed (tickWires).
+            data = DeferredData.without(data);
+        }
         LaunchedItem.ForBlockState launched = new LaunchedItem.ForBlockState(cannon.getBlockPos(), target, icon(requirement), state, data);
         // Same flight time for the whole structure, so blocks land in the order they were shot (connectivity).
         int ticks = this.flightTicks(cannon, session, entry);
@@ -438,6 +443,8 @@ public final class SubLevelPrintStage {
             return;
         }
         if (this.wires == null) {
+            // Every block stands now: hand over ropes and flight computer links (see DeferredData).
+            session.completeDeferredData();
             this.wires = session.pendingWires();
         }
         if (this.wireIndex >= this.wires.size()) {

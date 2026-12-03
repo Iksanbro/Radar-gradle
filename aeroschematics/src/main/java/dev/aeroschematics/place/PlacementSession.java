@@ -8,6 +8,8 @@ import dev.aeroschematics.compat.DriveByWireCompat;
 import dev.aeroschematics.compat.Mods;
 import dev.aeroschematics.config.AeroConfig;
 import dev.aeroschematics.nbt.AeroSanitizer;
+import dev.aeroschematics.nbt.ContentCharges;
+import dev.aeroschematics.nbt.DeferredData;
 import dev.aeroschematics.nbt.LinkRemapper;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -32,6 +34,9 @@ import java.util.UUID;
 import net.createmod.catnip.nbt.NBTProcessors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
@@ -72,6 +77,8 @@ public final class PlacementSession {
     private final SubLevelSchematicSerializationContext context = new SubLevelSchematicSerializationContext(SubLevelSchematicSerializationContext.Type.PLACE, null);
     private final Map<UUID, SubLevelCaptureMeta> validMeta = new HashMap<>();
     private final Map<UUID, Quaterniond> targetOrientations = new HashMap<>();
+    /** UUIDs of level-wide objects stored in block data (rope strands) → the structure (schematic UUID) holding them. */
+    private final Map<UUID, UUID> uniqueObjectOwners = new HashMap<>();
     private LinkRemapper.Table table;
 
     public PlacementSession(ServerLevel level, BlockPos anchor, SubLevelBlueprint blueprint) {
@@ -84,7 +91,38 @@ public final class PlacementSession {
                 this.validMeta.put(entry.schematicUuid, entry.meta);
             }
         }
+        this.collectUniqueObjectIds();
         this.table = new LinkRemapper.Table(level.getMinBuildHeight(), level.getMaxBuildHeight());
+        this.rebuildTable();
+    }
+
+    /**
+     * Objects that live in a level-wide registry and are identified by a UUID stored in a block's data must get a new
+     * UUID in the copy, or the copy and the original would claim the same object (Simulated rope strands: the copy
+     * would replace the original's rope in the rope manager).
+     */
+    private void collectUniqueObjectIds() {
+        for (SubLevelBlueprint.Entry entry : this.blueprint.entries()) {
+            for (BlockEntity blockEntity : entry.level.getBlockEntities()) {
+                try {
+                    CompoundTag tag = blockEntity.saveWithoutMetadata(this.level.registryAccess());
+                    if (tag.get("Strand") instanceof CompoundTag strand && strand.contains("uuid", Tag.TAG_STRING)) {
+                        this.uniqueObjectOwners.putIfAbsent(UUID.fromString(strand.getString("uuid")), entry.schematicUuid);
+                    }
+                } catch (RuntimeException e) {
+                    AeroSchematics.LOGGER.debug("Could not scan {} for unique ids", blockEntity.getType(), e);
+                }
+            }
+        }
+    }
+
+    /**
+     * The copy's UUID for a level-wide object: derived from the UUID of the new structure, so a schematicannon resuming
+     * after a restart (new session, same structure) hands out the same ids as before and both rope ends still match.
+     */
+    private UUID copyOf(UUID object, UUID owningStructure) {
+        UUID structure = this.newIds.get(owningStructure);
+        return UUID.nameUUIDFromBytes((AeroSchematics.MOD_ID + ":object:" + object + "@" + structure).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public ServerLevel level() {
@@ -190,18 +228,25 @@ public final class PlacementSession {
         this.rebuildTable();
     }
 
+    /** The first free plot, skipping plots whose previous structure is still being torn down ({@link FreedPlots}). */
     @Nullable
     private static int[] firstEmptyPlot(SubLevelContainer container) {
         BitSet occupancy = container.getOccupancy();
         int side = 1 << container.getLogSideLength();
+        int[] fallback = null;
         for (int x = 0; x < side; x++) {
             for (int z = 0; z < side; z++) {
                 if (!occupancy.get(container.getIndex(x, z)) && container.getSubLevel(x, z) == null) {
-                    return new int[]{x, z};
+                    if (!FreedPlots.isRecentlyFreed(container, x + container.getOrigin().x, z + container.getOrigin().y)) {
+                        return new int[]{x, z};
+                    }
+                    if (fallback == null) {
+                        fallback = new int[]{x, z};
+                    }
                 }
             }
         }
-        return null;
+        return fallback;
     }
 
     private void ensureChunks(SubLevelBlueprint.Entry entry, ServerSubLevel subLevel) {
@@ -273,6 +318,7 @@ public final class PlacementSession {
 
     private void rebuildTable() {
         LinkRemapper.Table table = new LinkRemapper.Table(this.level.getMinBuildHeight(), this.level.getMaxBuildHeight());
+        this.uniqueObjectOwners.forEach((object, structure) -> table.uuid(object, this.copyOf(object, structure)));
         for (SubLevelBlueprint.Entry entry : this.blueprint.entries()) {
             UUID newId = this.newIds.get(entry.schematicUuid);
             SubLevelCaptureMeta meta = this.meta(entry);
@@ -326,6 +372,45 @@ public final class PlacementSession {
         return tag;
     }
 
+    /**
+     * Hands every printed block the parts {@link DeferredData} held back while printing block by block (rope strands,
+     * flight computer links). Idempotent, so it is safe to run again after a restart.
+     *
+     * @return how many blocks got their deferred data
+     */
+    public int completeDeferredData() {
+        int completed = 0;
+        for (SubLevelBlueprint.Entry entry : this.blueprint.entries()) {
+            if (this.built(entry) == null) {
+                continue;
+            }
+            for (BlockEntity schematicBlockEntity : entry.level.getBlockEntities()) {
+                BlockPos local = schematicBlockEntity.getBlockPos();
+                BlockState state = entry.stateAt(local);
+                CompoundTag prepared = this.prepareBlockData(entry, local, state);
+                if (!DeferredData.has(prepared)) {
+                    continue;
+                }
+                BlockPos target = this.target(entry, local);
+                BlockEntity placed = this.level.getBlockEntity(target);
+                if (placed == null || placed.getType() != schematicBlockEntity.getType() || this.level.getBlockState(target).getBlock() != state.getBlock()) {
+                    continue; // not printed (yet), or replaced by a player meanwhile
+                }
+                CompoundTag merged = DeferredData.complete(placed.saveWithoutMetadata(this.level.registryAccess()), prepared);
+                if (merged == null) {
+                    continue;
+                }
+                placed.loadWithComponents(merged, this.level.registryAccess());
+                Kinetics.rejoinNetwork(placed);
+                placed.setChanged();
+                BlockState placedState = this.level.getBlockState(target);
+                this.level.sendBlockUpdated(target, placedState, placedState, 3);
+                completed++;
+            }
+        }
+        return completed;
+    }
+
     /** What printing this block costs, computed from exactly the data that will be placed (as Create does). */
     public ItemRequirement requirement(SubLevelBlueprint.Entry entry, BlockPos local, BlockState state, @Nullable CompoundTag data) {
         BlockEntity blockEntity = null;
@@ -339,7 +424,21 @@ public final class PlacementSession {
                 }
             }
         }
-        return ItemRequirement.of(state, blockEntity);
+        ItemRequirement requirement = ItemRequirement.of(state, blockEntity);
+        if (blockEntity != null && data != null) {
+            // Parts kept inside the block whose item is given back when it is broken (nozzles, autopilot profiles, ropes).
+            List<ItemRequirement.StackRequirement> extra = new ArrayList<>();
+            for (ContentCharges.Charge charge : ContentCharges.charges(AeroSanitizer.typeId(blockEntity.getType()), data)) {
+                ResourceLocation id = ResourceLocation.tryParse(charge.itemId());
+                if (id != null && BuiltInRegistries.ITEM.containsKey(id)) {
+                    extra.add(new ItemRequirement.StackRequirement(new ItemStack(BuiltInRegistries.ITEM.get(id), charge.count()), ItemRequirement.ItemUseType.CONSUME));
+                }
+            }
+            if (!extra.isEmpty()) {
+                requirement = requirement.union(new ItemRequirement(extra));
+            }
+        }
+        return requirement;
     }
 
     /**
@@ -348,6 +447,11 @@ public final class PlacementSession {
      * the defaults of a fresh item.
      */
     public void placeNow(SubLevelBlueprint.Entry entry, BlockPos local) {
+        this.placeNow(entry, local, false);
+    }
+
+    /** @param deferParts hold back parts that need the whole structure (see {@link DeferredData}) */
+    public void placeNow(SubLevelBlueprint.Entry entry, BlockPos local, boolean deferParts) {
         BlockState state = entry.stateAt(local);
         BlockPos target = this.target(entry, local);
         if (!this.isInsidePlot(entry, target)) {
@@ -355,6 +459,9 @@ public final class PlacementSession {
             return;
         }
         CompoundTag data = this.prepareBlockData(entry, local, state);
+        if (deferParts && DeferredData.has(data)) {
+            data = DeferredData.without(data);
+        }
         BlockHelper.placeSchematicBlock(this.level, state, target, null, data);
     }
 

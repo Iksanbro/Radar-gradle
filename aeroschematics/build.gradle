@@ -50,8 +50,9 @@ dependencies {
     modCompile "maven.modrinth:create-big-cannons:${cbc_version}"
     modCompile "maven.modrinth:cbc-firepower-components:${firepower_version}"
     modCompile "maven.modrinth:drive-by-wire-sable:${drivebywire_version}"
+    // Flight Control's block entities are GeckoLib animatables: needed to compile the game tests against them.
+    modCompile "maven.modrinth:geckolib:${geckolib_version}"
 
-    modRuntime "maven.modrinth:geckolib:${geckolib_version}"
     modRuntime "maven.modrinth:architectury-api:${architectury_version}"
     modRuntime "maven.modrinth:rpl:${rpl_version}"
 }
