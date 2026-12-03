@@ -198,6 +198,9 @@ public final class SanitizerRules {
         // Portable engine fuel, docking connector battery charge. (Its fluid "Tank" uses Simulated's own
         // {Amount, Variant:{Fluid}} layout and is emptied by the generic fluid detection.)
         rules.namespace("simulated", new BlockEntityRule().zero("BurnTime").remove("Battery"));
+        // Simulated 1.3.2 steering wheel: ticks left of a turn in progress (1.3.3 no longer saves it). A copy must not
+        // keep turning what it drives for a turn the player made on the original.
+        rules.type("simulated:steering_wheel", new BlockEntityRule().zero("InUse"));
         // Cannon casts: casting progress only makes sense with the (removed) molten metal.
         rules.type("createbigcannons:cannon_cast", new BlockEntityRule().zero("CastingTime").remove("StartCastingTime"));
 

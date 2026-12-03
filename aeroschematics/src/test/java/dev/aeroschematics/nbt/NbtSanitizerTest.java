@@ -477,6 +477,20 @@ class NbtSanitizerTest {
         }
 
         @Test
+        void steeringWheelKeepsItsSettingsButNotATurnInProgress() {
+            // Simulated 1.3.2 SteeringWheelBlockEntity.
+            CompoundTag wheel = new CompoundTag();
+            wheel.putFloat("Angle", 45f);
+            wheel.putFloat("TargetAngle", 90f);
+            wheel.putInt("InUse", 12);
+            wheel.putDouble("SequencedAngleLimit", 45d);
+            sanitizer.sanitizeBlockEntity("simulated:steering_wheel", wheel, false);
+            assertEquals(0, wheel.getInt("InUse"));
+            assertEquals(90f, wheel.getFloat("TargetAngle"));
+            assertEquals(45f, wheel.getFloat("Angle"));
+        }
+
+        @Test
         void configEntriesAddRules() {
             SanitizerRules rules = SanitizerRules.defaults().addConfigEntries(List.of("othermod:battery#Charge=0", "othermod#Secret", "broken"));
             NbtSanitizer configured = new NbtSanitizer(rules, TestNbt.LOOKUP);

@@ -43,7 +43,7 @@ side = "BOTH"
 [[dependencies.${mod_id}]]
 modId = "simulated"
 type = "required"
-versionRange = "[1.3.3,)"
+versionRange = "[1.3.2,)"
 ordering = "AFTER"
 side = "BOTH"
 
@@ -64,13 +64,13 @@ side = "BOTH"
 [[dependencies.${mod_id}]]
 modId = "cbc_firepower_components"
 type = "optional"
-versionRange = "[0.4.4,)"
+versionRange = "[0.4.0,)"
 ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "create_flight_control"
 type = "optional"
-versionRange = "[0.8.5,)"
+versionRange = "[0.8.3,)"
 ordering = "AFTER"
 side = "BOTH"

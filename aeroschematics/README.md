@@ -9,7 +9,7 @@ energy are never copied, so a schematic cannot be used to duplicate anything.
 
 ## Download
 
-[aeroschematics-1.2.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.2.0.jar)
+[aeroschematics-1.2.1.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.2.1.jar)
 — put it into the `mods` folder (NeoForge 1.21.1). Every released version is kept in [`release/`](release/).
 
 ## How to use
@@ -56,7 +56,8 @@ is **placed/printed** (an edited schematic file cannot bring them back):
   magazine loader and spent casing collector contents;
 * **Create: Flight Control** – thruster fuel (amount and fluid), ion thruster energy, consumed sail material;
 * **Drive-By-Wire** – backup block wire payload (wires are restored by this mod instead, and charged);
-* **Create / Simulated** – blaze burner fuel, portable engine burn time, docking connector battery, kinetic runtime
+* **Create / Simulated** – blaze burner fuel, portable engine burn time, docking connector battery, a steering wheel turn
+  still in progress (Simulated 1.3.2), kinetic runtime
   state (speed, stress network, rotation source).
 
 Blocks whose item requirement already pays for their content (Offroad wheel mounts with a tire, navigation tables with
@@ -91,9 +92,12 @@ Disassemble them before saving if you want them printed in survival.
 
 ## Requirements
 
-Minecraft 1.21.1, NeoForge ≥ 21.1.247, Create 6.0.10, Sable 2.0.6, Create Aeronautics 1.3.3 (Simulated).
-Optional integrations: Drive-By-Wire (Sable) 0.3.0, Create Big Cannons 5.11.7, CBC: Firepower Components 0.4.4,
-Create: Flight Control 0.8.5.
+Minecraft 1.21.1, NeoForge ≥ 21.1.247, Create 6.0.10, Sable 2.0.6, Create Aeronautics (Simulated) ≥ 1.3.2.
+Optional integrations: Drive-By-Wire (Sable) ≥ 0.3.0, Create Big Cannons 5.11.x (≥ 5.11.7), CBC: Firepower Components
+≥ 0.4.0, Create: Flight Control ≥ 0.8.3.
+
+Every test below passes on both the oldest supported versions (Create Aeronautics 1.3.2, Firepower Components 0.4.0,
+Flight Control 0.8.3) and the newest ones they were built against (1.3.3, 0.4.4, 0.8.5).
 
 ## Building and testing
 
@@ -101,6 +105,10 @@ Create: Flight Control 0.8.5.
 ./gradlew build                # mod jar in build/libs, runs the unit tests
 ./gradlew test                 # NBT sanitizer / link remapper / print order unit tests
 ./gradlew runGameTestServer    # end-to-end tests in a server with all the mods above (downloaded from Modrinth)
+
+# the same on the oldest supported versions
+./gradlew --no-configuration-cache runGameTestServer -Paeronautics_version=1.3.2+mc1.21.1 \
+    -Pflight_control_version=0.8.3 -Pfirepower_version=0.4.0
 ```
 
 The game tests build a ship carrying Flight Control, Create Big Cannons, Firepower Components and Drive-By-Wire devices
