@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -89,7 +91,7 @@ public final class FlightControlGameTests {
         private final FcShip ship;
         private final String name;
         private ServerSubLevel subLevel;
-        private double closest = Double.MAX_VALUE;
+        double closest = Double.MAX_VALUE;
         private int ticks;
 
         Flight(GameTestHelper helper, FcShip ship, String name) {
@@ -110,13 +112,24 @@ public final class FlightControlGameTests {
         }
 
         void watch(ServerSubLevel subLevel) {
+            this.watch(subLevel, this.ship.autopilotTarget);
+        }
+
+        void watch(ServerSubLevel subLevel, net.minecraft.world.phys.Vec3 target) {
             this.subLevel = subLevel;
+            this.target = target;
             this.closest = this.distance();
             this.ticks = 0;
         }
 
+        private net.minecraft.world.phys.Vec3 target;
+
         double distance() {
-            return this.ship.worldPos(this.subLevel, "computer").distanceTo(this.ship.autopilotTarget);
+            return this.ship.worldPos(this.subLevel, "computer").distanceTo(this.target);
+        }
+
+        boolean arrived() {
+            return this.closest <= ARRIVAL_DISTANCE;
         }
 
         double climb(double fromY) {
@@ -237,6 +250,228 @@ public final class FlightControlGameTests {
                 .thenSucceed();
     }
 
+    /** How far (blocks along z) the copy is placed beside the original: next to it, not touching. */
+    private static final int BESIDE = 7;
+    /** The copy is sent this much higher above itself than the original's route leads above the original. */
+    private static final double COPY_EXTRA_CLIMB = 1;
+
+    @GameTest(template = "platform", timeoutTicks = 1600, batch = "aeroschematics_fc_together_creative")
+    public static void creativeCopyAndOriginalFlyAtTheSameTime(GameTestHelper helper) {
+        flyTogether(helper, false);
+    }
+
+    @GameTest(template = "platform", timeoutTicks = 3400, batch = "aeroschematics_fc_together_cannon")
+    public static void printedCopyAndOriginalFlyAtTheSameTime(GameTestHelper helper) {
+        flyTogether(helper, true);
+    }
+
+    /**
+     * The copy is made while the original is still there (parked next to it), and then both fly at the same time, each
+     * steered by its own computer and autopilot. The copy's route is checked to be the original's, then the player gives
+     * the copy a destination above itself (both routes lead straight up: this small test ship has no attitude hold and
+     * cannot fly sideways; the copied route itself is flown in {@link #copyFlies}). Checks:
+     * <ul>
+     *     <li>each computer is linked only to its own ship's thrusters and controllers, and each ship has its own rope,
+     *     hanging between its own connectors (the copy stands 7 blocks away from where the original was saved: rope
+     *     segment positions are world coordinates and must be moved with the copy, see {@code RopePoints});</li>
+     *     <li>saving and copying took nothing from the original: its fuel, chest, route and rope are still there;</li>
+     *     <li>the copy has no fuel and no chest contents, and does not fly until refuelled;</li>
+     *     <li>both ships are in the air at the same time, and both reach their targets.</li>
+     * </ul>
+     */
+    private static void flyTogether(GameTestHelper helper, boolean schematicannon) {
+        ServerLevel level = helper.getLevel();
+        AllConfigs.server().schematics.schematicannonDelay.set(1);
+        if (!helper.getBlockState(new BlockPos(5, 1, 5)).is(Blocks.STONE)) {
+            throw new GameTestAssertException("setup: the platform floor is not at y=1");
+        }
+        // The test framework walls every test in with barrier blocks (sides and ceiling). The copy stands beside the
+        // platform and the ships climb: the barriers go, and the platform (12 blocks deep) gets more floor.
+        for (int x = -1; x <= 12; x++) {
+            for (int y = 0; y <= 12; y++) {
+                for (int z = -1; z <= 16; z++) {
+                    if (helper.getBlockState(new BlockPos(x, y, z)).is(Blocks.BARRIER)) {
+                        helper.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+        for (int x = 0; x <= 8; x++) {
+            for (int z = 12; z <= 15; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        FcShip ship = new FcShip(helper);
+        ship.assemble();
+        String file = "fc_together_" + (schematicannon ? "cannon_" : "creative_") + UUID.randomUUID() + ".nbt";
+        Original original = new Original();
+        AtomicReference<Set<UUID>> before = new AtomicReference<>(Set.of());
+        AtomicReference<SchematicannonBlockEntity> cannonRef = new AtomicReference<>();
+        AtomicReference<ServerSubLevel> copyRef = new AtomicReference<>();
+        AtomicReference<Double> originalRestY = new AtomicReference<>();
+        AtomicReference<Double> copyRestY = new AtomicReference<>();
+        AtomicReference<Vec3> copyTarget = new AtomicReference<>();
+        AtomicBoolean bothFlying = new AtomicBoolean();
+        AtomicBoolean bothWatched = new AtomicBoolean();
+        Map<String, Integer> checklist = new HashMap<>();
+        String copyName = schematicannon ? "cannon copy" : "creative copy";
+        Flight originalFlight = new Flight(helper, ship, "original next to the " + copyName);
+        Flight copyFlight = new Flight(helper, ship, copyName + " next to the original");
+
+        helper.onEachTick(() -> {
+            SchematicannonBlockEntity cannon = cannonRef.get();
+            if (cannon != null) {
+                AeroSchematicsGameTests.keepRunning(cannon);
+                if (cannon.printer.isLoaded() && checklist.isEmpty()) {
+                    recordChecklist(cannon, checklist);
+                }
+            }
+            ServerSubLevel copy = copyRef.get();
+            if (bothWatched.get() && !bothFlying.get() && copy != null && !copy.isRemoved()) {
+                double originalUp = originalFlight.climb(originalRestY.get());
+                double copyUp = copyFlight.climb(copyRestY.get());
+                if (originalUp > 2 && copyUp > 2 && ship.computer(ship.subLevel).working && ship.computer(copy).working) {
+                    bothFlying.set(true);
+                    AeroSchematics.LOGGER.info("[fc together] both ships in the air: original {} blocks up at {}, {} {} blocks up at {}", originalUp,
+                            ship.worldPos("computer"), copyName, copyUp, ship.worldPos(copy, "computer"));
+                }
+            }
+        });
+
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecute(() -> {
+                    ship.configure();
+                    original.record(level, ship);
+                    AeroSchematicsGameTests.assertSchematicFile(helper, AeroSchematicsGameTests.save(helper, file), false);
+                    // The player parks the original (switches its computer off) and makes the copy next to it.
+                    FlightControlComputerBlockEntity computer = ship.computer(ship.subLevel);
+                    computer.setWorking(false);
+                    computer.setChanged();
+                    originalRestY.set(ship.worldPos("computer").y);
+                    before.set(AeroSchematicsGameTests.subLevelIds(level));
+                    ItemStack schematic = AeroSchematicsGameTests.schematicItem(level, file, helper.absolutePos(new BlockPos(1, 2, 1 + BESIDE)));
+                    if (schematicannon) {
+                        helper.setBlock(new BlockPos(10, 1, 9), AllBlocks.CREATIVE_CRATE.getDefaultState());
+                        cannonRef.set(AeroSchematicsGameTests.schematicannon(helper, new BlockPos(9, 1, 9), schematic));
+                    } else {
+                        ServerPlayer player = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("0a0e0500-0000-4000-8000-00000000ae50"), "aerotest"));
+                        player.setGameMode(GameType.CREATIVE);
+                        new SchematicPlacePacket(schematic).handle(player);
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    SchematicannonBlockEntity cannon = cannonRef.get();
+                    if (cannon != null && !"finished".equals(cannon.statusMsg)) {
+                        throw new GameTestAssertException("schematicannon: " + cannon.state + " / " + cannon.statusMsg + " placed " + cannon.blocksPlaced);
+                    }
+                    copyRef.set(AeroSchematicsGameTests.single(AeroSchematicsGameTests.newSubLevels(level, before.get()), "copy"));
+                })
+                .thenExecute(() -> {
+                    ServerSubLevel copy = copyRef.get();
+                    AeroSchematics.LOGGER.info("[fc together] original plot {} at {}, copy plot {} at {}", ship.subLevel.getPlot().plotPos,
+                            ship.worldPos("computer"), copy.getPlot().plotPos, ship.worldPos(copy, "computer"));
+                    assertCopyWired(level, ship, copy, original);
+                    assertSeparate(ship, copy);
+                    assertOriginalKeepsItsContents(level, ship, original);
+                    if (schematicannon) {
+                        assertCharged(checklist, Map.of(FcShip.item("create_flight_control:smart_vector_thruster_nozzle"), 2,
+                                FcShip.item("create_flight_control:navigation_profile"), 1, FcShip.item("simulated:rope_coupling"), 1));
+                        if (PhysicsStaffServerHandler.get(level).isLocked(copy)) {
+                            throw new GameTestAssertException("the printed ship is still locked");
+                        }
+                    }
+                    copyRestY.set(ship.worldPos(copy, "computer").y);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    ServerSubLevel copy = copyRef.get();
+                    assertOwnRope(level, ship, copy, original, true);
+                    double copyUp = ship.worldPos(copy, "computer").y - copyRestY.get();
+                    if (copyUp > 0.3) {
+                        throw new GameTestAssertException("DUPE: the copy flew " + copyUp + " blocks up without being refuelled");
+                    }
+                    assertSeparate(ship, copy);
+                    assertOriginalKeepsItsContents(level, ship, original);
+                    // The player sends the copy somewhere else (above itself), refuels it and switches the original on again:
+                    // both fly at once.
+                    Vec3 climb = ship.autopilotTarget.subtract(original.computerPos);
+                    copyTarget.set(ship.worldPos(copy, "computer").add(0, climb.y + COPY_EXTRA_CLIMB, 0));
+                    ship.setRoute(copy, copyTarget.get());
+                    ship.refuel(copy);
+                    FlightControlComputerBlockEntity computer = ship.computer(ship.subLevel);
+                    computer.setWorking(true);
+                    computer.setChanged();
+                    originalFlight.watch(ship.subLevel);
+                    copyFlight.watch(copy, copyTarget.get());
+                    bothWatched.set(true);
+                })
+                .thenWaitUntil(() -> {
+                    if (!originalFlight.arrived() || !copyFlight.arrived() || !bothFlying.get()) {
+                        throw new GameTestAssertException("original: closest " + originalFlight.closest + " to its target, " + copyName + ": closest "
+                                + copyFlight.closest + " to its target, both in the air at once: " + bothFlying.get());
+                    }
+                })
+                .thenExecute(() -> {
+                    assertSeparate(ship, copyRef.get());
+                    assertOwnRope(level, ship, copyRef.get(), original, true);
+                    // Each flew to its own target: the copy is not where the original is.
+                    double apart = ship.worldPos("computer").distanceTo(ship.worldPos(copyRef.get(), "computer"));
+                    AeroSchematics.LOGGER.info("[fc together] both arrived: original at {}, copy at {}, {} blocks apart", ship.worldPos("computer"),
+                            ship.worldPos(copyRef.get(), "computer"), apart);
+                    AeroSchematicsGameTests.removeCopies(level, before.get());
+                })
+                .thenSucceed();
+    }
+
+    /** Each computer drives only its own ship. */
+    private static void assertSeparate(FcShip ship, ServerSubLevel copy) {
+        FlightControlComputerBlockEntity originalComputer = ship.computer(ship.subLevel);
+        FlightControlComputerBlockEntity copyComputer = ship.computer(copy);
+        for (String thruster : ship.thrusters()) {
+            if (!originalComputer.hasLinkedThrusterAt(ship.in(ship.subLevel, thruster))) {
+                throw new GameTestAssertException("the original's computer lost its link to its " + thruster);
+            }
+            if (originalComputer.hasLinkedThrusterAt(ship.in(copy, thruster))) {
+                throw new GameTestAssertException("the original's computer is linked to the copy's " + thruster);
+            }
+            if (copyComputer.hasLinkedThrusterAt(ship.in(ship.subLevel, thruster))) {
+                throw new GameTestAssertException("the copy's computer is linked to the original's " + thruster);
+            }
+        }
+        for (String controller : List.of("altitude", "velocity", "terminal")) {
+            if (!originalComputer.hasLinkedControllerAt(ship.in(ship.subLevel, controller))) {
+                throw new GameTestAssertException("the original's computer lost its link to its " + controller);
+            }
+            if (originalComputer.hasLinkedControllerAt(ship.in(copy, controller)) || copyComputer.hasLinkedControllerAt(ship.in(ship.subLevel, controller))) {
+                throw new GameTestAssertException("the two computers share the " + controller);
+            }
+        }
+        int thrusters = ship.thrusters().size();
+        if (originalComputer.linkedThrusters.size() != thrusters || copyComputer.linkedThrusters.size() != thrusters) {
+            throw new GameTestAssertException("thruster links: original " + originalComputer.linkedThrusters.size() + ", copy "
+                    + copyComputer.linkedThrusters.size() + ", expected " + thrusters + " each");
+        }
+    }
+
+    /** Saving the original and copying it took nothing away from it. */
+    private static void assertOriginalKeepsItsContents(ServerLevel level, FcShip ship, Original original) {
+        net.minecraft.nbt.ListTag items = TestShip.saved(level, ship.plotPositions.get("chest")).getList("Items", Tag.TAG_COMPOUND);
+        if (!items.equals(original.data.get("chest").getList("Items", Tag.TAG_COMPOUND))) {
+            throw new GameTestAssertException("the original's chest changed: " + items);
+        }
+        for (String thruster : ship.thrusters()) {
+            CompoundTag data = TestShip.saved(level, ship.plotPositions.get(thruster));
+            if (data.getInt("fluidAmountMb") <= 0 || !data.getBoolean("hasNozzle")) {
+                throw new GameTestAssertException("the original's " + thruster + " lost its fuel or nozzle: " + data);
+            }
+        }
+        assertSameRoute(original, ship.heldProfile(ship.subLevel));
+        if (!Objects.equals(ship.strandId(ship.subLevel), original.strand)) {
+            throw new GameTestAssertException("the original's rope changed: " + original.strand + " -> " + ship.strandId(ship.subLevel));
+        }
+    }
+
     @GameTest(template = "platform", timeoutTicks = 1500, batch = "aeroschematics_fc_survival")
     public static void survivalPrintChargesNozzleProfileAndRope(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -335,6 +570,7 @@ public final class FlightControlGameTests {
                     }
                     assertOwnRope(level, ship, copy, original, true);
                 })
+                .thenExecute(() -> AeroSchematicsGameTests.removeCopies(level, before.get()))
                 .thenSucceed();
     }
 
@@ -411,6 +647,22 @@ public final class FlightControlGameTests {
         }
         if (!ends.equals(Set.of(ship.in(copy, "rope_a"), ship.in(copy, "rope_b")))) {
             throw new GameTestAssertException("the copy's rope is not attached to the copy's connectors: " + ends);
+        }
+        // Its segments hang between the copy's connectors (not where the original's rope is).
+        net.minecraft.world.phys.Vec3 a = ship.worldPos(copy, "rope_a");
+        net.minecraft.world.phys.Vec3 b = ship.worldPos(copy, "rope_b");
+        for (String name : List.of("rope_a", "rope_b")) {
+            CompoundTag owner = TestShip.saved(level, ship.in(copy, name));
+            if (!owner.getBoolean("OwnStrand")) {
+                continue;
+            }
+            for (Tag point : owner.getCompound("Strand").getList("points", Tag.TAG_LIST)) {
+                net.minecraft.nbt.ListTag xyz = (net.minecraft.nbt.ListTag) point;
+                net.minecraft.world.phys.Vec3 p = new net.minecraft.world.phys.Vec3(xyz.getDouble(0), xyz.getDouble(1), xyz.getDouble(2));
+                if (Math.min(p.distanceTo(a), p.distanceTo(b)) > 2.5) {
+                    throw new GameTestAssertException("a segment of the copy's rope is at " + p + ", away from the copy's connectors " + a + " / " + b);
+                }
+            }
         }
     }
 

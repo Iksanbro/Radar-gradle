@@ -96,6 +96,7 @@ public final class AeroSchematicsGameTests {
             ServerSubLevel copy = single(newSubLevels(level, before), "creative placement");
             assertCopy(level, ship, copy, originalThruster);
             assertNear(originalBarrel.add(0, 0, OFFSET), worldPos(copy, ship.in(copy, "barrel")), 0.25, "copy pose");
+            removeCopies(level, before);
         }).thenSucceed();
     }
 
@@ -155,6 +156,7 @@ public final class AeroSchematicsGameTests {
                     assertCopy(level, ship, copy, originalThruster.get());
                     assertNear(originalBarrel.get().add(0, 0, OFFSET), worldPos(copy, ship.in(copy, "barrel")), 0.25, "printed pose");
                 })
+                .thenExecute(() -> removeCopies(level, before.get()))
                 .thenSucceed();
     }
 
@@ -235,6 +237,7 @@ public final class AeroSchematicsGameTests {
                     assertEmptyStack(level, ammo, "Tracers", "printed ammo container tracers");
                     assertEquals(3, ammo.getInt("TracerSpacing"), "ammo container setting TracerSpacing");
                 })
+                .thenExecute(() -> removeCopies(level, before.get()))
                 .thenSucceed();
     }
 
@@ -267,7 +270,18 @@ public final class AeroSchematicsGameTests {
                 }
             }
             if (injected != 4) {
-                throw new GameTestAssertException("could only tamper with " + injected + " block entities");
+                StringBuilder found = new StringBuilder();
+                for (Tag structure : schematic.getList("sub_levels", Tag.TAG_COMPOUND)) {
+                    CompoundTag structureTag = (CompoundTag) structure;
+                    java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+                    ListTag palette = structureTag.getList("palette", Tag.TAG_COMPOUND);
+                    for (Tag block : structureTag.getList("blocks", Tag.TAG_COMPOUND)) {
+                        String name = palette.getCompound(((CompoundTag) block).getInt("state")).getString("Name");
+                        kinds.merge(name.substring(name.indexOf(':') + 1), 1, Integer::sum);
+                    }
+                    found.append(structureTag.getList("blocks", Tag.TAG_COMPOUND).size()).append(" blocks ").append(kinds).append("; ");
+                }
+                throw new GameTestAssertException("could only tamper with " + injected + " block entities, structures in the file: " + found);
             }
             try {
                 NbtIo.writeCompressed(schematic, CreatePaths.UPLOADED_SCHEMATICS_DIR.resolve(OWNER).resolve(file));
@@ -289,6 +303,7 @@ public final class AeroSchematicsGameTests {
             assertEquals(0, TestShip.saved(level, ship.in(copy, "box")).getInt("LargeMainAmmoCount"), "DUPE: injected ammo count");
             assertEmptyStack(level, TestShip.saved(level, ship.in(copy, "box")), "Ammo", "injected ammo");
             assertEquals(0, TestShip.saved(level, ship.in(copy, "thruster")).getInt("fluidAmountMb"), "DUPE: injected fuel");
+            removeCopies(level, before);
         }).thenSucceed();
     }
 
@@ -342,6 +357,7 @@ public final class AeroSchematicsGameTests {
                     ServerSubLevel copy = single(newSubLevels(level, before.get()), "print resumed after reload");
                     assertCopy(level, ship, copy, originalThruster.get());
                 })
+                .thenExecute(() -> removeCopies(level, before.get()))
                 .thenSucceed();
     }
 
@@ -362,6 +378,7 @@ public final class AeroSchematicsGameTests {
             player.setGameMode(GameType.CREATIVE);
             new SchematicPlacePacket(schematicItem(level, file, helper.absolutePos(new BlockPos(1, 2, 1 + OFFSET)))).handle(player);
             assertTankerCopyDry(level, ship, single(newSubLevels(level, before), "creative tanker placement"), true);
+            removeCopies(level, before);
         }).thenSucceed();
     }
 
@@ -395,6 +412,7 @@ public final class AeroSchematicsGameTests {
                     }
                 })
                 .thenExecute(() -> assertTankerCopyDry(level, ship, single(newSubLevels(level, before.get()), "printed tanker"), false))
+                .thenExecute(() -> removeCopies(level, before.get()))
                 .thenSucceed();
     }
 
@@ -672,6 +690,17 @@ public final class AeroSchematicsGameTests {
         return SubLevelContainer.getContainer(level).getAllSubLevels().stream()
                 .filter(subLevel -> !before.contains(subLevel.getUniqueId()) && !subLevel.isRemoved())
                 .toList();
+    }
+
+    /**
+     * Removes the physics structures a test created. Copies are made beside the platform, outside the area the test
+     * framework walls in: left there they fall off and end up in the area of the test in the next row (whose schematic
+     * would then contain them).
+     */
+    static void removeCopies(ServerLevel level, Set<UUID> before) {
+        for (ServerSubLevel copy : newSubLevels(level, before)) {
+            SubLevelContainer.getContainer(level).removeSubLevel(copy, dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason.REMOVED);
+        }
     }
 
     static ServerSubLevel single(List<ServerSubLevel> subLevels, String what) {

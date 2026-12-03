@@ -9,7 +9,7 @@ energy are never copied, so a schematic cannot be used to duplicate anything.
 
 ## Download
 
-[aeroschematics-1.1.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.1.0.jar)
+[aeroschematics-1.2.0.jar](https://github.com/Iksanbro/Radar-gradle/raw/claude/create-aeronautics-schematic-save-jdo501/aeroschematics/release/aeroschematics-1.2.0.jar)
 — put it into the `mods` folder (NeoForge 1.21.1). Every released version is kept in [`release/`](release/).
 
 ## How to use
@@ -71,7 +71,10 @@ schematicannon charges it and it shows on the material list:
 | Flight Control autopilot route: the navigation profile in a navigation terminal or profile builder | 1 navigation profile |
 | Simulated rope (owned by a rope connector or winch) | 1 rope coupling |
 
-Every printed rope gets its own new rope id, so a copy never shares or steals the original's rope.
+Every printed rope gets its own new rope id, so a copy never shares or steals the original's rope. It also hangs
+between the copy's own connectors wherever the copy is built. Simulated stores rope segments in world coordinates, so
+they are saved relative to the structure and moved with the copy. Otherwise the rope would lie where the original's
+rope is and drag the copy there.
 
 Assembled contraptions (e.g. a cannon that is currently assembled on its mount) are entities without an item form;
 like in Create they are only placed by the creative tool (with their storages emptied), not by the schematicannon.
@@ -121,6 +124,7 @@ profile, a rope and a chest. The thrusters are fuelled and the chest is filled:
 | --- | --- |
 | `originalShipFliesOnAutopilot` | the original takes off and reaches the autopilot target |
 | `creativeCopyFliesOnAutopilotWithoutDupes`, `printedCopyFliesOnAutopilotWithoutDupes` | the original is removed and copied back by the creative tool / the schematicannon. The copy keeps every link (computer ↔ thrusters, altitude hold, velocity coupler, terminal), every setting, the route and powered kinetics, and has its own new rope. It has no fuel and no chest items and stays on the ground. Once refuelled it flies to the target on its own |
+| `creativeCopyAndOriginalFlyAtTheSameTime`, `printedCopyAndOriginalFlyAtTheSameTime` | the copy is built 7 blocks beside the original, which stays. Each computer is linked only to its own ship. Each ship has its own rope between its own connectors. The original keeps its fuel, chest, route and rope. The copy has no fuel and stays put until refuelled. Then both ships fly at the same time, each to its own target |
 | `survivalPrintChargesNozzleProfileAndRope` | survival print from a supply chest: exactly the blocks plus 2 nozzles, 1 navigation profile and 1 rope coupling are consumed. The copy keeps its nozzles, route and rope, with zero fuel and an empty chest |
 
 The build uses ModDevGradle 2.0.148 from the Gradle plugin portal; the third-party mods are resolved from Modrinth's
@@ -142,6 +146,8 @@ maven and installed into `run/*/mods` automatically.
   still missing, a Flight Control computer drops its thruster links and a thruster drops its computer. A rope owner
   cuts its rope and drops the coupling. So these parts are applied only once every block of the structure has landed,
   and the step can be resumed after a restart.
+* `nbt/RopePoints` – rope segment positions: world → structure coordinates when saving, → the copy's world
+  position when placing (older schematics: the rope is moved to the copy's start connector).
 * `place/Kinetics` – printed Create kinetic blocks rejoin their network once their data is restored (otherwise a
   printed motor-powered Flight Control computer stays at speed 0).
 * `place/FreedPlots` – a plot freed a moment ago is not reused while other plots are free. Sable still tears the old

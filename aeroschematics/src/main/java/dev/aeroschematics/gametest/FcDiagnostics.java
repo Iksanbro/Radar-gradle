@@ -53,6 +53,12 @@ final class FcDiagnostics {
             }
         }
         out.append("] ");
+        int actors = 0;
+        for (Object ignored : in.getPlot().getBlockEntityActors()) {
+            actors++;
+        }
+        out.append("actors=").append(actors).append(" vel=").append(in.latestLinearVelocity)
+                .append(" locked=").append(dev.simulated_team.simulated.content.physics_staff.PhysicsStaffServerHandler.get(level).isLocked(in)).append(' ');
         out.append("y=").append(in.logicalPose().position().y);
         return out.toString();
     }

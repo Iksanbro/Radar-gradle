@@ -4,6 +4,7 @@ import dev.aeroschematics.AeroSchematics;
 import dev.aeroschematics.compat.DriveByWireCompat;
 import dev.aeroschematics.compat.Mods;
 import dev.aeroschematics.nbt.AeroSanitizer;
+import dev.aeroschematics.nbt.RopePoints;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.schematic.SubLevelSchematicSerializationContext;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -22,7 +23,8 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  *     <li>strips stored resources from block entities and entities (the file never contains items, ammo, fuel...),</li>
  *     <li>records where the structure lived (plot center, plot square, template origin) so links can be re-targeted,</li>
- *     <li>records its Drive-By-Wire connections.</li>
+ *     <li>records its Drive-By-Wire connections,</li>
+ *     <li>stores rope segment positions relative to the structure ({@link RopePoints}).</li>
  * </ul>
  */
 public final class CaptureHooks {
@@ -51,6 +53,9 @@ public final class CaptureHooks {
                 for (StructureTemplate.StructureBlockInfo info : palette.blocks()) {
                     if (info.nbt() != null) {
                         AeroSanitizer.sanitizeTemplateBlock(info.state(), info.nbt());
+                        if (RopePoints.has(info.nbt())) {
+                            RopePoints.toPlot(info.nbt(), point -> subLevel.logicalPose().transformPositionInverse(point));
+                        }
                     }
                 }
             }

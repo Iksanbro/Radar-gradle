@@ -248,6 +248,22 @@ final class FcShip {
         computer.setChanged();
     }
 
+    /** Gives the navigation terminal of {@code in} a new "fly to" profile (the player swaps the profile item). */
+    void setRoute(ServerSubLevel in, Vec3 target) {
+        ServerLevel level = this.helper.getLevel();
+        if (level.getBlockEntity(this.in(in, "terminal")) instanceof ace.flight.block.NavigationProfileHolderBlockEntity holder) {
+            holder.clearContent();
+        }
+        ItemStack profile = new ItemStack(item("create_flight_control:navigation_profile"));
+        NavigationProfileItem.createProfile(profile,
+                new NavigationProfileDefinition.Target(level.dimension().location(), target.x, target.y, target.z),
+                new NavigationProfileDefinition.DirectFlyTo(4.0, 4.0, 1.5, 1.5, 1.0, 20, false));
+        this.use(profile, this.in(in, "terminal"));
+        if (!this.heldProfile(in).is(item("create_flight_control:navigation_profile"))) {
+            throw new GameTestAssertException("setup: the navigation terminal did not take the new profile");
+        }
+    }
+
     /** Fuels every thruster of {@code in} through its fluid capability (what a player does with a pipe). */
     void refuel(ServerSubLevel in) {
         for (String name : this.thrusters()) {

@@ -10,6 +10,7 @@ import dev.aeroschematics.config.AeroConfig;
 import dev.aeroschematics.nbt.AeroSanitizer;
 import dev.aeroschematics.nbt.ContentCharges;
 import dev.aeroschematics.nbt.DeferredData;
+import dev.aeroschematics.nbt.RopePoints;
 import dev.aeroschematics.nbt.LinkRemapper;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -197,6 +198,17 @@ public final class PlacementSession {
         return meta != null ? meta.placeIn(center, local) : center.offset(local);
     }
 
+    /**
+     * World position of a position in the new plot once the structure stands where the schematic preview showed it
+     * (see {@link #settlePose}): valid before the structure has been moved there.
+     */
+    private Vector3d plotToWorld(SubLevelBlueprint.Entry entry, Vector3d plotPosition) {
+        ServerSubLevel subLevel = this.built(entry);
+        BlockPos plotCorner = this.target(entry, BlockPos.ZERO);
+        Vector3d corner = subLevel.logicalPose().transformPosition(new Vector3d(plotCorner.getX(), plotCorner.getY(), plotCorner.getZ()));
+        return subLevel.logicalPose().transformPosition(new Vector3d(plotPosition)).add(this.worldCorner(entry).sub(corner));
+    }
+
     public boolean isInsidePlot(SubLevelBlueprint.Entry entry, BlockPos target) {
         ServerSubLevel subLevel = this.built(entry);
         return subLevel != null && subLevel.getPlot().contains(new ChunkPos(target));
@@ -363,6 +375,12 @@ public final class PlacementSession {
         }
         AeroSanitizer.sanitize(schematicBlockEntity, tag);
         LinkRemapper.remap(tag, this.table);
+        ServerSubLevel subLevel = this.built.get(entry.schematicUuid);
+        if (subLevel != null && RopePoints.has(tag)) {
+            SubLevelCaptureMeta meta = this.meta(entry);
+            BlockPos shift = meta != null ? subLevel.getPlot().getCenterBlock().subtract(meta.oldCenter()) : BlockPos.ZERO;
+            RopePoints.toWorld(tag, shift, point -> this.plotToWorld(entry, point));
+        }
         tag = NBTProcessors.process(state, schematicBlockEntity, tag, true);
         if (tag != null) {
             tag.remove("x");
