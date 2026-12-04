@@ -5,3 +5,5 @@ runs/
 out/
 *.iml
 .idea/
+__pycache__/
+*.pyc
