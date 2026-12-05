@@ -2,7 +2,13 @@
 
 **Automatic fire control for Create Big Cannons.** Radars from **Create: Radars** find the targets, the **Fire Control Computer** tracks them, solves the ballistics with lead, turns your cannons through shaft-driven aim controllers and fires — only when the barrel is really on target and no friendlies are in the line of fire.
 
-From anti-aircraft autocannon batteries to big guns firing at airships — and even shooting down incoming shells and rockets.
+From anti-aircraft autocannon batteries to big guns firing at airships, heat-seeking and programmable rockets — and even shooting down incoming shells and rockets.
+
+## 🆕 New in 1.2
+- **Rocket noses** for CBC Enchanced Shells: a **heat seeker** and a **programmable nose** that flies to the radar network's target.
+- The computer's **Rockets** tab: automatic launches one at a time or in a queue, own allowed targets for rockets.
+- **Liquid rocket charge**: thrust depends on the fuel — lava, Create: Diesel Generators, Create: The Factory Must Grow, Create: Petrochem.
+- Create schematics keep the network of links, cameras and rocket noses; the client no longer crashes without Create Aeronautics.
 
 ---
 
@@ -55,13 +61,13 @@ From anti-aircraft autocannon batteries to big guns firing at airships — and e
 - Redstone on a port controller locks it: a docked ship cannot undock, a free port cannot be docked to.
 - Docking on "no target" with an orbit set: while all ports are busy or locked, the ship flies the orbit.
 
-### 🚀 Rocket noses (requires CBC Enchanced Shells)
-- **Heat-seeking rocket nose**: after launch it finds a target of the chosen types ahead (180° field of view horizontally and vertically around the nose) (Sable ships, players, hostile mobs, entities — the computer's target types; rockets do not intercept shells or rockets) and steers the rocket to it; the locked target never changes.
-- **Programmable rocket nose**: joins a radar network like a camera (right-click a network link with it) and sends the rocket to the network's selected target — designated on a monitor or chosen by the fire control computer, even beyond gun range. The target is locked at launch and never changes, even if the network drops it.
-- Modes: **automatic launch** when the network has a target of the allowed type (any or one type), **automatic launch only on a target designated by hand** (monitor or Laser Designator), or **launch by redstone**.
-- The computer's **Rockets** tab sets automatic launches: **single** (one rocket per target, time between launches) or **queue** (rockets per queue, delay between rockets, pause between queues), plus **own allowed targets for rockets** — like cannons have.
-- The Create Wrench picks a nose up with its settings, and crafting copies a configured nose's settings onto unconfigured ones. While it has fuel, a rocket with our nose flies straight without dropping; out of fuel, it falls.
-- **Liquid rocket charge** holding a bucket of fuel: longer thrust than powder, depending on the fuel (lava, Diesel Generators, TFMG, Petrochem); filled with a spout, pump or bucket.
+### 🚀 Guided rockets (requires CBC Enchanced Shells)
+- The **heat-seeking nose** goes last on a launchpad stack. After launch it finds a target ahead by itself — 180° field of view around the nose, up to 192 blocks, line of sight only — and steers the rocket to it; the locked target never changes. Target types come from the computer's list: Sable ships, players, hostile mobs, entities. The **thermal imager turns on 0.1–10 s** after launch (2 s by default), so the rocket gets clear of its own ship first.
+- The **programmable nose** joins a radar network like a camera and sends the rocket to the **network's selected target** — designated on a monitor or with the Laser Designator, otherwise the fire control computer's target, even beyond gun range. The target is locked at launch and never changes. Modes: **automatic launch** on a target of the allowed type, **automatic launch on a hand-designated target only**, or **launch by redstone**.
+- The computer's **Rockets** tab: automatic launches **one at a time** (one rocket per target, time between launches) or in a **queue** (2–16 rockets, delay between rockets, pause between queues), plus **own allowed targets for rockets** with priority levels — like cannons have.
+- **Flight**: the rocket steers to the predicted intercept point at up to ~6° per tick; while it has fuel it flies straight without dropping; out of fuel, it falls ballistically. Rockets never chase shells or rockets — the guns on the Intercept tab shoot those down. Rockets with the Enchanced Shells' own noses fly as in that mod.
+- **Liquid rocket charge** holding a bucket of fuel — goes on a launchpad instead of a powder charge (up to 3 charges, mixing with powder is fine). Thrust of a full charge depends on the fuel: crude oil and naphtha 0.5 s, lava 1 s, Diesel Generators fuels up to 2.05 s, refined TFMG and Petrochem fuels up to 5 s (powder charge: 1.5 s; three kerosene charges: 15 s). Filled with a spout, pump or bucket; Create schematics place the charges filled.
+- The Create Wrench picks a nose up with its settings, and crafting copies a configured nose's settings onto unconfigured ones.
 
 ### 💥 Shell & rocket interception (requires CBC Interception)
 - Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
@@ -102,6 +108,7 @@ Done — the battery will engage hostile mobs and other targets you allow. Hold 
 
 ## ⚠️ Known issues
 - **CBC Advanced Technologies 0.1.4c** is not compatible with CBC 5.11.4+ on its own (crash on firing and when its rockets hit a block). Use **CBC: Advanced technologies crash fix** (tested 1.1.4 with CBC 5.11.7) or CBC 5.11.3. This is not caused by this mod.
+- **CBC: Firepower Components 0.4.4** does not load with CBC Enchanced Shells newer than 1.3.0 on its own. Use Enchanced Shells 1.2.2 with it.
 - Don't put Create: Radars' own auto yaw/pitch controllers on the same mount — the computer leaves such mounts to them.
 
 ---
