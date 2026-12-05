@@ -1,5 +1,7 @@
 # Bathhouse — мод про бани (NeoForge 1.21.1)
 
+**⬇ Скачать мод:** [bathhouse-1.0.0.jar](https://raw.githubusercontent.com/Iksanbro/Radar-gradle/refs/heads/claude/bathhouse-mod-three-types-3qw32b/bathhouse/dist/bathhouse-1.0.0.jar) — для Minecraft 1.21.1 + NeoForge 21.1.x, положить в папку `mods`. Файл обновляется с каждой новой версией.
+
 ![Печи и купели в игре](docs/overview.png)
 
 Три типа бань, которые **собираются из факторов**: температура, влажность, дым, отделка стен и
