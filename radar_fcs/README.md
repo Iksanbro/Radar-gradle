@@ -688,7 +688,9 @@ Flight Control не подходит (у него нет внешних регу
 - **Create: Flight Control** 0.8.3+ — по желанию: мост автопилота, стыковочный контроллер и маяк орбиты (без него этих блоков нет; для стыковки нужен ещё Create Aeronautics).
 - **CBC Enchanced Shells** — по желанию, **1.5.1 и новее** (с более старым игра не запустится): носы ракет с тепловым
   наведением и программируемый, жидкостный ракетный заряд (без него этих блоков нет). CBC: Firepower Components 0.4.x
-  (0.4.4 — последний) сам не грузится с Enchanced Shells новее 1.3.0 — вместе с ним Enchanced Shells не поставить.
+  (0.4.4 — последний) сам запрещает Enchanced Shells новее 1.3.0; вместе они работают (проверено тестами), если снять
+  это ограничение встроенной настройкой NeoForge — строка в `config/fml.toml` сборки:
+  `dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }`.
 - **Create: The Factory Must Grow**, **Create: Diesel Generators**, **Create: Petrochem** — по желанию: их топливо
   заливается в жидкостный ракетный заряд (проверено TFMG 1.2.0, Diesel Generators 1.3.16, Petrochem 1.3.3 — сам
   Petrochem требует NeoForge 21.1.230+; топливо других модов — по общим тегам `c:`).

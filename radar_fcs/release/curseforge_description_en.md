@@ -122,7 +122,8 @@ Done — the battery will engage hostile mobs and other targets you allow. Hold 
 ## ⚠️ Known issues
 
 *   **CBC Advanced Technologies 0.1.4c** is not compatible with CBC 5.11.4+ on its own (crash on firing and when its rockets hit a block). Use **CBC: Advanced technologies crash fix** (tested 1.1.4 with CBC 5.11.7) or CBC 5.11.3. This is not caused by this mod.
-*   **CBC: Firepower Components 0.4.4** (the latest) does not load with CBC Enchanced Shells newer than 1.3.0 on its own, and this mod needs Enchanced Shells 1.5.1+ — so the rockets and FPC compact mounts can't be used together until FPC is updated. This is not caused by this mod.
+*   **CBC: Firepower Components 0.4.4** (the latest) refuses CBC Enchanced Shells newer than 1.3.0 on its own, and this mod needs Enchanced Shells 1.5.1+. They work together (tested) once NeoForge is told to skip that check — add this line to `config/fml.toml` of your instance:
+    `dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }`
 *   Don't put Create: Radars' own auto yaw/pitch controllers on the same mount — the computer leaves such mounts to them.
 
 ***

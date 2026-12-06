@@ -112,7 +112,8 @@
 
 ## ⚠️ Известные проблемы
 - **CBC Advanced Technologies 0.1.4c** сам по себе несовместим с CBC 5.11.4+ (вылет при выстреле и когда его ракета бьётся о блок). Ставьте **CBC: Advanced technologies crash fix** (проверено 1.1.4 с CBC 5.11.7) или CBC 5.11.3. Это не связано с этим модом.
-- **CBC: Firepower Components 0.4.4** (последний) сам не загружается с CBC Enchanced Shells новее 1.3.0, а этому моду нужен Enchanced Shells 1.5.1+ — ракеты и компактные станки FPC вместе не работают, пока FPC не обновится. Это не связано с этим модом.
+- **CBC: Firepower Components 0.4.4** (последний) сам запрещает CBC Enchanced Shells новее 1.3.0, а этому моду нужен Enchanced Shells 1.5.1+. Вместе они работают (проверено тестами), если сказать NeoForge не проверять это — строка в `config/fml.toml` сборки:
+  `dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }`
 - Не ставьте на тот же станок автоконтроллеры курса/наклона Create: Radars — вычислитель уступает такие станки им.
 
 ---

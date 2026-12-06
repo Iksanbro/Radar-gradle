@@ -90,9 +90,9 @@ dependencies {
         devMods "maven.modrinth:create-aeronautics:${aeronautics_version}"
         if (!project.hasProperty('fcsNoCbcAt')) devMods "maven.modrinth:create-big-cannons-advanced-technologies:${cbcat_version}"
         devMods "maven.modrinth:createaddition:${createaddition_version}"
-        // CBC: Firepower Components 0.4.x не грузится с Enchanced Shells 1.3.0+, а этот мод требует ES 1.5.1+:
-        // FPC - только в сборке без ES (-PfcsNoEs)
-        if (project.hasProperty('fcsNoEs') && !project.hasProperty('fcsNoFpc')) devMods "maven.modrinth:cbc-firepower-components:${fpc_version}"
+        // CBC: Firepower Components 0.4.x объявляет Enchanced Shells [1.2.2,1.3.0), а этот мод требует ES 1.5.1+:
+        // ограничение FPC снимается настройкой NeoForge в run/config/fml.toml (dependencyOverrides, см. ниже), как у игроков
+        if (!project.hasProperty('fcsNoFpc')) devMods "maven.modrinth:cbc-firepower-components:${fpc_version}"
         // -PfcsNoEs: без CBC Enchanced Shells (носов ракет нет)
         if (!project.hasProperty('fcsNoEs')) devMods "maven.modrinth:cbc-enchanced-shells-create-big-cannons:${es_runtime_version}"
         // -PfcsNoFlight: без Create: Flight Control (мост автопилота не регистрируется)
@@ -210,6 +210,19 @@ neoForge.addModdingDependenciesTo(sourceSets.gametest)
 
 tasks.matching { it.name in ['runClient', 'runServer', 'runGameTestServer'] }.configureEach {
     dependsOn prepareRunMods
+    // FPC вместе с Enchanced Shells 1.5.1: снять ограничение версии ES у FPC (встроенная настройка NeoForge,
+    // config/fml.toml - так же игрокам); без FPC или ES - без переопределений
+    def fpcWithEs = !project.hasProperty('fcsMinimal') && !project.hasProperty('fcsNoFpc') && !project.hasProperty('fcsNoEs')
+    doFirst {
+        def f = project.file('run/config/fml.toml')
+        def line = fpcWithEs ? 'dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }' : 'dependencyOverrides = {}'
+        f.parentFile.mkdirs()
+        // NeoForge пересохраняет файл таблицей [dependencyOverrides] в конце: всё с неё (или со строки) - заменить
+        def lines = f.exists() ? f.getText('UTF-8').readLines() : []
+        int cut = lines.findIndexOf { it.trim().startsWith('dependencyOverrides') || it.trim().startsWith('[dependencyOverrides') }
+        if (cut >= 0) lines = lines.subList(0, cut)
+        f.setText((lines + [line]).join('\n') + '\n', 'UTF-8')
+    }
 }
 
 tasks.withType(ProcessResources).configureEach {

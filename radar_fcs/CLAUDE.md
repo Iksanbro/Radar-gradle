@@ -171,7 +171,9 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   Жидкостный ракетный заряд (аналог фюзеляжа ES, только ракетный - `canBeLoaded` = false, текстуры под фюзеляж):
   `LiquidChargeBlock` (наследник `PowderChargeBlock` CBC, как фюзеляж ES - иначе площадка ES его не берёт),
   `LiquidChargeBlockEntity` (бак 1000 мБ), `LiquidChargeItem` (+ `Handler` для дозатора), `RocketFuels` (тики тяги по
-  топливу), `LiquidCharges` (тяга ракеты при появлении, рефлексией); тесты `LiquidChargeGameTests`. Мод требует ES 1.5.1+ (`neoforge.mods.toml`); dev: ES 1.5.1, FPC 0.4.4 (требует ES < 1.3.0) - только с `-PfcsNoEs`.
+  топливу), `LiquidCharges` (тяга ракеты при появлении, рефлексией); тесты `LiquidChargeGameTests`. Мод требует ES 1.5.1+ (`neoforge.mods.toml`); dev: ES 1.5.1 + FPC 0.4.4 (FPC объявляет ES < 1.3.0 - перед запуском
+  build.gradle пишет в `run/config/fml.toml` `dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }`,
+  как игрокам; без FPC или ES - `{}`).
 - Рикошет снарядов CBC: миксины `mixin/BigCannonProjectileMixin` (`AbstractBigCannonProjectile.calculateBlockPenetration`:
   нормаль `CBCUtils.getSurfaceNormalVector` и бросок `RandomSource.nextDouble` - через MixinExtras `@WrapOperation`,
   `require = 0`) и `mixin/CannonProjectileMixin` (`AbstractCannonProjectile.clipAndDamage` - нормаль отскока и итог

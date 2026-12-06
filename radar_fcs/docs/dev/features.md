@@ -1408,5 +1408,10 @@
    (`EsRocketWarheadMixin`, п. 92) убрана - в ES 1.5 точка выпуска уже в мировых координатах; тест
    `rocketWarheadKeepsDirectionOnRotatedShips` остался (проверяет это на ES 1.5.1). Dev: `es_runtime_version=1.5.1`;
    CBC: Firepower Components 0.4.0-0.4.4 объявляет `cbc_enhanced_shells` `[1.2.2,1.3.0)` - вместе с ES 1.5.1 не
-   грузится, поэтому FPC в dev-сборке только с `-PfcsNoEs`. Ченджлог выпуска `release/changelog_1.3.1.md` (с 1.2),
+   грузится без снятия ограничения (см. ниже). Ченджлог выпуска `release/changelog_1.3.1.md` (с 1.2),
    описания CurseForge EN/RU - целеуказатель по кораблю, свои цели и ручное назначение, рикошет, ES 1.5.1+, FPC.
+   Затем (снимок другой сессии игрока: в `config/fml.toml` сборки `dependencyOverrides = { cbc_firepower_components =
+   ["-cbc_enhanced_shells"] }` - встроенная настройка NeoForge снимает ограничение FPC): FPC снова в dev-сборке с ES 1.5.1,
+   задачи `runClient/runServer/runGameTestServer` перед запуском пишут эту строку в `run/config/fml.toml` (NeoForge
+   пересохраняет её таблицей `[dependencyOverrides]` в конце файла - заменяется всё с неё; без FPC или ES - `{}`);
+   тесты FPC (компактные станки) и ракет проходят вместе. В README и описаниях - этот обход вместо «не работают вместе».
