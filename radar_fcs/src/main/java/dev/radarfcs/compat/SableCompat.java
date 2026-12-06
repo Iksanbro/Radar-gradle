@@ -136,6 +136,17 @@ public final class SableCompat {
         }
     }
 
+    /** Мировая позиция точки плота корабля по его текущей позе; null - тело постройки удалено. */
+    @Nullable
+    public static Vec3 pointToWorld(SubLevelAccess ship, Vec3 local) {
+        try {
+            return ship.logicalPose().transformPosition(local);
+        } catch (Throwable t) {
+            fail(t);
+            return null;
+        }
+    }
+
     /** Направление из плот-координат корабля в мировые. */
     public static Vec3 dirToWorld(@Nullable SubLevelAccess ship, Vec3 dir) {
         if (ship == null) return dir;

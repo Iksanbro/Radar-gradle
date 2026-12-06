@@ -75,6 +75,8 @@ public final class RocketGuidance {
         private final RocketEntity rocket;
         private final NoseData data;
         @Nullable private String lock;
+        /** Точка на корабле-цели (координаты его плота), назначенная целеуказателем: ракета летит в неё, а не в центр. */
+        @Nullable private Vec3 lockPoint;
         @Nullable private String lockName;
         @Nullable private Vec3 lastPos;
         private Vec3 lastVel = Vec3.ZERO;
@@ -98,6 +100,12 @@ public final class RocketGuidance {
         @Nullable
         public String lock() {
             return lock;
+        }
+
+        /** Точка на корабле-цели (плот), назначенная целеуказателем, или null. */
+        @Nullable
+        public Vec3 lockPoint() {
+            return lockPoint;
         }
 
         /** Точка, к которой ракета наводится в этот тик (с упреждением). */
@@ -154,6 +162,8 @@ public final class RocketGuidance {
                 return;
             }
             g.lock = lock;
+            // точка на корабле, куда ткнули целеуказателем: захваченная носом при пуске или у цели сети сейчас
+            g.lockPoint = data.lock() != null ? data.lockPoint() : t != null && t.id().equals(lock) ? t.shipPoint() : null;
             if (t != null && t.id().equals(lock)) {
                 g.lockName = t.name();
                 g.lastPos = vec3(t.pos());
@@ -162,7 +172,8 @@ public final class RocketGuidance {
             }
         }
         ACTIVE.computeIfAbsent(level.dimension(), k -> new ArrayList<>()).add(g);
-        FcsMod.LOG.info("[radar_fcs] guided rocket {} ({}) launched, target {}", rocket.getId(), kind, g.lock == null ? "-" : g.lock);
+        FcsMod.LOG.info("[radar_fcs] guided rocket {} ({}) launched, target {}{}", rocket.getId(), kind, g.lock == null ? "-" : g.lock,
+                g.lockPoint == null ? "" : " at ship point " + g.lockPoint);
     }
 
     @Nullable
@@ -302,7 +313,12 @@ public final class RocketGuidance {
             return new Vec3[]{c, e.position().subtract(e.xo, e.yo, e.zo)};
         }
         SableCompat.Ship s = SableCompat.find(level, id, g.lastPos != null ? g.lastPos : g.rocket.position(), 256);
-        return s == null ? null : new Vec3[]{s.center(), s.velocity()};
+        if (s == null) return null;
+        if (g.lockPoint != null) {                                          // точка целеуказателя на корабле
+            Vec3 w = SableCompat.pointToWorld(s.access(), g.lockPoint);
+            if (w != null) return new Vec3[]{w, SableCompat.pointVelocity(level, s.access(), g.lockPoint)};
+        }
+        return new Vec3[]{s.center(), s.velocity()};
     }
 
     /** Тепловая головка: подходящая цель в обзоре и прямой видимости - ближе к оси полёта и ближе по дальности. */

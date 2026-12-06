@@ -126,7 +126,9 @@ public class LaserDesignatorItem extends Item {
             return false;
         }
         for (UUID id : aim.ids()) {
-            if (mon.designateTracked(id, p)) return true;
+            // корабль под лучом - с точкой, куда ткнули: пушки и ракеты сети целятся в неё, а не в центр корабля
+            Vec3 point = id.equals(aim.ship()) ? aim.shipPoint() : null;
+            if (mon.designateTracked(id, p, point)) return true;
         }
         p.displayClientMessage(Component.translatable("radar_fcs.designator.not_tracked").withStyle(ChatFormatting.GOLD), true);
         return false;
@@ -169,8 +171,11 @@ public class LaserDesignatorItem extends Item {
                 || e instanceof net.minecraft.world.entity.vehicle.VehicleEntity || dev.radarfcs.compat.ContraptionCompat.isContraption(e);
     }
 
-    /** Что под лучом: точка конца и id возможных целей по порядку (сущность, затем корабль, на котором она). */
-    public record Aim(Vec3 point, List<UUID> ids) {}
+    /**
+     * Что под лучом: точка конца и id возможных целей по порядку (сущность, затем корабль, на котором она). Луч упёрся
+     * в корабль Sable - его id и центр блока, в который попал луч, в координатах плота корабля (точка прицеливания).
+     */
+    public record Aim(Vec3 point, List<UUID> ids, @Nullable UUID ship, @Nullable Vec3 shipPoint) {}
 
     /** Луч от глаз игрока: блоки мира (только загруженные чанки), постройки Sable, сущности с допуском по дальности. */
     public static Aim trace(ServerLevel sl, Player p, Vec3 eye, Vec3 end) {
@@ -179,10 +184,12 @@ public class LaserDesignatorItem extends Item {
         Vec3 stop = bh.getType() == HitResult.Type.MISS ? end : bh.getLocation();
         UUID own = SableCompat.trackingShipId(p);
         UUID shipId = null;
+        Vec3 shipPoint = null;
         SableCompat.ShipHit ship = SableCompat.clipShips(sl, eye, stop, id -> id.equals(own), SableCompat.plain(sl), false);
         if (ship != null) {
             stop = ship.point();
             shipId = ship.ship();
+            shipPoint = Vec3.atCenterOf(ship.block());                     // блок корабля под лучом (плот)
         }
         Entity best = null;
         double bestD = Double.POSITIVE_INFINITY;
@@ -201,10 +208,10 @@ public class LaserDesignatorItem extends Item {
             ids.add(best.getUUID());
             UUID on = SableCompat.trackingShipId(best);
             if (on != null && !on.equals(own)) ids.add(on);
-            return new Aim(SableCompat.toWorld(sl, best.getBoundingBox().getCenter()), ids);
+            return new Aim(SableCompat.toWorld(sl, best.getBoundingBox().getCenter()), ids, null, null);
         }
         if (shipId != null) ids.add(shipId);
-        return new Aim(stop, ids);
+        return new Aim(stop, ids, shipId, shipPoint);
     }
 
     /** Привязанный монитор (в том же измерении, загруженный) или null. */

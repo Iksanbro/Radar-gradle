@@ -145,6 +145,8 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         } else {
             if (now % FcsConfig.SCAN_INTERVAL.get() == 0) {
                 Set<String> excl = exclusions(level);
+                // корабль, назначенный целеуказателем с точкой, - по этой точке (пушки целятся в неё, не в центр)
+                sensor.aimAt(des, des == null ? null : designationPoint);
                 sensor.sense(level, live, context(level), now, sensorSettings(), t -> dropped.contains(t.id) || excl.contains(t.id), des);
                 // цели, которых больше нет, - из учёта выстрелов и сброса
                 if (now % 100 == 0) {
@@ -232,13 +234,20 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         return new Vec(w.x, w.y, w.z);
     }
 
+    /** Точка на назначенном корабле (плот), куда ткнули целеуказателем, - вместе с последним {@link #designation}. */
+    @Nullable private net.minecraft.world.phys.Vec3 designationPoint;
+
     /** Цель, назначенная вручную на мониторе сети: своём радарном или Create Radars (id трека) или null. */
     @Nullable
     private String designation(ServerLevel level, long now) {
+        designationPoint = null;
         for (BlockPos p : linkedMonitors) {
             if (level.isLoaded(p) && level.getBlockEntity(p) instanceof RadarMonitorBlockEntity m) {
                 UUID d = m.localDesignation(now);
-                if (d != null) return d.toString();
+                if (d != null) {
+                    designationPoint = m.localDesignationPoint(now);
+                    return d.toString();
+                }
             }
         }
         for (BlockPos p : crMonitors) {
@@ -319,6 +328,12 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     @Nullable
     public String currentDesignation() {
         return level instanceof ServerLevel sl ? designation(sl, sl.getGameTime()) : null;
+    }
+
+    /** Точка на назначенном корабле (координаты его плота), куда ткнули целеуказателем, или null. */
+    @Nullable
+    public net.minecraft.world.phys.Vec3 currentDesignationPoint() {
+        return level instanceof ServerLevel sl && designation(sl, sl.getGameTime()) != null ? designationPoint : null;
     }
 
     /** Пересмотреть подключённую аппаратуру в ближайший тик (линк поставлен или снят). */

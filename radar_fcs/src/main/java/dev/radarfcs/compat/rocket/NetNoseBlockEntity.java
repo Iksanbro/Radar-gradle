@@ -70,6 +70,8 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
     private String targetName = "";
     /** Цель, захваченная при пуске этим носом (уходит в ракету). */
     @Nullable private String pendingLock;
+    /** Точка на корабле-цели (плот), назначенная целеуказателем, - вместе с захваченной целью. */
+    @Nullable private net.minecraft.world.phys.Vec3 pendingPoint;
     private long nextTry = Long.MIN_VALUE / 2;
     private boolean powered;
 
@@ -121,7 +123,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     /** Настройки для ракеты: сеть и цель, захваченная при пуске (если пуск был этим носом). */
     public NoseData noseData() {
-        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, 0);
+        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, 0, pendingPoint);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState st, NetNoseBlockEntity be) {
@@ -159,7 +161,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
             return;
         }
         setState(State.READY, t.name());
-        if (now >= nextTry && launch(sl, t.id())) RocketSalvo.launched(sl, network, t.id(), now);
+        if (now >= nextTry && launch(sl, t)) RocketSalvo.launched(sl, network, t.id(), now);
     }
 
     /** Сигнал редстоуна на носе: в режиме «по редстоуну» - пуск по фронту сигнала с целью сети в этот момент. */
@@ -167,8 +169,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
         boolean rising = signal && !powered;
         powered = signal;
         if (!rising || mode != Mode.REDSTONE) return;
-        NetworkTargets.Target t = NetworkTargets.of(sl, network, launchPoint(sl));
-        launch(sl, t == null ? null : t.id());
+        launch(sl, NetworkTargets.of(sl, network, launchPoint(sl)));
     }
 
     /** Точка пуска в мире (нос может стоять на корабле Sable). */
@@ -178,11 +179,13 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
     }
 
     /** @return ракета ушла */
-    private boolean launch(ServerLevel sl, @Nullable String lock) {
-        pendingLock = lock;
+    private boolean launch(ServerLevel sl, @Nullable NetworkTargets.Target target) {
+        pendingLock = target == null ? null : target.id();
+        pendingPoint = target == null ? null : target.shipPoint();
         nextTry = sl.getGameTime() + RETRY_TICKS;
         if (!RocketLaunch.launch(sl, worldPosition, facing())) {
             pendingLock = null;
+            pendingPoint = null;
             setState(State.LAUNCH_FAILED, "");
             return false;
         }

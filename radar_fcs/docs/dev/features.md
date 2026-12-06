@@ -1307,3 +1307,20 @@
    убран из `RocketThrustFlight.steered`: ракеты с ним летят как в моде (под тягой - дугой). Без гравитации под тягой -
    только наши носы (тепловая головка, программируемый). Тест `nosedRocketsFlyStraightUnderThrust`: управляемый нос ES
    теперь проверяется как обычный - под тягой проседает.
+88. (1.3.1 - тестовая; «дальше делай тест-версии 1.3.(цифра). Нужно, чтобы при наведении целеуказателем на структуру
+   Sable пушки и ракеты наводились в то место, куда ткнул целеуказателем»). Версия `1.3.1` (`radar_fcs-1.3.0.jar` в
+   `release/` - старая сборка прежней нумерации, поэтому первая тестовая - 1.3.1). Луч целеуказателя упёрся в корабль -
+   `LaserDesignatorItem.Aim.ship/shipPoint` (центр блока плота из `SableCompat.ShipHit.block`); `fire` -
+   `RadarMonitorBlockEntity.designateTracked(id, p, point)` -> `localPoint` (сбрасывается любым новым назначением; клик по
+   отметке - без точки), `localDesignationPoint(now)`, сообщение `radar_fcs.msg.designated_point`. Вычислитель:
+   `designation()` запоминает `designationPoint` монитора, перед `sense` - `TargetSensor.aimAt(id, point)`; монитор - так
+   же со своим назначением. `TargetSensor.observeShip`: назначенный корабль с точкой - позиция `SableCompat.pointToWorld`
+   (поза корабля), скорость `pointVelocity` этой точки (с вращением), радиус попадания - прежний; смена точки - трек
+   корабля удаляется (`table.remove`: иначе скачок центр -> точка в окне МНК - «манёвр» и запрет огня). Ракеты:
+   `NetworkTargets.Target.shipPoint` (точка монитора/вычислителя, если цель - назначенный корабль), `NetNoseBlockEntity`
+   `pendingPoint` -> `NoseData.lockPoint`, `RocketGuidance.Guided.lockPoint` (при пуске с площадки по сигналу - точка цели
+   сети в этот момент), `resolve` - точка по позе корабля и её скорость. Линия огня (`FireSafety.terrainBlocked`) - только
+   блоки мира, блоки корабля-цели огонь не запрещают. Тесты `DesignatorShipGameTests`: `designatorPointOnShipAimsGuns`
+   (брус 1x2x12, торец в 5.5 блока от центра: трек вычислителя в точке, 3 снаряда автопушки к торцу, к другому концу - 0),
+   `designatorPointOnShipGuidesRocket` (брус 1x2x17, центр на оси пуска, торец в 8 блоках: программируемый нос «по
+   назначенной», ракета - ближе 0.01 к торцу, 7.9 от центра).

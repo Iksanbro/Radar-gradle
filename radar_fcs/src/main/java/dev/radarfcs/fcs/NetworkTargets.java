@@ -27,8 +27,12 @@ import org.jetbrains.annotations.Nullable;
  * Сведения - из сенсора вычислителя или монитора, который её сопровождает.
  */
 public final class NetworkTargets {
-    /** Цель: id (UUID сущности или корабля), тип целей вычислителя, позиция, скорость (бл/тик), имя. */
-    public record Target(String id, EngageSettings.Category category, Vec pos, Vec vel, String name) {}
+    /**
+     * Цель: id (UUID сущности или корабля), тип целей вычислителя, позиция, скорость (бл/тик), имя; shipPoint - точка на
+     * корабле в координатах его плота, куда ткнули лазерным целеуказателем (ракета летит в неё), иначе null.
+     */
+    public record Target(String id, EngageSettings.Category category, Vec pos, Vec vel, String name,
+                         @Nullable net.minecraft.world.phys.Vec3 shipPoint) {}
 
     private NetworkTargets() {}
 
@@ -135,7 +139,21 @@ public final class NetworkTargets {
         for (FireControlBlockEntity f : computers) if ((t = f.sensor().get(id)) != null) break;
         if (t == null) for (RadarMonitorBlockEntity m : monitors) if ((t = m.sensor().get(id)) != null) break;
         if (t == null || t.pos == null || !EngageSettings.Category.of(t).rocketTarget()) return null;
-        return new Target(id, EngageSettings.Category.of(t), t.pos, t.vel == null ? Vec.ZERO : t.vel, t.name == null ? "?" : t.name);
+        // корабль, назначенный целеуказателем с точкой, - точка на нём (её же ведут сенсоры сети)
+        net.minecraft.world.phys.Vec3 point = null;
+        if (t.kind == Track.Kind.SHIP) {
+            for (RadarMonitorBlockEntity m : monitors) {
+                UUID d = m.localDesignation(now);
+                if (d != null && d.toString().equals(id)) {
+                    point = m.localDesignationPoint(now);
+                    break;
+                }
+            }
+            if (point == null) for (FireControlBlockEntity f : computers) {
+                if (id.equals(f.currentDesignation()) && (point = f.currentDesignationPoint()) != null) break;
+            }
+        }
+        return new Target(id, EngageSettings.Category.of(t), t.pos, t.vel == null ? Vec.ZERO : t.vel, t.name == null ? "?" : t.name, point);
     }
 
     /**

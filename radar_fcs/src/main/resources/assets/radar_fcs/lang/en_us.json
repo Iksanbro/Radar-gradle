@@ -42,6 +42,7 @@
   "block.radar_fcs.radar_monitor": "Radar Monitor",
   "radar_fcs.tooltip.monitor": "A wall screen of the radar network targets: right-click a blip to designate it for the computers.",
   "radar_fcs.msg.designated": "Target designated: %s (%s m)",
+  "radar_fcs.msg.designated_point": "Target designated: %s (%s m) — fire at the marked point",
   "radar_fcs.msg.designation_cleared": "Designation cleared",
   "radar_fcs.monitor.range": "map %s blocks",
   "radar_fcs.monitor.targets": "targets: %s",
@@ -753,7 +754,7 @@
   "radar_fcs.ponder.designator.header": "Laser Designator",
   "radar_fcs.ponder.designator.text_1": "The Laser Designator designates a target from afar. Shift+right-click a Radar Monitor to bind it",
   "radar_fcs.ponder.designator.text_2": "Hold right-click to aim: zoom (mouse wheel 2-10x), a reticle and a green beam. The target name and range show under the reticle",
-  "radar_fcs.ponder.designator.text_3": "Left-click while aiming designates the target under the reticle (mob, projectile, Sable ship) on that monitor, like right-clicking its blip: the network computers engage it first. The beam flashes red",
+  "radar_fcs.ponder.designator.text_3": "Left-click while aiming designates the target under the reticle (mob, projectile, Sable ship) on that monitor, like right-clicking its blip: the network computers engage it first. On a ship, guns and rockets aim at the block you pointed at. The beam flashes red",
   "radar_fcs.ponder.designator.text_4": "Left-click the air (or Shift+right-click the air) to clear the designation. Press the mouse wheel to exclude the target under the reticle from the network computers' fire (again to return it)",
   "radar_fcs.ponder.designator.text_5": "The target must be seen by the radars of the monitor network, otherwise it cannot be designated"
 }

@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -150,7 +150,10 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   в наш jar не копировать - All Rights Reserved). Лазерный целеуказатель - `item/LaserDesignatorItem`
   (привязка к монитору; ПКМ держать - прицел и зелёный луч `client/DesignatorClient`; ЛКМ - `net/DesignatorPayloads` ->
   `fire`: назначить через `RadarMonitorBlockEntity.designateTracked` или снять; нажатие колеса - `exclude`; цели луча -
-  `targetable`: без клея, рамок, предметов). Камера: курсор в воздухе - наводка по
+  `targetable`: без клея, рамок, предметов; по кораблю - точка: `Aim.shipPoint` (блок плота) -> `RadarMonitorBlockEntity.localPoint`/
+  `localDesignationPoint` -> `FireControlBlockEntity.designationPoint` -> `TargetSensor.aimAt` (трек корабля по точке:
+  `SableCompat.pointToWorld` + `pointVelocity`), ракеты - `NetworkTargets.Target.shipPoint` -> `NoseData.lockPoint` ->
+  `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). Камера: курсор в воздухе - наводка по
   направлению взгляда (`FcsControl.aimsAtAir`).
 - Носы ракет (только с CBC Enchanced Shells, ассеты/код мода - All Rights Reserved, только API): `compat/rocket/`
   (`RocketNoses` - регистрация, `HeatNoseBlock(Entity)`, `NetNoseBlock(Entity)` + `NetNoseItem` (сеть как у камеры),

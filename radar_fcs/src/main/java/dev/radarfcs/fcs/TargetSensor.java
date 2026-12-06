@@ -409,9 +409,38 @@ public final class TargetSensor {
         t.volume = e.getBbWidth() * e.getBbWidth() * e.getBbHeight();
     }
 
+    /**
+     * Точка прицеливания на корабле, назначенная лазерным целеуказателем: id корабля и точка в его плоте. Трек этого
+     * корабля ведётся по ней (мировая позиция по позе корабля, скорость именно этой точки - с вращением), а не по центру
+     * масс: пушки (упреждение) и ракеты целятся туда, куда ткнули целеуказателем.
+     */
+    @Nullable private String aimShip;
+    @Nullable private Vec3 aimLocal;
+
+    /** Задать точку прицеливания на корабле (null - нет). Точка сменилась - трек корабля начинается заново. */
+    public void aimAt(@Nullable String shipId, @Nullable Vec3 local) {
+        if (shipId == null || local == null) {
+            shipId = null;
+            local = null;
+        }
+        if (java.util.Objects.equals(shipId, aimShip) && java.util.Objects.equals(local, aimLocal)) return;
+        // скачок центр -> точка в окне трека выглядел бы манёвром (огонь запрещён, пока окно не очистится)
+        if (aimShip != null) table.remove(aimShip);
+        if (shipId != null) table.remove(shipId);
+        aimShip = shipId;
+        aimLocal = local;
+    }
+
     private void observeShip(ServerLevel level, SableCompat.Ship ship, long now, TrackTable.Settings s) {
         Vec3 c = ship.center();
         Vec3 v = ship.velocity();
+        if (aimLocal != null && ship.id().toString().equals(aimShip)) {
+            Vec3 w = SableCompat.pointToWorld(ship.access(), aimLocal);
+            if (w != null) {
+                c = w;
+                v = SableCompat.pointVelocity(level, ship.access(), aimLocal);
+            }
+        }
         String named = IffRegistry.shipName(level, ship.id());                // имя корабля с его транспондера
         Track t = table.observe(ship.id().toString(), Track.Kind.SHIP, named != null ? named : ship.name(), new Vec(c.x, c.y, c.z),
                 ship.radius(), now, false, new Vec(v.x, v.y, v.z), s);

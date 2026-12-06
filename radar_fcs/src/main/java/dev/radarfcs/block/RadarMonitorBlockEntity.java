@@ -211,6 +211,11 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     @Nullable private UUID localTarget;
     private long localUntil, localSince;
     /**
+     * Точка на назначенном корабле Sable (в координатах его плота), куда ткнули лазерным целеуказателем: пушки и ракеты
+     * сети целятся в неё, а не в центр корабля. null - назначено без точки (отметка на карте, не корабль).
+     */
+    @Nullable private Vec3 localPoint;
+    /**
      * Цели, исключённые с этого экрана (нажатие колеса мыши): вычислители сети по ним не стреляют. Исключение
      * снимается повторным нажатием или само, когда цель пропадает с радаров (вышла из зоны - при возвращении огонь снова).
      */
@@ -384,6 +389,13 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         return m.powered && m.localTarget != null && m.localUntil >= now ? m.localTarget : null;
     }
 
+    /** Точка на назначенном корабле (координаты его плота), куда ткнули целеуказателем, или null. */
+    @Nullable
+    public Vec3 localDesignationPoint(long now) {
+        RadarMonitorBlockEntity m = master();
+        return m.localDesignation(now) == null ? null : m.localPoint;
+    }
+
     /** Метки на карте этого экрана (на клиенте - у ведущего блока, присланные сервером). */
     public List<Pin> pins() { return master().pins; }
 
@@ -519,6 +531,8 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         this.center = center;
         TargetSensor.Context ctx = new TargetSensor.Context(owner, ownerTeam, iff, ship == null ? Set.of() : Set.of(ship), origin);
         UUID designated = localDesignation(now);
+        // корабль, назначенный целеуказателем с точкой, - по этой точке (как у вычислителей сети)
+        sensor.aimAt(designated == null ? null : designated.toString(), designated == null ? null : localPoint);
         sensor.sense(level, radars, ctx, now, SHOW_ALL, t -> false, designated == null ? null : designated.toString());
         // назначенная цель пропала (уничтожена, ушла) - назначение снимается
         if (designated != null && sensor.get(designated.toString()) == null && now - localSince > 40) {
@@ -636,13 +650,18 @@ public class RadarMonitorBlockEntity extends BlockEntity {
 
     /** Назначить цель по id (экран монитора); null - снять назначение. */
     public void designate(@Nullable UUID id, @Nullable Player p) {
+        designate(id, p, null);
+    }
+
+    /** То же; point - точка на корабле-цели в координатах его плота (целеуказатель), null - центр цели. */
+    private void designate(@Nullable UUID id, @Nullable Player p, @Nullable Vec3 point) {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl)) return;
         long now = sl.getGameTime();
         Target t = id == null ? null : m.targets.stream().filter(x -> x.id().equals(id)).findFirst().orElse(null);
         if (t != null) {
             m.excluded.remove(t.id());                                     // назначенная цель снова не исключена
-            m.setDesignation(t, now, p);
+            m.setDesignation(t, now, p, point);
         }
         else {
             m.localTarget = null;
@@ -658,20 +677,33 @@ public class RadarMonitorBlockEntity extends BlockEntity {
      * @return false - экран эту цель не видит (не на радарах сети, своя или монитор без питания); назначение не меняется
      */
     public boolean designateTracked(UUID id, @Nullable Player p) {
+        return designateTracked(id, p, null);
+    }
+
+    /**
+     * То же с точкой на корабле: point - куда ткнули целеуказателем, в координатах плота корабля id (пушки и ракеты
+     * сети целятся в неё); null - в цель целиком.
+     */
+    public boolean designateTracked(UUID id, @Nullable Player p, @Nullable Vec3 point) {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl) || !m.powered) return false;
         if (m.targets.stream().noneMatch(x -> x.id().equals(id))) return false;
-        designate(id, p);
+        designate(id, p, point);
         return true;
     }
 
     private void setDesignation(Target t, long now, @Nullable Player p) {
+        setDesignation(t, now, p, null);
+    }
+
+    private void setDesignation(Target t, long now, @Nullable Player p, @Nullable Vec3 point) {
         localTarget = t.id();
+        localPoint = point;
         localSince = now;
         int ticks = FcsConfig.DESIGNATION_TICKS.get();
         localUntil = ticks <= 0 ? Long.MAX_VALUE : now + ticks;
-        if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.msg.designated", t.name(),
-                String.format(Locale.ROOT, "%.0f", t.dist())).withStyle(ChatFormatting.YELLOW), true);
+        if (p != null) p.displayClientMessage(Component.translatable(point != null ? "radar_fcs.msg.designated_point" : "radar_fcs.msg.designated",
+                t.name(), String.format(Locale.ROOT, "%.0f", t.dist())).withStyle(ChatFormatting.YELLOW), true);
     }
 
     /**
