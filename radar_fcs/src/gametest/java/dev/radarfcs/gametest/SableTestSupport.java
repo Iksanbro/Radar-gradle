@@ -105,6 +105,28 @@ final class SableTestSupport {
         return sub;
     }
 
+    /**
+     * Неподвижная постройка Sable, повёрнутая вокруг вертикали на yawDeg (вокруг своего центра): блоки плота остаются
+     * в своих координатах, а мир видит её повёрнутой.
+     */
+    static Object staticSubRotated(GameTestHelper h, BlockPos minRel, BlockPos maxRel, double yawDeg) {
+        BlockPos min = h.absolutePos(minRel), max = h.absolutePos(maxRel);
+        ServerSubLevel sub = track(SubLevelAssemblyHelper.assembleBlocks(h.getLevel(), min, BlockPos.betweenClosed(min, max),
+                new BoundingBox3i(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ())));
+        org.joml.Vector3d p0 = new org.joml.Vector3d(sub.logicalPose().position());
+        org.joml.Quaterniond q = new org.joml.Quaterniond(sub.logicalPose().orientation()).rotateY(Math.toRadians(yawDeg));
+        h.onEachTick(() -> {
+            if (sub.isRemoved()) return;
+            RigidBodyHandle body = RigidBodyHandle.of(sub);
+            if (body == null || !body.isValid()) return;
+            body.teleport(p0, q);
+            org.joml.Vector3d v = body.getLinearVelocity(new org.joml.Vector3d());
+            org.joml.Vector3d w = body.getAngularVelocity(new org.joml.Vector3d());
+            body.addLinearAndAngularVelocity(v.negate(), w.negate());
+        });
+        return sub;
+    }
+
     /** Постройки, собранные тестами: убираются между пакетами (иначе стоящие корабли - цели в соседних тестах). */
     private static final java.util.List<ServerSubLevel> CREATED = new java.util.ArrayList<>();
 

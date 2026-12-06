@@ -34,7 +34,7 @@ public final class FcsConfig {
     // огонь
     public static final ModConfigSpec.IntValue BIG_PULSE_INTERVAL, RAPID_FIRE_POWER;
     public static final ModConfigSpec.BooleanValue LEARN_FROM_SHOTS;
-    public static final ModConfigSpec.DoubleValue LEARN_SMOOTHING, MAX_RANGE;
+    public static final ModConfigSpec.DoubleValue LEARN_SMOOTHING, MAX_RANGE, RICOCHET_MAX_ANGLE;
     // баллистика по умолчанию
     public static final ModConfigSpec.DoubleValue BIG_SPEED, BIG_GRAVITY, BIG_DRAG, RAPID_SPEED, RAPID_GRAVITY, RAPID_DRAG;
     public static final ModConfigSpec.IntValue BIG_TICKS, RAPID_TICKS;
@@ -156,6 +156,11 @@ public final class FcsConfig {
         LEARN_FROM_SHOTS = b.comment("Уточнять баллистику по реальным выстрелам").define("learnFromShots", true);
         LEARN_SMOOTHING = b.defineInRange("learnSmoothing", 0.3, 0.01, 1.0);
         MAX_RANGE = b.comment("Предельная горизонтальная дальность стрельбы, блоков").defineInRange("maxRange", 800.0, 16.0, 4096.0);
+        RICOCHET_MAX_ANGLE = b.comment("Рикошет снарядов больших пушек CBC (и полезной нагрузки ракет): только под углом к поверхности",
+                        "меньше этого, градусов (90 - удар в лоб); шанс растёт к касательному: 0% у этого угла, 100% при 0°.",
+                        "Угол - к грани клетки блока, в которую вошёл снаряд (неполные блоки - как полные), на корабле Sable - с его",
+                        "поворотом и скоростью. 0 - без рикошетов")
+                .defineInRange("ricochetMaxAngle", 80.0, 0.0, 90.0);
         b.pop();
 
         b.comment("Баллистика, если её не удалось прочитать у пушки (до первого выстрела)").push("ballistics");

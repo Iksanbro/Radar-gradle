@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.radarfcs.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BigCannonProjectileMixin",
+    "CannonProjectileMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
