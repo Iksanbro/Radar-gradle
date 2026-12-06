@@ -300,7 +300,7 @@
   "radar_fcs.gui.type_short.rockets": "Rockets",
   "radar_fcs.gui.mounts_none": "No cannons are linked to this computer (put a radar link on a mount).",
   "radar_fcs.gui.mounts_hint_common": "This cannon uses the computer's common target types and levels (Targets and Intercept tabs). Turn on own targets to set what it shoots at and what comes first: e.g. one autocannon only shoots down shells, another hits mobs.",
-  "radar_fcs.gui.mounts_hint_own": "Own target types and levels of this cannon. The rest is common: whitelist and blacklist (the whitelist bypasses types), speed windows, IFF, threat filter, fire mode, drop and selection rules. A target designated on a monitor goes to all cannons.",
+  "radar_fcs.gui.mounts_hint_own": "Own target types and levels of this cannon. The rest is common: whitelist and blacklist (the whitelist bypasses types), speed windows, IFF, threat filter, fire mode, drop and selection rules. A target designated by hand (monitor, designator) is taken by this cannon only if its type is allowed here.",
   "radar_fcs.report.own_targets": " [own targets]",
   "radar_fcs.gui.mount_unassembled": "mount not assembled",
   "radar_fcs.monitor.north": "N",

@@ -52,6 +52,8 @@ public class SettingsGameTests {
     @BeforeBatch(batch = "set_single") public static void b2(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_single") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_mounts") public static void b12(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "set_mounts_des") public static void b12d(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_mounts_des") public static void a12d(ServerLevel l) { FcsGameTests.cleanup(l); }
     @net.minecraft.gametest.framework.AfterBatch(batch = "set_mounts") public static void a12(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_speed") public static void b11(ServerLevel l) { FcsGameTests.direct(l); }
     @net.minecraft.gametest.framework.AfterBatch(batch = "set_speed") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
@@ -299,6 +301,63 @@ public class SettingsGameTests {
         h.succeedWhen(() -> {
             if (!aTargets.contains(huskId)) throw new GameTestAssertException("cannon A has not taken the husk yet");
             if (!bTargets.contains(boatId)) throw new GameTestAssertException("cannon B has not taken the boat yet");
+        });
+    }
+
+    /**
+     * Назначенная вручную цель и свои цели пушек: на мониторе назначен хаск. Автопушке A со своими целями мобы не
+     * разрешены (только сущности) - она хаска не берёт никогда, даже назначенного; автопушка B без своих целей берёт
+     * назначенного хаска, как раньше.
+     */
+    @GameTest(template = ARENA, batch = "set_mounts_des", timeoutTicks = 400)
+    public static void designatedTargetRespectsOwnTargets(GameTestHelper h) {
+        floor(h);
+        BlockPos mountB = new BlockPos(10, 1, 22);
+        autocannon(h, MOUNT, Direction.EAST, 4, 64);
+        autocannon(h, mountB, Direction.EAST, 4, 64);
+        FireControlBlockEntity be = fcs(h, FCS);
+        long keyA = h.absolutePos(MOUNT).asLong(), keyB = h.absolutePos(mountB).asLong();
+        int mobs = EngageSettings.Category.MOBS.ordinal(), ent = EngageSettings.Category.ENTITIES.ordinal();
+        configure(be, s -> {
+            dev.radarfcs.core.MountTargets a = dev.radarfcs.core.MountTargets.from(s);
+            a.enabled[mobs] = false;
+            a.enabled[ent] = true;
+            s.mountTargets.put(keyA, a);
+        });
+        // монитор 2x2 в сети вычислителя: на нём назначается хаск
+        var monState = dev.radarfcs.registry.FcsRegistry.RADAR_MONITOR.get().defaultBlockState()
+                .setValue(dev.radarfcs.block.RadarMonitorBlock.FACING, Direction.SOUTH);
+        for (int x = 2; x <= 3; x++) for (int y = 2; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, 44), monState);
+            FcsGameTests.CREATED.add(h.absolutePos(new BlockPos(x, y, 44)));
+        }
+        FcsGameTests.link(h, new BlockPos(3, 3, 44), Direction.UP, FCS);
+        Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 30.5), 0.12, 10));
+        String huskId = husk.getUUID().toString();
+        int[] designatedAt = {-1};
+        boolean[] bTook = {false};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (!(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(2, 2, 44))) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon)) {
+                h.fail("monitor missing");
+                return;
+            }
+            long now = h.getLevel().getGameTime();
+            if (!husk.getUUID().equals(mon.master().localDesignation(now))) {
+                if (!mon.master().designateTracked(husk.getUUID(), null) && t > 200) h.fail("monitor does not see the husk to designate it");
+                return;
+            }
+            if (designatedAt[0] < 0) designatedAt[0] = t;
+            for (MountState m : be.mountStates()) {
+                if (m.pos.asLong() == keyA && huskId.equals(m.targetId)) h.fail("cannon A (own targets: entities only) took the designated husk");
+                if (m.pos.asLong() == keyB && huskId.equals(m.targetId)) bTook[0] = true;
+            }
+            if (bTook[0] && t >= designatedAt[0] + 80) {
+                FcsMod.LOG.info("[radar_fcs test] set_mounts_des: designated husk - cannon B (common targets) engages, cannon A (own targets without mobs) never");
+                h.succeed();
+            } else if (t > 380) {
+                h.fail("cannon B (common targets) did not take the designated husk");
+            }
         });
     }
 

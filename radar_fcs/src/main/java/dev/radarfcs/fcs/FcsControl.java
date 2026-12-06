@@ -203,9 +203,12 @@ public final class FcsControl {
         } else {
             List<Track> pool = new ArrayList<>(active);
             pool.removeIf(t -> fcs.isDropped(t.id) || gunDropped(fcs, m, t.id) || onOwnShip(t, m.ownShips));
-            // свои цели пушки: разрешённые типы и уровни (назначенная вручную и белый список - в обход типов)
-            EngageSettings ms = fcs.effectiveSettings().forMount(m.pos.asLong());
-            pool.removeIf(t -> !t.id.equals(designated) && !TargetLists.matches(ms.whitelist, t)
+            // свои цели пушки: разрешённые типы и уровни. Белый список - в обход типов. Назначенная вручную (монитор,
+            // целеуказатель) - в обход общих типов вычислителя, но пушке со своими целями - только разрешённого ей типа
+            EngageSettings all = fcs.effectiveSettings();
+            EngageSettings ms = all.forMount(m.pos.asLong());
+            boolean ownTargets = all.mountTargets.containsKey(m.pos.asLong());
+            pool.removeIf(t -> (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
                     && !ms.enabled(EngageSettings.Category.of(t)));
             cands = TargetPicker.order(pool, pivot, ms, m.pick, now, FcsConfig.TARGET_SWITCH_RATIO.get(), designated);
         }
