@@ -110,11 +110,17 @@ final class SableTestSupport {
      * в своих координатах, а мир видит её повёрнутой.
      */
     static Object staticSubRotated(GameTestHelper h, BlockPos minRel, BlockPos maxRel, double yawDeg) {
+        return staticSubRotated(h, minRel, maxRel, yawDeg, 0);
+    }
+
+    /** То же с наклоном вокруг оси z (tiltDeg > 0 - сторона +x поднята): наклонная палуба. */
+    static Object staticSubRotated(GameTestHelper h, BlockPos minRel, BlockPos maxRel, double yawDeg, double tiltDeg) {
         BlockPos min = h.absolutePos(minRel), max = h.absolutePos(maxRel);
         ServerSubLevel sub = track(SubLevelAssemblyHelper.assembleBlocks(h.getLevel(), min, BlockPos.betweenClosed(min, max),
                 new BoundingBox3i(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ())));
         org.joml.Vector3d p0 = new org.joml.Vector3d(sub.logicalPose().position());
-        org.joml.Quaterniond q = new org.joml.Quaterniond(sub.logicalPose().orientation()).rotateY(Math.toRadians(yawDeg));
+        org.joml.Quaterniond q = new org.joml.Quaterniond(sub.logicalPose().orientation()).rotateY(Math.toRadians(yawDeg))
+                .rotateZ(Math.toRadians(tiltDeg));
         h.onEachTick(() -> {
             if (sub.isRemoved()) return;
             RigidBodyHandle body = RigidBodyHandle.of(sub);
@@ -145,6 +151,13 @@ final class SableTestSupport {
     /** Убрать постройки, собранные тестами. */
     static void removeAll(net.minecraft.server.level.ServerLevel level) {
         var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+        // снаряды CBC, застрявшие в корабле, живут в его плоте: при удалении корабля Sable выталкивает их в мир, а CBC
+        // при этом спрашивает скорость уже удалённого тела корабля - падение сервера («Body has been removed»)
+        if (!CREATED.isEmpty()) {
+            java.util.List<net.minecraft.world.entity.Entity> shells = new java.util.ArrayList<>();
+            for (var e : level.getAllEntities()) if (e instanceof rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile) shells.add(e);
+            shells.forEach(net.minecraft.world.entity.Entity::discard);
+        }
         for (ServerSubLevel sub : CREATED) {
             if (container != null && !sub.isRemoved()) {
                 container.removeSubLevel(sub, dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason.REMOVED);

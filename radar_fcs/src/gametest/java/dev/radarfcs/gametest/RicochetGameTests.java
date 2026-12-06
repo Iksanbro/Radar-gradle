@@ -41,6 +41,12 @@ public class RicochetGameTests {
 
     @AfterBatch(batch = "ricochet") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "ricochet_deck") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_ac") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_at_rocket") public static void a4(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_at_medium") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_at_heavy") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_mw") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_turned") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
 
     /**
      * Мишень: стенка 1x3x3 (y 2..4, z от z0) - лобовые на x 40, для выстрелов по касательной - на x 50 (свой ряд: лобовые
@@ -120,6 +126,11 @@ public class RicochetGameTests {
                 var en = it.next();
                 Entity e = en.getValue();
                 if (e.isRemoved() || bounced.contains(en.getKey())) continue;
+                if (stuck(h, e)) {                                         // застрял (в корабле - в его плоте): не рикошет
+                    e.discard();
+                    it.remove();
+                    continue;
+                }
                 if (e.getDeltaMovement().x < 0) {                          // отскочил от грани (x 40 или 50) обратно - рикошет
                     bounced.add(en.getKey());
                     stats.get(group.get(en.getKey()))[1]++;
@@ -194,8 +205,9 @@ public class RicochetGameTests {
             }
             for (var en : shots.entrySet()) {
                 Entity e = en.getValue();
-                if (e.isRemoved() || up.contains(en.getKey())) continue;
-                if (e.getDeltaMovement().y > 0.05) {
+                if (e.isRemoved() || up.contains(en.getKey()) || stuck(h, e)) continue;
+                // вверх у самого корабля (не от земли: в ней воронки от фугасов, у их краёв рикошет законный)
+                if (e.getDeltaMovement().y > 0.05 && SableTestSupport.box(sub).inflate(1.5).contains(e.position())) {
                     up.add(en.getKey());
                     stats.get(kind.get(en.getKey()))[1]++;
                     FcsMod.LOG.info("[radar_fcs test] deck ricochet {} #{} vel {}", kind.get(en.getKey()), en.getKey(), e.getDeltaMovement());
@@ -212,6 +224,165 @@ public class RicochetGameTests {
                 h.succeed();
             }
         });
+    }
+
+    /** Автопушечный бронебойный CBC: рикошет считает свой код снаряда (не большой пушки). */
+    @GameTest(template = ARENA, batch = "ricochet_ac", timeoutTicks = 300)
+    public static void autocannonRicochetRule(GameTestHelper h) {
+        addonRicochet(h, "createbigcannons:ap_autocannon");
+    }
+
+    /** Ракета ракетного блока CBC: Advanced Technologies (своя копия рикошета CBC). */
+    @GameTest(template = ARENA, batch = "ricochet_at_rocket", timeoutTicks = 300)
+    public static void cbcAtRocketRicochetRule(GameTestHelper h) {
+        addonRicochet(h, "cbc_at:hei_rocket");
+    }
+
+    /** Средняя бронебойная ракета CBC: Advanced Technologies. */
+    @GameTest(template = ARENA, batch = "ricochet_at_medium", timeoutTicks = 300)
+    public static void cbcAtMediumRocketRicochetRule(GameTestHelper h) {
+        addonRicochet(h, "cbc_at:medium_ap_rocket");
+    }
+
+    /** Бронебойный снаряд тяжёлой автопушки CBC: Advanced Technologies. */
+    @GameTest(template = ARENA, batch = "ricochet_at_heavy", timeoutTicks = 300)
+    public static void cbcAtHeavyAutocannonRicochetRule(GameTestHelper h) {
+        addonRicochet(h, "cbc_at:ha_ap_projectile");
+    }
+
+    /** Бронебойный снаряд средней пушки CBC Modern Warfare. */
+    @GameTest(template = ARENA, batch = "ricochet_mw", timeoutTicks = 300)
+    public static void modernWarfareRicochetRule(GameTestHelper h) {
+        addonRicochet(h, "cbcmodernwarfare:ap_mediumshell");
+    }
+
+    /**
+     * Снаряды аддонов (свой расчёт рикошета у каждого класса): в лоб в полублоки корабля Sable и в повёрнутый на 180°
+     * корабль - ни одного рикошета; по касательной (5°) к кораблю - в журнал. Нет мода снаряда или Sable - пропуск.
+     */
+    private static void addonRicochet(GameTestHelper h, String type) {
+        BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
+        BlockState slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        shipRicochet(h, type, List.of(new Target("ship_slabs", 14, slab, 0, false), new Target("ship_full_rot180", 24, iron, 180, false),
+                new Target("ship_full", 14, iron, 0, true)));
+    }
+
+    /**
+     * Бронебойные снаряды больших пушек в корабли с курсом 90° и 45° (кубы 3x3x3): на 90° в лоб - ни одного рикошета
+     * (угол к грани считается в осях корабля - скорость поворачивается вместе с ним); на 45° - грань под 45°, шанс 44%,
+     * в журнал.
+     */
+    @GameTest(template = ARENA, batch = "ricochet_turned", timeoutTicks = 300)
+    public static void ricochetOnTurnedShips(GameTestHelper h) {
+        BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
+        shipRicochet(h, "createbigcannons:ap_shell", List.of(new Target("ship_cube_rot90", 14, iron, 90, false),
+                new Target("ship_cube_rot45", 26, iron, 45, false), new Target("ship_cube_rot270", 38, iron, 270, false)));
+    }
+
+    /** Снаряды type в мишени-корабли targets (стенка 1x3x3, у корабля с курсом не кратным 180° - куб 3x3x3). */
+    private static void shipRicochet(GameTestHelper h, String type, List<Target> targets) {
+        if (!ModList.get().isLoaded("sable") || EntityType.byString(type).isEmpty()) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(20, 0, 0), new BlockPos(64, 0, 45));
+        FcsGameTests.removeBarriers(h, new BlockPos(20, 1, 0), new BlockPos(64, 10, 45));
+        for (Target t : targets) {
+            int wx = t.graze ? 50 : 40;
+            int depth = t.yaw % 180 == 0 ? 0 : 2;
+            for (int x = wx; x <= wx + depth; x++) for (int y = 2; y <= 4; y++) for (int z = t.z0; z <= t.z0 + 2; z++) h.setBlock(new BlockPos(x, y, z), t.block);
+            BlockPos min = new BlockPos(wx, 2, t.z0), max = new BlockPos(wx + depth, 4, t.z0 + 2);
+            if (t.yaw == 0) SableTestSupport.staticSub(h, min, max);
+            else SableTestSupport.staticSubRotated(h, min, max, t.yaw);
+        }
+        Map<Integer, Entity> shots = new HashMap<>();
+        Map<Integer, String> group = new HashMap<>();
+        Map<Integer, Double> limit = new HashMap<>();
+        Map<String, int[]> stats = new LinkedHashMap<>();
+        double graze = Math.toRadians(5);
+        List<Shot> queue = new ArrayList<>();
+        for (Target tg : targets) {
+            for (int dy = 0; dy < 3; dy++) for (int dz = 0; dz < 3; dz++) {
+                if (!tg.graze) {
+                    String g = tg.yaw % 90 == 0 ? " head-on" : " at " + (int) tg.yaw + " deg";
+                    queue.add(new Shot(new Vec3(33.5, 2.25 + dy, tg.z0 + 0.5 + dz), new Vec3(3.0, 0, 0), tg.name + g, Double.MAX_VALUE));
+                    continue;
+                }
+                double zHit = tg.z0 + 1.0 + 0.5 * dz, y = 2.4 + dy;
+                Vec3 d = new Vec3(Math.sin(graze), 0, Math.cos(graze));
+                queue.add(new Shot(new Vec3(50.0, y, zHit).subtract(d.scale(6)), d.scale(3.0), tg.name + " graze 5", tg.z0 + 3.5));
+            }
+        }
+        int end = 20 + 3 * queue.size() + 30;
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            int i = (t - 20) / 3;
+            if (t >= 20 && (t - 20) % 3 == 0 && i < queue.size()) {
+                Shot sh = queue.get(i);
+                Entity e = EntityType.byString(type).map(ty -> ty.create(level)).orElse(null);
+                if (e != null) {
+                    try {
+                        e.getClass().getMethod("setLifetime", int.class).invoke(e, 200);
+                    } catch (ReflectiveOperationException ignored) {
+                    }
+                    Vec3 p = h.absoluteVec(sh.rel());
+                    e.moveTo(p.x, p.y, p.z);
+                    e.setDeltaMovement(sh.vel());
+                    level.addFreshEntity(e);
+                    shots.put(e.getId(), e);
+                    group.put(e.getId(), sh.name());
+                    limit.put(e.getId(), sh.maxZ());
+                    stats.computeIfAbsent(sh.name(), k -> new int[2])[0]++;
+                }
+            }
+            for (var it = shots.entrySet().iterator(); it.hasNext(); ) {
+                var en = it.next();
+                Entity e = en.getValue();
+                if (e.isRemoved()) {
+                    it.remove();
+                    continue;
+                }
+                if (stuck(h, e)) {                                         // застрял (в корабле - в его плоте): не рикошет
+                    e.discard();
+                    it.remove();
+                    continue;
+                }
+                if (e.getDeltaMovement().x < 0) {
+                    stats.get(group.get(en.getKey()))[1]++;
+                    e.discard();
+                    it.remove();
+                    continue;
+                }
+                Vec3 rp = h.relativeVec(e.position());
+                double mz = limit.get(en.getKey());
+                if (rp.x > (mz == Double.MAX_VALUE ? 42 : 50) + 2.5 || rp.z > mz) {
+                    e.discard();
+                    it.remove();
+                }
+            }
+            if (t == end) {
+                List<String> lines = new ArrayList<>();
+                stats.forEach((k, s) -> lines.add(k + " " + s[1] + "/" + s[0]));
+                FcsMod.LOG.info("[radar_fcs test] ricochet {}: {}", type, lines);
+                for (Entity e : shots.values()) e.discard();
+                stats.forEach((k, s) -> {
+                    if (k.endsWith("head-on") && s[1] > 0) h.fail(type + " head-on shots ricocheted off " + k + ": " + s[1] + "/" + s[0]);
+                });
+                h.succeed();
+            }
+        });
+    }
+
+    /**
+     * Снаряд застрял: лежит в земле или в корабле (CBC переносит застрявший в корабле снаряд в его плот - далеко от
+     * площадки, его скорость там служебная).
+     */
+    private static boolean stuck(GameTestHelper h, Entity e) {
+        if (e instanceof rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile p && p.isInGround()) return true;
+        Vec3 rp = h.relativeVec(e.position());
+        return Math.abs(rp.x) > 1000 || Math.abs(rp.z) > 1000 || Math.abs(rp.y) > 500;
     }
 
     private static net.minecraft.world.item.ItemStack delayedFuze() {

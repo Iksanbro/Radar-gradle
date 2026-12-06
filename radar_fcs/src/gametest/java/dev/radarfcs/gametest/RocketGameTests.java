@@ -70,6 +70,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_straight") public static void b14(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_straight") public static void a14(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_warhead") public static void b15(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
+    @AfterBatch(batch = "rocket_warhead") public static void a15(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_reset") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
 
@@ -198,6 +200,66 @@ public class RocketGameTests {
             for (int i = 0; i < n; i++) if (!fell[i]) h.fail(names[i] + " rocket did not fall after burnout");
             for (var e : rockets) e.discard();
             h.succeed();
+        });
+    }
+
+    /**
+     * Боевая часть ракеты, попавшей в корабль Sable, летит дальше по направлению ракеты при любом курсе корабля. ES 1.2.x
+     * ставил её в точку удара в координатах корабля, Sable выталкивал её в мир и поворачивал скорость на курс корабля:
+     * у корабля, развёрнутого на 180°, боевая часть летела назад к пусковой («рикошет при ударе в лоб»), на 90° - вбок.
+     * Ракеты с программируемым носом (без сети - прямо) в лоб в стенки кораблей с курсом 0°, 90°, 180°, 45°; ядро ракеты
+     * (бронебойное) - боевая часть: её скорость - вдоль полёта ракеты, при ударе в лоб (0°, 90°, 180°) назад не летит.
+     */
+    @GameTest(template = ARENA, batch = "rocket_warhead", timeoutTicks = 200)
+    public static void rocketWarheadKeepsDirectionOnRotatedShips(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS || !Mods.SABLE) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, 0), new BlockPos(70, 0, 75));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, 0), new BlockPos(70, 70, 75));
+        int[] rows = {14, 24, 34, 44};
+        double[] yaw = {0, 90, 180, 45};
+        BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
+        for (int i = 0; i < rows.length; i++) {
+            int z = rows[i];
+            rocket(h, new BlockPos(6, 50, z), Direction.EAST, RocketNoses.NET.get(), 2);
+            for (int x = 36; x <= 38; x++) for (int y = 48; y <= 52; y++) for (int dz = -2; dz <= 2; dz++) h.setBlock(new BlockPos(x, y, z + dz), iron);
+            SableTestSupport.staticSubRotated(h, new BlockPos(36, 48, z - 2), new BlockPos(38, 52, z + 2), yaw[i], 0);
+        }
+        net.minecraft.world.entity.Entity[] warhead = new net.minecraft.world.entity.Entity[rows.length];
+        boolean[] back = new boolean[rows.length];
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 10) for (int z : rows) h.setBlock(new BlockPos(6, 50, z - 1), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            var shot = EntityType.byString("createbigcannons:shot").orElse(null);
+            var area = new net.minecraft.world.phys.AABB(h.absoluteVec(new Vec3(0, 30, 0)), h.absoluteVec(new Vec3(70, 75, 52)));
+            for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, area, x -> x.getType() == shot)) {
+                Vec3 rp = h.relativeVec(e.position());
+                for (int i = 0; i < rows.length; i++) {
+                    if (Math.abs(rp.z - rows[i] - 0.5) > 4 || warhead[i] != null) continue;
+                    warhead[i] = e;
+                    Vec3 v = e.getDeltaMovement();
+                    FcsMod.LOG.info("[radar_fcs test] warhead on ship yaw {}: t={} at {} vel {}", yaw[i], t, rp, v);
+                    if (v.lengthSqr() < 1e-4 || v.normalize().x < 0.95) h.fail("warhead of a rocket hitting a ship turned " + yaw[i] + " deg flies " + v + ", not along the rocket (+x)");
+                    if (rp.x < 28 || rp.x > 38 || Math.abs(rp.z - rows[i] - 0.5) > 1.5) h.fail("warhead of a rocket hitting a ship turned " + yaw[i] + " deg appeared at " + rp + ", not at the hit");
+                }
+            }
+            for (int i = 0; i < rows.length; i++) {
+                var e = warhead[i];
+                if (e == null || e.isRemoved() || yaw[i] == 45) continue;               // 45°: удар под углом - рикошет по правилу
+                if (e.getDeltaMovement().x < -0.05 && !back[i]) {
+                    back[i] = true;
+                    h.fail("warhead bounced back off a ship turned " + yaw[i] + " deg after a head-on hit: " + e.getDeltaMovement());
+                }
+            }
+            if (t == 70) {
+                for (int i = 0; i < rows.length; i++) if (warhead[i] == null) h.fail("rocket at ship turned " + yaw[i] + " deg released no warhead");
+                for (var e : warhead) if (e != null) e.discard();
+                h.succeed();
+            }
         });
     }
 

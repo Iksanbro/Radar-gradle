@@ -21,13 +21,18 @@ import rbasamoyai.createbigcannons.CBCCompatTransformers;
  * его скорости относительно блока), в мировых осях (на корабле - с его поворотом).
  * <p>
  * Правило рикошета снарядов больших пушек: только под углом к поверхности меньше {@code ricochetMaxAngle} (80°, 90° -
- * удар в лоб), шанс растёт к касательному: 1 - угол / ricochetMaxAngle.
+ * удар в лоб), шанс растёт к касательному: 1 - угол / ricochetMaxAngle. Рикошет, который решил сам снаряд любого
+ * класса (у аддонов CBC - свой расчёт), от угла ricochetMaxAngle и больше не допускается ({@link #keepBounce}).
  */
 public final class Ricochet {
     /** Без конфига сервера (клиент до входа в мир) - по умолчанию. */
     static final double DEFAULT_MAX_ANGLE = 80;
     /** Сколько раз миксины позвали правку (диагностика: работает ли она в этой сборке модов). */
     private static final java.util.concurrent.atomic.AtomicLong ROLLS = new java.util.concurrent.atomic.AtomicLong();
+    /** Сколько рикошетов (и запретов) записано в журнал с запуска сервера: без ricochetLog - не больше NOTE_LIMIT. */
+    private static final java.util.concurrent.atomic.AtomicInteger NOTED = new java.util.concurrent.atomic.AtomicInteger();
+    static final int NOTE_LIMIT = 30;
+    private static final String ES_ROCKET = "com.example.cbcenhancedshells.rocket.RocketEntity";
 
     private Ricochet() {}
 
@@ -53,6 +58,8 @@ public final class Ricochet {
      */
     public static double roll(Entity projectile, BlockHitResult hit, double r) {
         ROLLS.incrementAndGet();
+        // снаряд, который в CBC не рикошетит никогда (отклонение 0 - картечь, осколки): так и остаётся
+        if (projectile instanceof RicochetProjectile rp && rp.radarfcsDeflection() < 0.01) return Double.POSITIVE_INFINITY;
         double angle;
         try {
             angle = impactAngle(projectile, hit);
@@ -72,6 +79,53 @@ public final class Ricochet {
                     String.format(java.util.Locale.ROOT, "%.2f", r), bounce ? "RICOCHET" : "no ricochet");
         }
         return bounce ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Снаряд решил отскочить (своим расчётом или по {@link #roll}): можно ли - угол к поверхности меньше
+     * ricochetMaxAngle. Каждый такой случай - в журнал (без ricochetLog - первые {@value #NOTE_LIMIT} с запуска сервера).
+     */
+    public static boolean keepBounce(Entity projectile, BlockHitResult hit) {
+        double max = maxAngle();
+        double angle;
+        try {
+            angle = impactAngle(projectile, hit);
+        } catch (RuntimeException e) {
+            angle = Double.NaN;
+        }
+        boolean keep = Double.isNaN(angle) || (max > 0 && angle < max);
+        String why = Double.isNaN(angle) ? "angle unknown" : "angle to surface " + String.format(java.util.Locale.ROOT, "%.1f", angle) + " deg";
+        note(projectile, hit, why + (keep ? " -> RICOCHET" : " -> ricochet blocked (allowed only below " + max + " deg)"));
+        return keep;
+    }
+
+    private static void note(Entity projectile, BlockHitResult hit, String what) {
+        int n = logging() ? 0 : NOTED.incrementAndGet();
+        if (n > NOTE_LIMIT) return;
+        dev.radarfcs.FcsMod.LOG.info("[radar_fcs] ricochet: {} - {}{}", describe(projectile, hit), what,
+                n == NOTE_LIMIT ? " (further ricochets are not logged; ricochetLog = true logs every decision)" : "");
+    }
+
+    /**
+     * Боевая часть, которую ракета CBC Enchanced Shells выпускает при попадании в корабль Sable: ES 1.2.x ставит её в
+     * точку удара в координатах плота корабля, а скорость оставляет мировой; Sable выталкивает её из плота в мир и
+     * поворачивает скорость на поворот корабля (как будто скорость в его осях) - боевая часть летит вбок или назад
+     * («рикошет» при ударе в лоб). Здесь, до появления в мире, точка переводится в мировые координаты (как в ES 1.5):
+     * скорость остаётся скоростью ракеты. back - на сколько ES отступил от точки удара назад по скорости.
+     */
+    public static void warheadToWorld(Level level, Entity warhead, Vec3 motion, double back) {
+        try {
+            Vec3 pos = warhead.position();
+            SubLevelAccess ship = SableCompat.containing(level, net.minecraft.core.BlockPos.containing(pos));
+            if (ship == null) return;
+            Vec3 d = motion.lengthSqr() > 1.0E-6 ? motion.normalize().scale(back) : Vec3.ZERO;
+            Vec3 w = SableCompat.pointToWorld(ship, pos.add(d)).subtract(d);
+            warhead.moveTo(w.x, w.y, w.z, warhead.getYRot(), warhead.getXRot());
+            if (logging()) dev.radarfcs.FcsMod.LOG.info("[radar_fcs] rocket warhead {} #{}: ship point {} -> world {} (velocity {})",
+                    net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(warhead.getType()), warhead.getId(), pos, w, warhead.getDeltaMovement());
+        } catch (RuntimeException e) {
+            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] rocket warhead position fix failed: {}", e.toString());
+        }
     }
 
     /** Журнал решений включён (конфиг сервера {@code ricochetLog}). */
@@ -105,24 +159,35 @@ public final class Ricochet {
      * снарядов CBC). Нет - другая версия CBC без этих мест или другой мод переписал их: рикошет - по правилам CBC.
      */
     public static void logStatus() {
+        NOTED.set(0);
         int impact = hooks("rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile");
         int bounce = hooks("rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile");
-        if (impact >= 2 && bounce >= 1) {
-            dev.radarfcs.FcsMod.LOG.info("[radar_fcs] CBC ricochet fix active (max angle {} deg, log {}, calls so far {})", maxAngle(), logging(), ROLLS.get());
+        int warhead = hooks(ES_ROCKET);
+        String wh = warhead < 0 ? "no CBC Enchanced Shells" : warhead >= 1 ? "on" : "NOT active";
+        if (impact >= 2 && bounce >= 2) {
+            dev.radarfcs.FcsMod.LOG.info("[radar_fcs] CBC ricochet fix active (max angle {} deg, log {}, calls so far {}); rocket warhead position fix {}",
+                    maxAngle(), logging(), ROLLS.get(), wh);
         } else {
-            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC ricochet fix NOT active: hooks found - impact {} of 2, bounce {} of 1"
-                    + " (other CBC version or another mod changed these methods); ricochets follow CBC's own rules", impact, bounce);
+            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC ricochet fix NOT active: hooks found - shell impact {} of 2, bounce check {} of 2,"
+                    + " warhead hook {} (other CBC version or another mod changed these methods); ricochets follow CBC's own rules", impact, bounce, wh);
+        }
+        if (warhead == 0) {
+            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC Enchanced Shells rocket warhead position fix NOT active (other ES version):"
+                    + " a warhead released on a Sable ship may fly off in a wrong direction");
         }
     }
 
+    /** Обработчики миксинов этого мода в классе; -1 - класса нет (мод не установлен). */
     private static int hooks(String className) {
+        Class<?> c;
         try {
-            int n = 0;
-            for (var m : Class.forName(className).getDeclaredMethods()) if (m.getName().contains("radarFcs$")) n++;
-            return n;
+            c = Class.forName(className, false, Ricochet.class.getClassLoader());
         } catch (Throwable t) {
-            return 0;
+            return -1;
         }
+        int n = 0;
+        for (var m : c.getDeclaredMethods()) if (m.getName().contains("radarFcs$")) n++;
+        return n;
     }
 
     /** Рикошет при угле к поверхности angle (градусы) и случайном r из [0, 1). */
