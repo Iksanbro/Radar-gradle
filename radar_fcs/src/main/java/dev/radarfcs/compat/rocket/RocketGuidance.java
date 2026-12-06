@@ -129,9 +129,9 @@ public final class RocketGuidance {
         });
     }
 
-    /** Наводимые ракеты измерения (игровые тесты). */
+    /** Наводимые ракеты измерения (игровые тесты); уже удалённые (до чистки в начале тика) - нет. */
     public static List<Guided> guided(Level level) {
-        return List.copyOf(ACTIVE.getOrDefault(level.dimension(), List.of()));
+        return ACTIVE.getOrDefault(level.dimension(), List.of()).stream().filter(g -> !g.rocket.isRemoved()).toList();
     }
 
     /** Нос снят со стенда (площадка уводит стек в ракету или нос сломали): его настройки - на этот тик. */

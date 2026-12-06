@@ -44,35 +44,48 @@ public class RocketGameTests {
     /** Промах «попадания»: ближе этого к центру моба ракета прошла - попала (ядро бьёт по габариту моба). */
     private static final double HIT = 2.5;
 
-    @BeforeBatch(batch = "rocket_heat") public static void b1(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_heat") public static void b1(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_heat_ship") public static void b4(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_heat_ship") public static void b4(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat_ship") public static void a4(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_net") public static void b2(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_net") public static void b2(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_net") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_net_rs") public static void b3(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_net_rs") public static void b3(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_net_rs") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_salvo_single") public static void b6(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_salvo_single") public static void b6(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_single") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_salvo_queue") public static void b7(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_salvo_queue") public static void b7(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_queue") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_net_des") public static void b5(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_net_des") public static void b5(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_net_des") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_heat_fov") public static void b10(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_heat_fov") public static void b10(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat_fov") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_heat_delay") public static void b11(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_heat_delay") public static void b11(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat_delay") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_targets") public static void b12(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_targets") public static void b12(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_targets") public static void a12(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_no_projectiles") public static void b13(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_no_projectiles") public static void b13(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_no_projectiles") public static void a13(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); }
+    @BeforeBatch(batch = "rocket_burnout") public static void b8(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_burnout") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "rocket_straight") public static void b14(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
+    @AfterBatch(batch = "rocket_straight") public static void a14(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_reset") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
 
     private static Block block(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+    }
+
+    /**
+     * Убрать ракеты CBC Enchanced Shells прошлых пакетов: под тягой ракеты с нашими носами летят прямо и далеко, и
+     * недолетевшая ракета прошлого теста иначе попадает в соседний (тест берёт её за свою, головка - чужого моба).
+     */
+    static void clearRockets(ServerLevel l) {
+        if (!Mods.ENHANCED_SHELLS) return;
+        List<net.minecraft.world.entity.Entity> doomed = new java.util.ArrayList<>();
+        for (var e : l.getAllEntities()) if (Es.isRocket(e)) doomed.add(e);
+        doomed.forEach(net.minecraft.world.entity.Entity::discard);
     }
 
     /** Ракета на стартовой площадке: площадка в base, 2 заряда, ядро, нос - вдоль dir. Возвращает позицию носа. */

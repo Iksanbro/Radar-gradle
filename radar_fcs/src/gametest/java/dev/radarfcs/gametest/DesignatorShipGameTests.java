@@ -56,7 +56,7 @@ public class DesignatorShipGameTests {
 
     @BeforeBatch(batch = "designator_ship_guns") public static void b1(ServerLevel l) { FcsGameTests.direct(l, 160); }
     @AfterBatch(batch = "designator_ship_guns") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
-    @BeforeBatch(batch = "designator_ship_rocket") public static void b2(ServerLevel l) { FcsGameTests.direct(l, 200); }
+    @BeforeBatch(batch = "designator_ship_rocket") public static void b2(ServerLevel l) { FcsGameTests.direct(l, 200); RocketGameTests.clearRockets(l); }
     @AfterBatch(batch = "designator_ship_rocket") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
 
     /**
