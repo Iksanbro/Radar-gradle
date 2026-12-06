@@ -32,7 +32,6 @@ public final class Ricochet {
     /** Сколько рикошетов (и запретов) записано в журнал с запуска сервера: без ricochetLog - не больше NOTE_LIMIT. */
     private static final java.util.concurrent.atomic.AtomicInteger NOTED = new java.util.concurrent.atomic.AtomicInteger();
     static final int NOTE_LIMIT = 30;
-    private static final String ES_ROCKET = "com.example.cbcenhancedshells.rocket.RocketEntity";
 
     private Ricochet() {}
 
@@ -106,28 +105,6 @@ public final class Ricochet {
                 n == NOTE_LIMIT ? " (further ricochets are not logged; ricochetLog = true logs every decision)" : "");
     }
 
-    /**
-     * Боевая часть, которую ракета CBC Enchanced Shells выпускает при попадании в корабль Sable: ES 1.2.x ставит её в
-     * точку удара в координатах плота корабля, а скорость оставляет мировой; Sable выталкивает её из плота в мир и
-     * поворачивает скорость на поворот корабля (как будто скорость в его осях) - боевая часть летит вбок или назад
-     * («рикошет» при ударе в лоб). Здесь, до появления в мире, точка переводится в мировые координаты (как в ES 1.5):
-     * скорость остаётся скоростью ракеты. back - на сколько ES отступил от точки удара назад по скорости.
-     */
-    public static void warheadToWorld(Level level, Entity warhead, Vec3 motion, double back) {
-        try {
-            Vec3 pos = warhead.position();
-            SubLevelAccess ship = SableCompat.containing(level, net.minecraft.core.BlockPos.containing(pos));
-            if (ship == null) return;
-            Vec3 d = motion.lengthSqr() > 1.0E-6 ? motion.normalize().scale(back) : Vec3.ZERO;
-            Vec3 w = SableCompat.pointToWorld(ship, pos.add(d)).subtract(d);
-            warhead.moveTo(w.x, w.y, w.z, warhead.getYRot(), warhead.getXRot());
-            if (logging()) dev.radarfcs.FcsMod.LOG.info("[radar_fcs] rocket warhead {} #{}: ship point {} -> world {} (velocity {})",
-                    net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(warhead.getType()), warhead.getId(), pos, w, warhead.getDeltaMovement());
-        } catch (RuntimeException e) {
-            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] rocket warhead position fix failed: {}", e.toString());
-        }
-    }
-
     /** Журнал решений включён (конфиг сервера {@code ricochetLog}). */
     static boolean logging() {
         try {
@@ -162,18 +139,11 @@ public final class Ricochet {
         NOTED.set(0);
         int impact = hooks("rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile");
         int bounce = hooks("rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile");
-        int warhead = hooks(ES_ROCKET);
-        String wh = warhead < 0 ? "no CBC Enchanced Shells" : warhead >= 1 ? "on" : "NOT active";
         if (impact >= 2 && bounce >= 2) {
-            dev.radarfcs.FcsMod.LOG.info("[radar_fcs] CBC ricochet fix active (max angle {} deg, log {}, calls so far {}); rocket warhead position fix {}",
-                    maxAngle(), logging(), ROLLS.get(), wh);
+            dev.radarfcs.FcsMod.LOG.info("[radar_fcs] CBC ricochet fix active (max angle {} deg, log {}, calls so far {})", maxAngle(), logging(), ROLLS.get());
         } else {
-            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC ricochet fix NOT active: hooks found - shell impact {} of 2, bounce check {} of 2,"
-                    + " warhead hook {} (other CBC version or another mod changed these methods); ricochets follow CBC's own rules", impact, bounce, wh);
-        }
-        if (warhead == 0) {
-            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC Enchanced Shells rocket warhead position fix NOT active (other ES version):"
-                    + " a warhead released on a Sable ship may fly off in a wrong direction");
+            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] CBC ricochet fix NOT active: hooks found - shell impact {} of 2, bounce check {} of 2"
+                    + " (other CBC version or another mod changed these methods); ricochets follow CBC's own rules", impact, bounce);
         }
     }
 

@@ -1,9 +1,17 @@
-# 1.3.1 — changes since 1.2 (test version)
+# 1.3.1 — changes since 1.2
 
 ## English
-- Laser Designator on a Sable ship: the network's guns and rockets aim at the block you pointed at, not at the ship's center; the point moves and turns with the ship.
-- Fixed: with CBC Interception, the network's guns could shoot down rockets launched by its own programmable noses.
+- **New: Laser Designator on a Sable ship** — the network's guns and rockets aim at the block you pointed at, not at the ship's centre.
+- **New ricochet rule for CBC shells** — only below 80° to the surface, more likely the shallower the hit; no more head-on ricochets off slabs, stairs and turned Sable ships. Also for shells of CBC addons.
+- Every ricochet is written to the server log (the first 30 after start).
+- A cannon with its own targets no longer aims at a hand-designated target of a type it is not allowed.
+- CBC Enchanced Shells **1.5.1 or newer** is required for the rocket features (with older versions a rocket's shell flew off sideways or back after hitting a turned ship).
+- Fixed: with CBC Interception, guns could shoot down rockets of their own programmable noses.
 
 ## Русский
-- Лазерный целеуказатель по кораблю Sable: пушки и ракеты сети целятся в блок, в который ткнули, а не в центр корабля; точка движется и поворачивается вместе с кораблём.
-- Исправлено: с CBC Interception пушки сети могли сбивать ракеты своих же программируемых носов.
+- **Новое: лазерный целеуказатель по кораблю Sable** — пушки и ракеты сети целятся в блок, в который ткнули, а не в центр корабля.
+- **Новое правило рикошета снарядов CBC** — только под углом к поверхности меньше 80°, тем чаще, чем он меньше; от полублоков, ступенек и повёрнутых кораблей Sable в лоб больше не рикошетят. И для снарядов аддонов CBC.
+- Каждый рикошет пишется в журнал сервера (первые 30 после запуска).
+- Пушка со своими целями больше не наводится на цель, назначенную вручную, если её тип этой пушке не разрешён.
+- Для ракет нужен CBC Enchanced Shells **1.5.1 или новее** (со старыми снаряд ракеты после попадания в повёрнутый корабль улетал вбок или назад).
+- Исправлено: с CBC Interception пушки могли сбивать ракеты своих же программируемых носов.

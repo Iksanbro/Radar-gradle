@@ -63,6 +63,14 @@ versionRange = "[0.8.3,)"
 ordering = "AFTER"
 side = "BOTH"
 
+# носы ракет, жидкостный заряд: CBC Enchanced Shells 1.5.1 и новее (по желанию)
+[[dependencies.${mod_id}]]
+modId = "cbc_enhanced_shells"
+type = "optional"
+versionRange = "[1.5.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
 [[dependencies.${mod_id}]]
 modId = "cbc_at"
 type = "optional"

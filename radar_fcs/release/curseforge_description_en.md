@@ -14,7 +14,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 *   **Learns from its own shots**: muzzle velocity, drag corrections, rocket acceleration.
 *   Fires only when the predicted miss is within tolerance; checks the line of fire for **terrain and friendlies**.
 *   Hits targets moving at **70–100 m/s** (tested with autocannons and big cannons).
-*   Settings screen with tabs: **fire mode** (single, automatic, bursts with pause), **target types** with priority levels and speed windows, **white/black lists**, **target priority** (nearest, farthest, fastest, largest…), **target dropping and switching** rules, **per-cannon targets**, status report with Assemble/Disassemble buttons.
+*   Settings screen with tabs: **fire mode** (single, automatic, bursts with pause), **target types** with priority levels and speed windows, **white/black lists**, **target priority** (nearest, farthest, fastest, largest…), **target dropping and switching** rules, **per-cannon targets** (also respected for hand-designated targets), status report with Assemble/Disassemble buttons.
 *   Works with Engineer's Goggles, Display Links and comparators.
 
 ### ⚙️ Aim Controllers
@@ -27,7 +27,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 *   **Radar Links** work like Create's Stock Links: everything on one network is connected — at any distance. Create schematics keep the network of links, cameras and rocket noses.
 *   Multiblock **Radar Monitor**: a live **map** with radar beams synced to the radar's rotation, target icons, names, friendly/hostile colors, player pins, range scale and a full GUI (designate a target, exclude a target, filters, zoom up to 1,000,000 blocks).
 *   Pick a target on your monitor (or on a Create: Radars monitor) — the guns engage it out of turn.
-*   **Laser Target Designator**: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar; a mouse wheel click excludes the target from fire.
+*   **Laser Target Designator**: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar — on a Sable ship the guns and rockets aim at **the exact block you pointed at**, and the point moves and turns with the ship; a mouse wheel click excludes the target from fire.
 *   **Memory Blocks** extend list capacity and network size.
 
 ### 🛡️ IFF Transponders (friend or foe)
@@ -47,7 +47,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 *   **Gun Bearing** (only with Create Aeronautics; crafted from an Aeronautics Swivel Bearing and 4 springs): works like the Aeronautics swivel bearing — cog ring, shaft through the plate, lock modes — but damps inertia, so the turret does not overshoot or sway even with a heavy barrel.
 *   Gun settings: type (autocannon, medium, big, custom), auto-aim on/off, firing on/off, main cannon, name.
 
-### 🚀 Guided rockets (requires CBC Enchanced Shells)
+### 🚀 Guided rockets (requires CBC Enchanced Shells 1.5.1+)
 
 *   **Heat-Seeking Rocket Nose**: put it last on a launchpad stack — after launch it finds a target ahead by itself (180° field of view, up to 192 blocks, line of sight) and steers the rocket to it, never switching the locked target. Target types are chosen like the computer's; the thermal imager turns on 0.1–10 s after launch, so the rocket gets clear of its own ship first.
 *   **Programmable Rocket Nose**: joins a radar network like a camera and sends the rocket to the network's target — designated on a monitor or with the Laser Designator, otherwise the fire control computer's target, even beyond gun range. Modes: automatic launch, automatic launch on a hand-designated target only, or launch by redstone.
@@ -76,6 +76,11 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 
 *   Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
 *   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled and its settings tab is greyed out.
+
+### ↩️ Ricochets of CBC shells
+
+*   Shells ricochet **only below 80° to the surface**, more likely the shallower the hit (70° — 12 %, 40° — 50 %, 10° — 88 %) — on the ground and on Sable ships. No more head-on ricochets off slabs, stairs or turned ships. Also applies to shells of CBC addons.
+*   The limit is `ricochetMaxAngle` in the server config; every ricochet is written to the server log.
 
 ### 🎬 Ponder scenes
 
@@ -107,7 +112,7 @@ Done — the battery will engage hostile mobs and other targets you allow. Hold 
 *   **Create Aeronautics / Sable** — ships as targets, transponders on ships, custom turrets on Swivel Bearings and Gun Bearings
 *   **CBC Interception** — shooting down shells and rockets
 *   **Create: Flight Control** — the Autopilot Bridge, Docking Controller and Orbit Beacon (0.8.3+; docking also needs Create Aeronautics)
-*   **CBC Enchanced Shells** — heat-seeking and programmable rocket noses, liquid rocket charge (tested 1.2.2 and 1.5.1)
+*   **CBC Enchanced Shells 1.5.1+** — heat-seeking and programmable rocket noses, liquid rocket charge (older versions are not supported)
 *   **Create: The Factory Must Grow**, **Create: Diesel Generators**, **Create: Petrochem** — fuels for the liquid rocket charge (Petrochem itself needs NeoForge 21.1.230+)
 *   **CBC Advanced Technologies** — rifled barrels, heavy/twin autocannons, rockets (its reworked cannon physics is taken into account)
 *   **CBC Neo Warfare** — rotary and medium cannons
@@ -117,7 +122,7 @@ Done — the battery will engage hostile mobs and other targets you allow. Hold 
 ## ⚠️ Known issues
 
 *   **CBC Advanced Technologies 0.1.4c** is not compatible with CBC 5.11.4+ on its own (crash on firing and when its rockets hit a block). Use **CBC: Advanced technologies crash fix** (tested 1.1.4 with CBC 5.11.7) or CBC 5.11.3. This is not caused by this mod.
-*   **CBC: Firepower Components 0.4.4** does not load with CBC Enchanced Shells newer than 1.3.0 on its own — use Enchanced Shells 1.2.2 with it.
+*   **CBC: Firepower Components 0.4.4** (the latest) does not load with CBC Enchanced Shells newer than 1.3.0 on its own, and this mod needs Enchanced Shells 1.5.1+ — so the rockets and FPC compact mounts can't be used together until FPC is updated. This is not caused by this mod.
 *   Don't put Create: Radars' own auto yaw/pitch controllers on the same mount — the computer leaves such mounts to them.
 
 ***

@@ -90,7 +90,9 @@ dependencies {
         devMods "maven.modrinth:create-aeronautics:${aeronautics_version}"
         if (!project.hasProperty('fcsNoCbcAt')) devMods "maven.modrinth:create-big-cannons-advanced-technologies:${cbcat_version}"
         devMods "maven.modrinth:createaddition:${createaddition_version}"
-        if (!project.hasProperty('fcsNoFpc')) devMods "maven.modrinth:cbc-firepower-components:${fpc_version}"
+        // CBC: Firepower Components 0.4.x не грузится с Enchanced Shells 1.3.0+, а этот мод требует ES 1.5.1+:
+        // FPC - только в сборке без ES (-PfcsNoEs)
+        if (project.hasProperty('fcsNoEs') && !project.hasProperty('fcsNoFpc')) devMods "maven.modrinth:cbc-firepower-components:${fpc_version}"
         // -PfcsNoEs: без CBC Enchanced Shells (носов ракет нет)
         if (!project.hasProperty('fcsNoEs')) devMods "maven.modrinth:cbc-enchanced-shells-create-big-cannons:${es_runtime_version}"
         // -PfcsNoFlight: без Create: Flight Control (мост автопилота не регистрируется)

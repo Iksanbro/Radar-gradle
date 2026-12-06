@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BigCannonProjectileMixin",
-    "CannonProjectileMixin",
-    "EsRocketWarheadMixin"
+    "CannonProjectileMixin"
   ],
   "injectors": {
     "defaultRequire": 0

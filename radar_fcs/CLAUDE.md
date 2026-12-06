@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -171,14 +171,12 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   Жидкостный ракетный заряд (аналог фюзеляжа ES, только ракетный - `canBeLoaded` = false, текстуры под фюзеляж):
   `LiquidChargeBlock` (наследник `PowderChargeBlock` CBC, как фюзеляж ES - иначе площадка ES его не берёт),
   `LiquidChargeBlockEntity` (бак 1000 мБ), `LiquidChargeItem` (+ `Handler` для дозатора), `RocketFuels` (тики тяги по
-  топливу), `LiquidCharges` (тяга ракеты при появлении, рефлексией); тесты `LiquidChargeGameTests`. Dev: ES 1.2.2 (с FPC 0.4.4), свежий - `-Pes_runtime_version=1.5.1 -PfcsNoFpc`.
+  топливу), `LiquidCharges` (тяга ракеты при появлении, рефлексией); тесты `LiquidChargeGameTests`. Мод требует ES 1.5.1+ (`neoforge.mods.toml`); dev: ES 1.5.1, FPC 0.4.4 (требует ES < 1.3.0) - только с `-PfcsNoEs`.
 - Рикошет снарядов CBC: миксины `mixin/BigCannonProjectileMixin` (`AbstractBigCannonProjectile.calculateBlockPenetration`:
   нормаль `CBCUtils.getSurfaceNormalVector` и бросок `RandomSource.nextDouble` - через MixinExtras `@WrapOperation`,
   `require = 0`) и `mixin/CannonProjectileMixin` (`AbstractCannonProjectile.clipAndDamage` - нормаль отскока и итог
   `calculateBlockPenetration` любого класса снаряда: BOUNCE под углом >= предела -> STOP + `onImpact`; утка
-  `compat/RicochetProjectile` - отклонение из баллистики, 0 - не рикошетит); `mixin/EsRocketWarheadMixin` (`@Pseudo`,
-  `RocketEntity.releaseProjectile` ES: `addFreshEntity` боевой части - точка из плота корабля в мир, `Ricochet.warheadToWorld`;
-  ES 1.2.x ставит её в плот, Sable при выталкивании поворачивает скорость на курс корабля); логика - `compat/Ricochet`
+  `compat/RicochetProjectile` - отклонение из баллистики, 0 - не рикошетит); логика - `compat/Ricochet`
   (грань клетки по скорости относительно блока, на корабле Sable - оси плота и поворот, правило: рикошет только под углом
   к поверхности < `ricochetMaxAngle` = 80°, шанс 1 - угол / 80; каждый рикошет - в журнал, без `ricochetLog` первые 30;
   `logStatus` при запуске сервера - применились ли миксины, `ricochetLog` - журнал решений); тесты `RicochetGameTests`
