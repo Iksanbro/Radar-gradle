@@ -40,6 +40,7 @@ public class RicochetGameTests {
     private static final String ARENA = "arena";
 
     @AfterBatch(batch = "ricochet") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "ricochet_deck") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
 
     /**
      * Мишень: стенка 1x3x3 (y 2..4, z от z0) - лобовые на x 40, для выстрелов по касательной - на x 50 (свой ряд: лобовые
@@ -148,6 +149,74 @@ public class RicochetGameTests {
                 h.succeed();
             }
         });
+    }
+
+    /**
+     * Снаряды сверху на палубу летящего корабля Sable (как ракета, пикирующая на корабль): фугасные с замедленным
+     * взрывателем и бронебойные - отвесно (90°) ни один не отскакивает вверх; под 60° к палубе - шанс 25%, в журнал.
+     */
+    @GameTest(template = ARENA, batch = "ricochet_deck", timeoutTicks = 300)
+    public static void shellsFromAboveOnMovingShip(GameTestHelper h) {
+        if (!ModList.get().isLoaded("sable")) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, 0), new BlockPos(70, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(0, 1, 0), new BlockPos(70, 40, 70));
+        Object sub = SableTestSupport.ship(h, new BlockPos(30, 8, 20), 5, new Vec3(0, 0, 0.15), 20, (String) null);
+        dev.radarfcs.FcsConfig.RICOCHET_LOG.set(true);                     // заодно проверка журнала решений
+        Map<Integer, Entity> shots = new HashMap<>();
+        Map<Integer, String> kind = new HashMap<>();
+        Map<String, int[]> stats = new LinkedHashMap<>();
+        Set<Integer> up = new HashSet<>();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t >= 20 && t < 20 + 3 * 16 && (t - 20) % 3 == 0) {
+                int i = (t - 20) / 3;
+                String type = i % 2 == 0 ? "createbigcannons:he_shell" : "createbigcannons:ap_shell";
+                boolean slant = (i / 2) % 2 == 1;
+                var box = SableTestSupport.box(sub);
+                Vec3 c = box.getCenter();
+                Vec3 vel = slant ? new Vec3(1.5, -2.6, 0) : new Vec3(0, -3.0, 0);
+                Vec3 start = new Vec3(c.x - (slant ? 4.0 : 0) + ((i / 4) % 2) * 0.7, box.maxY + 7, c.z + (i / 8) * 0.7 + 2.5);
+                Entity e = EntityType.byString(type).map(ty -> ty.create(level)).orElse(null);
+                if (e == null) return;
+                if (e instanceof rbasamoyai.createbigcannons.munitions.big_cannon.FuzedBigCannonProjectile fz && type.contains("he_shell")) fz.setFuze(delayedFuze());
+                e.moveTo(start.x, start.y, start.z);
+                e.setDeltaMovement(vel);
+                level.addFreshEntity(e);
+                String k = (type.contains("he_shell") ? "he_delayed" : "ap") + (slant ? " 60deg" : " 90deg");
+                shots.put(e.getId(), e);
+                kind.put(e.getId(), k);
+                stats.computeIfAbsent(k, x -> new int[2])[0]++;
+            }
+            for (var en : shots.entrySet()) {
+                Entity e = en.getValue();
+                if (e.isRemoved() || up.contains(en.getKey())) continue;
+                if (e.getDeltaMovement().y > 0.05) {
+                    up.add(en.getKey());
+                    stats.get(kind.get(en.getKey()))[1]++;
+                    FcsMod.LOG.info("[radar_fcs test] deck ricochet {} #{} vel {}", kind.get(en.getKey()), en.getKey(), e.getDeltaMovement());
+                }
+            }
+            if (t == 20 + 3 * 16 + 40) {
+                List<String> lines = new ArrayList<>();
+                stats.forEach((k, v) -> lines.add(k + " " + v[1] + "/" + v[0]));
+                FcsMod.LOG.info("[radar_fcs test] deck ricochet: {}", lines);
+                dev.radarfcs.FcsConfig.RICOCHET_LOG.set(false);
+                stats.forEach((k, v) -> {
+                    if (k.endsWith("90deg") && v[1] > 0) h.fail("shells dropped straight onto a ship deck ricocheted: " + k + " " + v[1] + "/" + v[0]);
+                });
+                h.succeed();
+            }
+        });
+    }
+
+    private static net.minecraft.world.item.ItemStack delayedFuze() {
+        return new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.parse("createbigcannons:delayed_impact_fuze")));
     }
 
     private static Entity spawn(GameTestHelper h, ServerLevel level, Vec3 rel, Vec3 vel, String name, Map<Integer, String> group,

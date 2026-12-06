@@ -35,6 +35,7 @@ public final class FcsConfig {
     public static final ModConfigSpec.IntValue BIG_PULSE_INTERVAL, RAPID_FIRE_POWER;
     public static final ModConfigSpec.BooleanValue LEARN_FROM_SHOTS;
     public static final ModConfigSpec.DoubleValue LEARN_SMOOTHING, MAX_RANGE, RICOCHET_MAX_ANGLE;
+    public static final ModConfigSpec.BooleanValue RICOCHET_LOG;
     // баллистика по умолчанию
     public static final ModConfigSpec.DoubleValue BIG_SPEED, BIG_GRAVITY, BIG_DRAG, RAPID_SPEED, RAPID_GRAVITY, RAPID_DRAG;
     public static final ModConfigSpec.IntValue BIG_TICKS, RAPID_TICKS;
@@ -161,6 +162,8 @@ public final class FcsConfig {
                         "Угол - к грани клетки блока, в которую вошёл снаряд (неполные блоки - как полные), на корабле Sable - с его",
                         "поворотом и скоростью. 0 - без рикошетов")
                 .defineInRange("ricochetMaxAngle", 80.0, 0.0, 90.0);
+        RICOCHET_LOG = b.comment("Диагностика: писать в журнал сервера каждое решение о рикошете снаряда CBC (снаряд, блок, корабль,",
+                        "угол, шанс, итог)").define("ricochetLog", false);
         b.pop();
 
         b.comment("Баллистика, если её не удалось прочитать у пушки (до первого выстрела)").push("ballistics");

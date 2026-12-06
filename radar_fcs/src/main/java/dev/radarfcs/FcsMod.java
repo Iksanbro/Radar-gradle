@@ -58,6 +58,8 @@ public final class FcsMod {
         });
         // подшипники орудия: сервопривод шарнира на каждом шаге физики Sable
         if (dev.radarfcs.compat.Mods.SABLE && dev.radarfcs.compat.Mods.SIMULATED) dev.radarfcs.compat.sable.SableRotor.init(dev.radarfcs.block.GunBearingBlockEntity::physicsStepAll);
+        // правка рикошета CBC (миксины): включилась ли - в журнал при запуске сервера
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> dev.radarfcs.compat.Ricochet.logStatus());
         NeoForge.EVENT_BUS.addListener(ShotObserver::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(ShotObserver::onLevelTick);
         // после ShotObserver: снаряд своей пушки уже помечен вычислителем, здесь - только точка запуска чужих
