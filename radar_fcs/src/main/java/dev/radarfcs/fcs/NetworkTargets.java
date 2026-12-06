@@ -36,6 +36,16 @@ public final class NetworkTargets {
 
     private NetworkTargets() {}
 
+    /** Вычислители радарной сети (загруженные). */
+    public static List<FireControlBlockEntity> computers(ServerLevel level, @Nullable UUID network) {
+        List<FireControlBlockEntity> out = new ArrayList<>();
+        if (network == null) return out;
+        for (BlockPos p : LinkRegistry.members(level, network)) {
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FireControlBlockEntity f) out.add(f);
+        }
+        return out;
+    }
+
     @Nullable
     public static Target of(ServerLevel level, @Nullable UUID network) {
         return of(level, network, null);

@@ -129,9 +129,12 @@ public final class RocketGuidance {
         });
     }
 
-    /** Наводимые ракеты измерения (игровые тесты); уже удалённые (до чистки в начале тика) - нет. */
+    /**
+     * Наводимые ракеты измерения (игровые тесты). Ракета, удалённая в этом тике (удар), ещё в списке до его чистки в
+     * начале следующего тика: тесты видят её последнюю позицию - точку удара.
+     */
     public static List<Guided> guided(Level level) {
-        return ACTIVE.getOrDefault(level.dimension(), List.of()).stream().filter(g -> !g.rocket.isRemoved()).toList();
+        return List.copyOf(ACTIVE.getOrDefault(level.dimension(), List.of()));
     }
 
     /** Нос снят со стенда (площадка уводит стек в ракету или нос сломали): его настройки - на этот тик. */
@@ -154,6 +157,11 @@ public final class RocketGuidance {
         if (data == null) return;
         Guided g = new Guided(rocket, data);
         if (kind == NoseData.Kind.NETWORK) {
+            // ракета сети - своя для её вычислителя (и его владельца, команды): перехват своих ракет не сбивает
+            for (dev.radarfcs.block.FireControlBlockEntity f : NetworkTargets.computers(level, data.network())) {
+                dev.radarfcs.fcs.ProjectileTracking.markFired(rocket, f.getBlockPos(), f.owner(), f.ownerTeam());
+                break;
+            }
             // цель - захваченная носом при пуске, иначе цель сети сейчас; потом не меняется
             NetworkTargets.Target t = NetworkTargets.of(level, data.network(), new Vec(rocket.getX(), rocket.getY(), rocket.getZ()));
             String lock = data.lock() != null ? data.lock() : t == null ? null : t.id();

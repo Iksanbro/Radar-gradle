@@ -80,12 +80,16 @@ public class RocketGameTests {
     /**
      * Убрать ракеты CBC Enchanced Shells прошлых пакетов: под тягой ракеты с нашими носами летят прямо и далеко, и
      * недолетевшая ракета прошлого теста иначе попадает в соседний (тест берёт её за свою, головка - чужого моба).
+     * Ракета, улетевшая в незагруженные чанки, «спрятана»: её нет в getAllEntities и общей чистке пакета, но объект жив
+     * и снова полетит, когда следующий тест загрузит эти чанки, - такие берутся из списка наведения.
      */
     static void clearRockets(ServerLevel l) {
         if (!Mods.ENHANCED_SHELLS) return;
-        List<net.minecraft.world.entity.Entity> doomed = new java.util.ArrayList<>();
+        java.util.Set<net.minecraft.world.entity.Entity> doomed = new java.util.LinkedHashSet<>();
         for (var e : l.getAllEntities()) if (Es.isRocket(e)) doomed.add(e);
+        for (RocketGuidance.Guided g : RocketGuidance.guided(l)) if (!g.rocket().isRemoved()) doomed.add(g.rocket());
         doomed.forEach(net.minecraft.world.entity.Entity::discard);
+        if (!doomed.isEmpty()) FcsMod.LOG.info("[radar_fcs test] cleared {} leftover rocket(s) before the batch", doomed.size());
     }
 
     /** Ракета на стартовой площадке: площадка в base, 2 заряда, ядро, нос - вдоль dir. Возвращает позицию носа. */
@@ -968,12 +972,23 @@ public class RocketGameTests {
             return;
         }
         UUID net = noses.get(0).network();
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(6, 1, 50))) instanceof FireControlBlockEntity fcs)) {
+            h.fail("no fire control computer");
+            return;
+        }
         BlockPos[] pads = {new BlockPos(6, 16, 20), new BlockPos(6, 16, 14), new BlockPos(6, 16, 26)};
         Launches l = new Launches();
         int[] reloadAt = {-1};
         h.onEachTick(() -> {
             int t = (int) h.getTick();
             l.tick(h.getLevel(), t);
+            // ракеты сети - свои для её вычислителя: автопушка (перехват с CBC Interception) их не сбивает
+            for (RocketGuidance.Guided g : RocketGuidance.guided(h.getLevel())) {
+                String rid = g.rocket().getUUID().toString();
+                var tr = fcs.sensor().get(rid);
+                if (tr != null && !tr.friendly) h.fail("the computer treats its network's rocket as hostile");
+                for (var ms : fcs.mountStates()) if (rid.equals(ms.targetId)) h.fail("a cannon of the network aims at its own rocket");
+            }
             List<int[]> r = l.list();
             if (t % 40 == 0) FcsMod.LOG.info("[radar_fcs test] rocket_reset t {} rockets{} husk alive {}", t, l, husk.isAlive());
             if (reloadAt[0] < 0 && r.size() > 1) h.fail("more than one rocket before the reload:" + l);
