@@ -4,6 +4,7 @@
   "package": "dev.radarfcs.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AddonProjectileMixin",
     "BigCannonProjectileMixin",
     "CannonProjectileMixin"
   ],

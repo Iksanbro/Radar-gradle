@@ -77,10 +77,10 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 *   Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
 *   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled and its settings tab is greyed out.
 
-### ↩️ Ricochets of CBC shells
+### ↩️ CBC shells hit the real surface
 
-*   Shells ricochet **only below 80° to the surface**, more likely the shallower the hit (70° — 12 %, 40° — 50 %, 10° — 88 %) — on the ground and on Sable ships. No more head-on ricochets off slabs, stairs or turned ships. Also applies to shells of CBC addons.
-*   The limit is `ricochetMaxAngle` in the server config; every ricochet is written to the server log.
+*   Ricochets follow CBC's own rules, but the angle and the bounce use the real surface: **stairs are a 45° slope** from the sloped side (a shell bounces off sideways along it), **slabs are half blocks**, and on **turned Sable ships** a head-on hit no longer looks like a graze. Also for shells of CBC addons.
+*   Every ricochet is written to the server log.
 
 ### 🎬 Ponder scenes
 

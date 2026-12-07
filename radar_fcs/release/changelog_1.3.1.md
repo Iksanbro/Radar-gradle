@@ -2,7 +2,7 @@
 
 ## English
 - **New: Laser Designator on a Sable ship** — the network's guns and rockets aim at the block you pointed at, not at the ship's centre.
-- **New ricochet rule for CBC shells** — only below 80° to the surface, more likely the shallower the hit; no more head-on ricochets off slabs, stairs and turned Sable ships. Also for shells of CBC addons.
+- **CBC shells hit the real surface** — ricochet follows CBC's own rules, but stairs are a 45° slope (from the sloped side), slabs are half blocks, and turned Sable ships no longer make a head-on hit look like a graze. Also for shells of CBC addons.
 - Every ricochet is written to the server log (the first 30 after start).
 - A cannon with its own targets no longer aims at a hand-designated target of a type it is not allowed.
 - CBC Enchanced Shells **1.5.1 or newer** is required for the rocket features (with older versions a rocket's shell flew off sideways or back after hitting a turned ship).
@@ -10,7 +10,7 @@
 
 ## Русский
 - **Новое: лазерный целеуказатель по кораблю Sable** — пушки и ракеты сети целятся в блок, в который ткнули, а не в центр корабля.
-- **Новое правило рикошета снарядов CBC** — только под углом к поверхности меньше 80°, тем чаще, чем он меньше; от полублоков, ступенек и повёрнутых кораблей Sable в лоб больше не рикошетят. И для снарядов аддонов CBC.
+- **Снаряды CBC бьются о настоящую поверхность** — рикошет по правилам самого CBC, но ступенька — склон 45° (со стороны скоса), полублок — полублок, а у повёрнутого корабля Sable удар в лоб больше не выглядит касательным. И для снарядов аддонов CBC.
 - Каждый рикошет пишется в журнал сервера (первые 30 после запуска).
 - Пушка со своими целями больше не наводится на цель, назначенную вручную, если её тип этой пушке не разрешён.
 - Для ракет нужен CBC Enchanced Shells **1.5.1 или новее** (со старыми снаряд ракеты после попадания в повёрнутый корабль улетал вбок или назад).
