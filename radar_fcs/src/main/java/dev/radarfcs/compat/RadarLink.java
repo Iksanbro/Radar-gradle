@@ -78,20 +78,44 @@ public final class RadarLink {
 
     @Nullable
     private static com.happysg.radar.block.monitor.MonitorBlockEntity monitorController(com.happysg.radar.block.monitor.MonitorBlockEntity m) {
-        try {
-            Object c = m.getClass().getMethod("getController").invoke(m);
-            if (c instanceof com.happysg.radar.block.monitor.MonitorBlockEntity mc) return mc;
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // 5.x
+        java.lang.reflect.Method get = method(m.getClass(), "getController");
+        if (get != null) {
+            try {
+                Object c = get.invoke(m);
+                if (c instanceof com.happysg.radar.block.monitor.MonitorBlockEntity mc) return mc;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 5.x
+            }
         }
-        try {
-            Object p = m.getClass().getMethod("getMonitorControllerPos").invoke(m);
-            if (p instanceof BlockPos pos && m.getLevel() != null
-                    && m.getLevel().getBlockEntity(pos) instanceof com.happysg.radar.block.monitor.MonitorBlockEntity mc) return mc;
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // нет ведущего
+        java.lang.reflect.Method pos = method(m.getClass(), "getMonitorControllerPos");
+        if (pos != null) {
+            try {
+                Object p = pos.invoke(m);
+                if (p instanceof BlockPos bp && m.getLevel() != null
+                        && m.getLevel().getBlockEntity(bp) instanceof com.happysg.radar.block.monitor.MonitorBlockEntity mc) return mc;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // нет ведущего
+            }
         }
         return null;
+    }
+
+    /**
+     * Публичные методы без параметров по классу и имени: ищутся один раз (раньше - {@code getMethod} при каждом вызове,
+     * а отсутствующий в этой версии Create: Radars метод ещё и бросал исключение - каждый тик монитора и каждый кадр).
+     */
+    private static final java.util.Map<Class<?>, java.util.Map<String, java.util.Optional<java.lang.reflect.Method>>> METHODS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Nullable
+    private static java.lang.reflect.Method method(Class<?> c, String name) {
+        return METHODS.computeIfAbsent(c, k -> new java.util.concurrent.ConcurrentHashMap<>()).computeIfAbsent(name, n -> {
+            try {
+                return java.util.Optional.of(c.getMethod(n));
+            } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
+                return java.util.Optional.empty();
+            }
+        }).orElse(null);
     }
 
     public static boolean isRunning(BlockEntity be) {
@@ -145,10 +169,12 @@ public final class RadarLink {
     private static Object callFloat(BlockEntity be, String... names) {
         if (!apiAvailable() || !(be instanceof IRadar)) return null;
         for (String n : names) {
+            java.lang.reflect.Method m = method(be.getClass(), n);
+            if (m == null) continue;                                       // нет в этой версии
             try {
-                return be.getClass().getMethod(n).invoke(be);
+                return m.invoke(be);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                // нет в этой версии
+                // сбой вызова - следующее имя
             }
         }
         return null;

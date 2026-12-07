@@ -4,6 +4,18 @@
 
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
+## 🆕 New in 1.4
+*   **Optimization with no change in behaviour**: target tracking is faster (bit-for-bit the same results), the radar monitor no longer looks up Create: Radars methods by reflection every tick and every frame. In a stress scene (4 computers, 8 autocannons, 40 targets) target tracking takes about 20% less server time.
+*   Tested again with every supported set of mods.
+
+### From 1.3.1
+*   **Laser Designator on a Sable ship**: the network's guns and rockets aim at the block you pointed at, not at the ship's centre.
+*   **CBC shells hit the real surface**: stairs are a 45° slope from the sloped side, slabs are half blocks, turned Sable ships keep their rotation; ricochet follows CBC's own rules.
+*   A cannon with its own targets does not aim at a hand-designated target of a type it is not allowed.
+*   **Designator Camera**: designate targets for the network through it; it does not control the guns.
+*   The Intercept and Rockets tabs are always shown; without the needed add-on they are greyed out with a note on what to install.
+*   Rockets need **CBC Enchanced Shells 1.5.1 or newer**.
+
 ***
 
 ## ✨ Features

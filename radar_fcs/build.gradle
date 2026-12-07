@@ -195,6 +195,10 @@ neoForge {
             if (project.hasProperty('fcsProbe')) systemProperty 'radarfcs.probe', 'true'
             // только тесты с этими подстроками в имени (класс.метод): -PfcsTests=mountinunloading,staletrigger
             if (project.hasProperty('fcsTests')) systemProperty 'radar_fcs.tests', project.property('fcsTests')
+            // нагрузочная сцена (PerfGameTests, в обычном прогоне пропускается): -PfcsPerf -PfcsTests=perf
+            if (project.hasProperty('fcsPerf')) systemProperty 'radar_fcs.perf', 'true'
+            // профиль JFR прогона (поиск горячих мест): -PfcsJfr=<файл .jfr>
+            if (project.hasProperty('fcsJfr')) jvmArgument "-XX:StartFlightRecording=settings=${project.findProperty('fcsJfc') ?: 'profile'},filename=${project.property('fcsJfr')}"
         }
     }
 

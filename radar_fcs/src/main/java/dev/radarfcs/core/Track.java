@@ -62,6 +62,12 @@ public final class Track {
     private final long[] ht = new long[CAP];
     private final double[] hx = new double[CAP], hy = new double[CAP], hz = new double[CAP];
     private int head, size;
+    /**
+     * Веса и сдвиги по времени замеров окна (от последнего назад), посчитанные для окна {@link #wWindow} при последней
+     * подгонке: подгонка и невязки одного окна берут их отсюда, а не считают {@code Math.exp} заново (те же числа).
+     */
+    private final double[] wBuf = new double[CAP], dtBuf = new double[CAP];
+    private int wCount, wWindow = -1;
 
     Track(String id, Kind kind, String name, Vec pos, long tick) {
         this.id = id;
@@ -105,6 +111,7 @@ public final class Track {
     void reset(Vec p, long tick) {
         size = 0;
         head = 0;
+        wWindow = -1;
         samples = 0;
         vel = Vec.ZERO;
         acc = Vec.ZERO;
@@ -119,6 +126,7 @@ public final class Track {
         hz[head] = p.z();
         head = (head + 1) % CAP;
         if (size < CAP) size++;
+        wWindow = -1;                                       // новый замер - веса окна заново
         samples++;
         lastTick = tick;
         pos = p;
@@ -145,14 +153,12 @@ public final class Track {
 
     private double residualOf(Vec p0, Vec v, Vec a, int windowTicks) {
         int last = (head - 1 + CAP) % CAP;
-        long t0 = ht[last];
-        double tau = Math.max(2.0, windowTicks * 0.5), sw = 0, sr = 0;
+        weights(windowTicks);
+        double sw = 0, sr = 0;
         int n = 0;
-        for (int k = 0; k < size; k++) {
+        for (int k = 0; k < wCount; k++) {
             int i = (last - k + CAP) % CAP;
-            double dt = ht[i] - t0;
-            if (-dt > windowTicks && n >= 2) break;
-            double w = Math.exp(dt / tau);
+            double dt = dtBuf[k], w = wBuf[k];
             double ex = hx[i] - (p0.x() + v.x() * dt + 0.5 * a.x() * dt * dt);
             double ey = grounded ? 0 : hy[i] - (p0.y() + v.y() * dt + 0.5 * a.y() * dt * dt);
             double ez = hz[i] - (p0.z() + v.z() * dt + 0.5 * a.z() * dt * dt);
@@ -168,20 +174,40 @@ public final class Track {
      * ускорение берётся, только если оно заметно лучше объясняет замеры (иначе это шум, а не манёвр:
      * экстраполяция шумового ускорения на время полёта снаряда уводит прицел на блоки).
      */
-    private void fitWindow(int windowTicks, double maxAccel) {
+    /**
+     * Веса замеров окна windowTicks (от последнего назад, пока замер в окне, но не меньше двух): w = exp(dt / tau),
+     * tau = max(2, окно / 2). Считаются один раз на окно, пока не пришёл новый замер.
+     */
+    private void weights(int windowTicks) {
+        if (wWindow == windowTicks) return;
         int last = (head - 1 + CAP) % CAP;
         long t0 = ht[last];
-        double bx = hx[last], by = hy[last], bz = hz[last];
         double tau = Math.max(2.0, windowTicks * 0.5);
-        double s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
-        double rx0 = 0, rx1 = 0, rx2 = 0, ry0 = 0, ry1 = 0, ry2 = 0, rz0 = 0, rz1 = 0, rz2 = 0;
         int n = 0;
-        long minT = t0;
         for (int k = 0; k < size; k++) {
             int i = (last - k + CAP) % CAP;
             double dt = ht[i] - t0;                     // <= 0
             if (-dt > windowTicks && n >= 2) break;
-            double w = Math.exp(dt / tau);
+            dtBuf[n] = dt;
+            wBuf[n] = Math.exp(dt / tau);
+            n++;
+        }
+        wCount = n;
+        wWindow = windowTicks;
+    }
+
+    private void fitWindow(int windowTicks, double maxAccel) {
+        int last = (head - 1 + CAP) % CAP;
+        long t0 = ht[last];
+        double bx = hx[last], by = hy[last], bz = hz[last];
+        weights(windowTicks);
+        double s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+        double rx0 = 0, rx1 = 0, rx2 = 0, ry0 = 0, ry1 = 0, ry2 = 0, rz0 = 0, rz1 = 0, rz2 = 0;
+        int n = 0;
+        long minT = t0;
+        for (int k = 0; k < wCount; k++) {
+            int i = (last - k + CAP) % CAP;
+            double dt = dtBuf[k], w = wBuf[k];
             double dx = hx[i] - bx, dy = hy[i] - by, dz = hz[i] - bz;
             s0 += w; s1 += w * dt; s2 += w * dt * dt; s3 += w * dt * dt * dt; s4 += w * dt * dt * dt * dt;
             rx0 += w * dx; rx1 += w * dx * dt; rx2 += w * dx * dt * dt;

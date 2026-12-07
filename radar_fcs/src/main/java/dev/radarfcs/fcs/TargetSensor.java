@@ -348,10 +348,19 @@ public final class TargetSensor {
         return dot > 0 && s.indexOf(':') < 0 ? s.substring(0, dot) + ":" + s.substring(dot + 1) : s;
     }
 
+    /** Имена типов сущностей ("minecraft:zombie"): реестр после загрузки не меняется, строка не собирается каждый тик. */
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, String> TYPE_KEYS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static String typeKey(Entity e) {
+        return TYPE_KEYS.computeIfAbsent(e.getType(),
+                t -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t).toString());
+    }
+
     /** Сущность из списка игнорируемых (конфиг) или служебный контрапшен. */
     public static boolean isIgnoredEntity(Entity e) {
         if (ContraptionCompat.isContraption(e)) return ContraptionCompat.isIgnored(e);
-        String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+        String id = typeKey(e);
         return FcsConfig.IGNORED_ENTITIES.get().contains(id);
     }
 
@@ -382,7 +391,7 @@ public final class TargetSensor {
         t.tagName = named;
         t.handle = e;
         t.hostile = e instanceof Enemy;
-        t.typeId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+        t.typeId = typeKey(e);
         t.playerName = e instanceof Player p ? p.getGameProfile().getName() : null;
         // габарит сущности - точный прямоугольник по осям, как его проверяет CBC; у контрапшена он лишь описанный
         t.half = kind == Track.Kind.CONTRAPTION ? null : new Vec(bb.getXsize() * 0.5, bb.getYsize() * 0.5, bb.getZsize() * 0.5);
@@ -403,7 +412,7 @@ public final class TargetSensor {
         t.hostile = true;
         t.munition = type;
         t.path = ProjectileTracking.path(level, e, type);
-        t.typeId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
+        t.typeId = typeKey(e);
         t.playerName = null;
         t.half = null;
         t.volume = e.getBbWidth() * e.getBbWidth() * e.getBbHeight();
