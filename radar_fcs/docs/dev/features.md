@@ -1471,3 +1471,21 @@
    шума (4.35-4.40 мс) - мод в нём около 1 мс. Остальное (повторная оценка одних и тех же целей каждым вычислителем,
    сборка `CompoundTag` монитора раз в 10 тиков, редстоун CBC при спуске) не менялось: заметного выигрыша без риска
    изменить поведение там нет.
+97. (выпуск 1.4, версия та же; отчёт игрока: «the game will crash, then essentially chunk ban you until the bugged
+   sublevel is removed», Sable 2.0.6, Aeronautics 1.3.2, мод 1.1: `Constraint validation failed: pos2 does not fall
+   within the plot of the second sub-level` в `SableRotor.attach <- GunBearingBlockEntity.reattach <- tick`, перед этим
+   `Failed to move block radar_fcs:gun_bearing_plate ... -> ...` в другой плот; воспроизвести вручную не смог, было 2 раза).
+   Причина: Sable переносит блоки поворотной части в новый под-уровень (раскол постройки), у пластины `afterMove` ->
+   `plateMoved` - подшипник брал новое место пластины, но держал старый под-уровень; шарнир Sable проверяет, что точка
+   крепления в плоте своего тела (`PhysicsConstraintConfiguration.validateAnchors`), и бросает исключение. При переносе
+   его ловил сам Sable («Failed to move block»), а тик подшипника звал `reattach` каждый тик без защиты - «Ticking block
+   entity», сервер падал при каждой загрузке чанка. Исправление: `SableRotor.attach` - шарнир только если p2 в плоте
+   поворотной части и p1 в плоте основания (или в мире вне сетки плотов), иначе null; `addConstraint` в try/catch (одна
+   строка в журнал за запуск); `SableRotor.containingId`; `GunBearingBlockEntity.followPlate` - под-уровень подшипника -
+   тот, в плоте которого стоит пластина (при переезде пластины и в тике без шарнира - так чинится и мир, сохранённый
+   1.1 со старым под-уровнем). Тест `gunBearingFollowsPlateToAnotherSubLevel` (батч `turret_bearing_move`): подшипник с
+   поворотной частью из двух блоков, пластина и блок над ней - в новый под-уровень через
+   `SubLevelAssemblyHelper.assembleBlocks` по блокам плота (`SableTestSupport.splitOff`, те же `beforeMove/afterMove`);
+   без исправления - те же «Failed to move block» и падение сервера «Ticking block entity», с исправлением - подшипник
+   держит новый под-уровень, шарнир стоит, остаток старого цел; затем подшипнику подменяется старый под-уровень без
+   шарнира (как в мире после ошибки) - через тик снова новый и шарнир. Версия осталась 1.4 (по просьбе пользователя).

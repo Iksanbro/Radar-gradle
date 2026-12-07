@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96; 1.4, вылет подшипника при переносе пластины - п. 97).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -145,8 +145,10 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   разобранный вручную от кольца не собирается - `holdDisassembled`)
   + пластина `block/GunBearingPlateBlock(Entity)` в плоте + `compat/sable/SableRotor` (сборка/разборка
   `SimAssemblyHelper`, шарнир `RotaryConstraint`, мотор `servo` - критическое демпфирование, жёсткость по моменту
-  инерции всего поворачиваемого, упреждение); тесты у начала координат - `DevAutostop.NearOrigin`; тесты
-  `gunBearingsAimWithoutWobble`, `gunBearingShaftPassesThrough`, `gunBearingStopsAtBlocks`; вид при Aeronautics - их модель/текстура, перекрашенные у
+  инерции всего поворачиваемого, упреждение; шарнир - только если обе точки в плотах своих тел, иначе null без
+  исключения); пластину Sable может перенести в другой под-уровень - подшипник держит под-уровень, где пластина
+  (`followPlate`); тесты у начала координат - `DevAutostop.NearOrigin`; тесты
+  `gunBearingsAimWithoutWobble`, `gunBearingShaftPassesThrough`, `gunBearingStopsAtBlocks`, `gunBearingFollowsPlateToAnotherSubLevel`; вид при Aeronautics - их модель/текстура, перекрашенные у
   игрока при запуске `client/AeroBearingLook` в пакет `<игра>/radar_fcs/aeronautics_bearing_pack`; ассеты Aeronautics
   в наш jar не копировать - All Rights Reserved). Лазерный целеуказатель - `item/LaserDesignatorItem`
   (привязка к монитору; ПКМ держать - прицел и зелёный луч `client/DesignatorClient`; ЛКМ - `net/DesignatorPayloads` ->

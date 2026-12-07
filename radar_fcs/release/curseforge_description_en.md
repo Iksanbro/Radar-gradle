@@ -6,6 +6,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 
 ## 🆕 New in 1.4
 *   **Optimization with no change in behaviour**: target tracking is faster (bit-for-bit the same results), the radar monitor no longer looks up Create: Radars methods by reflection every tick and every frame. In a stress scene (4 computers, 8 autocannons, 40 targets) target tracking takes about 20% less server time.
+*   **Fixed a server crash with the Gun Bearing on Sable** when Sable moved its plate into another sub-level (the turning part split): the server crashed every time the chunk loaded. An already affected world repairs itself.
 *   Tested again with every supported set of mods.
 
 ### From 1.3.1

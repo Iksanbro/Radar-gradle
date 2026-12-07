@@ -227,6 +227,11 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         return cog.getSpeed();
     }
 
+    /** Шарнир Sable к поворотной части стоит (только с Sable). */
+    public boolean jointed() {
+        return SableRotor.valid(handle);
+    }
+
     public boolean locked() {
         return locked;
     }
@@ -294,6 +299,9 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
                 forgetAssembly(sl);
                 return;
             }
+            // Sable мог перенести пластину в другой под-уровень (раскол постройки): держать тот, где она стоит (и миры,
+            // сохранённые со старым под-уровнем, - раньше шарнир к нему падал исключением каждый тик)
+            followPlate(sl);
             if (SableRotor.exists(sl, subLevel)) reattach(sl);
             if (!SableRotor.valid(handle)) return;
         }
@@ -466,11 +474,29 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         if (subLevel != null && SableRotor.exists(sl, subLevel)) reattach(sl);
     }
 
-    /** Пластина переехала. */
+    /**
+     * Пластина переехала: её постройку собрали в другую или Sable раскалывает поворотную часть - пластина уходит в плот
+     * другого под-уровня. Подшипник держит тот под-уровень, где пластина теперь стоит (иначе шарнир со старым
+     * под-уровнем и новой точкой Sable отвергает).
+     */
     void plateMoved(BlockPos newPlate) {
         platePos = newPlate.immutable();
-        if (level instanceof ServerLevel sl) reattach(sl);
+        if (level instanceof ServerLevel sl) {
+            followPlate(sl);
+            reattach(sl);                     // не встал (Sable ещё переносит блоки) - снова в следующем тике
+        }
         setChanged();
+    }
+
+    /** Под-уровень подшипника - тот, в плоте которого стоит его пластина (пластина в мире или не загружена - без смены). */
+    private void followPlate(ServerLevel sl) {
+        if (platePos == null || !sl.isLoaded(platePos)) return;
+        if (!(sl.getBlockState(platePos).getBlock() instanceof GunBearingPlateBlock)) return;
+        UUID real = SableRotor.containingId(sl, platePos);
+        if (real != null && !real.equals(subLevel)) {
+            subLevel = real;
+            setChanged();
+        }
     }
 
     /** Блок сломан (не переезд): шарнир и пластина снимаются - поворотная часть остаётся свободной постройкой. */

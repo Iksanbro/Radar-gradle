@@ -51,6 +51,7 @@ public class TurretGameTests {
     @BeforeBatch(batch = "turret_bearing") public static void b3(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_parts") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "turret_bearing_move") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_split2") public static void b4(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing_split2") public static void a4(ServerLevel l) { FcsGameTests.cleanup(l); }
 
@@ -408,6 +409,92 @@ public class TurretGameTests {
             }
             if (Math.abs(g.angle()) > 0.5) throw new GameTestAssertException("turning part turned without a cogwheel: " + g.angle());
             h.succeed();
+        });
+    }
+
+    /**
+     * Sable переносит пластину подшипника в другой под-уровень (раскол поворотной части; в 1.1 - «Constraint validation
+     * failed: pos2 does not fall within the plot of the second sub-level» каждый тик, сервер падал при каждой загрузке
+     * чанка): подшипник держит под-уровень, где теперь пластина, шарнир встаёт к нему, остаток старого под-уровня цел.
+     * Мир, сохранённый со старым под-уровнем (после той ошибки), подшипник чинит сам.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_move", timeoutTicks = 200)
+    public static void gunBearingFollowsPlateToAnotherSubLevel(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos bearing = new BlockPos(20, 2, 20);
+        h.setBlock(bearing, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        h.setBlock(bearing.above(), FcsGameTests.block("create:andesite_casing").defaultBlockState());
+        h.setBlock(bearing.above().east(), FcsGameTests.block("create:andesite_casing").defaultBlockState());
+        FcsGameTests.CREATED.add(h.absolutePos(bearing));
+        BlockPos a = h.absolutePos(bearing.above());
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 1, a.getZ() + 1)));
+        UUID[] ids = new UUID[2];                                     // старый под-уровень, новый (с пластиной)
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (!(level.getBlockEntity(h.absolutePos(bearing)) instanceof dev.radarfcs.block.GunBearingBlockEntity g)) {
+                throw new GameTestAssertException("no gun bearing");
+            }
+            if (t == 5) {
+                g.assembleNow();
+                SableTestSupport.trackId(level, g.subLevel());
+                if (!g.assembled() || g.platePos() == null) throw new GameTestAssertException("bearing did not assemble");
+                ids[0] = g.subLevel();
+                return;
+            }
+            if (t == 15) {
+                if (!g.jointed()) throw new GameTestAssertException("no joint after assembly");
+                BlockPos plate = g.platePos(), front = plate.above(), side = front.east();
+                if (!level.getBlockState(side).is(FcsGameTests.block("create:andesite_casing"))) {
+                    throw new GameTestAssertException("turning part layout: no casing at " + side + " in the plot");
+                }
+                // пластина и блок над ней - в новый под-уровень, боковой блок остаётся в старом
+                ids[1] = SableTestSupport.splitOff(level, List.of(plate, front));
+                FcsMod.LOG.info("[radar_fcs test] bearing_move: plate {} moved to sub-level {}, now at {}, bearing holds {}",
+                        plate, ids[1], g.platePos(), g.subLevel());
+                return;
+            }
+            if (t == 30 || t == 60) {
+                if (!ids[1].equals(g.subLevel())) {
+                    throw new GameTestAssertException("bearing still holds sub-level " + g.subLevel() + ", plate is in " + ids[1]);
+                }
+                if (!ids[1].equals(dev.radarfcs.compat.sable.SableRotor.containingId(level, g.platePos()))) {
+                    throw new GameTestAssertException("bearing lost its plate: " + g.platePos() + " is "
+                            + level.getBlockState(g.platePos()) + " in sub-level "
+                            + dev.radarfcs.compat.sable.SableRotor.containingId(level, g.platePos()) + ", loaded " + level.isLoaded(g.platePos())
+                            + ", new sub-level exists " + dev.radarfcs.compat.sable.SableRotor.exists(level, ids[1]));
+                }
+                if (!g.jointed()) throw new GameTestAssertException("no joint to the plate's new sub-level");
+                if (Double.isNaN(g.angle())) throw new GameTestAssertException("no angle of the turning part");
+                if (!dev.radarfcs.compat.sable.SableRotor.exists(level, ids[0])) {
+                    throw new GameTestAssertException("the rest of the old turning part was lost");
+                }
+            }
+            if (t == 30) {
+                // мир, сохранённый 1.1 после ошибки: старый под-уровень и новое место пластины, шарнира нет
+                try {
+                    var f = dev.radarfcs.block.GunBearingBlockEntity.class.getDeclaredField("subLevel");
+                    f.setAccessible(true);
+                    f.set(g, ids[0]);
+                    var hf = dev.radarfcs.block.GunBearingBlockEntity.class.getDeclaredField("handle");
+                    hf.setAccessible(true);
+                    dev.radarfcs.compat.sable.SableRotor.remove(hf.get(g));
+                    hf.set(g, null);
+                } catch (ReflectiveOperationException e) {
+                    throw new GameTestAssertException("test setup: " + e);
+                }
+                return;
+            }
+            if (t == 60) {
+                FcsMod.LOG.info("[radar_fcs test] bearing_move: bearing holds {}, plate {}, angle {}", g.subLevel(), g.platePos(),
+                        String.format(java.util.Locale.ROOT, "%.2f", g.angle()));
+                h.succeed();
+            }
         });
     }
 

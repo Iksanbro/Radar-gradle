@@ -116,6 +116,16 @@ public final class SableRotor {
         return subLevel(level, id) != null;
     }
 
+    /** Под-уровень, в плоте которого стоит блок (пластина подшипника), или null - блок в мире. */
+    @Nullable
+    public static UUID containingId(ServerLevel level, BlockPos pos) {
+        SubLevel s = Sable.HELPER.getContaining(level, pos);
+        return s instanceof ServerSubLevel ss && !ss.isRemoved() ? ss.getUniqueId() : null;
+    }
+
+    /** Шарнир не встал (для журнала - один раз за запуск). */
+    private static boolean attachWarned;
+
     /**
      * Шарнир между основанием подшипника и его под-уровнем (как у подшипника Aeronautics): точки крепления - центр блока
      * перед подшипником (в координатах основания) и он же в плоте (перед пластиной, на тысячную блока назад по оси),
@@ -130,9 +140,25 @@ public final class SableRotor {
         Vector3d n = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
         Vector3d p1 = JOMLConversion.toJOML(bearingPos.relative(facing).getCenter());
         Vector3d p2 = JOMLConversion.toJOML(platePos.relative(facing).getCenter()).sub(new Vector3d(n).mul(0.001));
-        PhysicsPipeline pipeline = SubLevelContainer.getContainer(level).physicsSystem().getPipeline();
-        RotaryConstraintHandle h = pipeline.addConstraint(containing instanceof ServerSubLevel s ? s : null, sub,
-                new RotaryConstraintConfiguration(p1, p2, n, n));
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        // Sable отвергает шарнир исключением, если точка не в плоте своего тела. Так бывает, когда Sable перенёс
+        // пластину в другой под-уровень (раскол постройки): подшипник держал старый - исключение в каждом тике роняло
+        // сервер. Не та пара точек и тел - шарнира нет, подшипник найдёт новый под-уровень пластины.
+        if (!sub.getPlot().contains(p2)) return null;
+        if (containing instanceof ServerSubLevel base ? !base.getPlot().contains(p1) : container.inBounds(p1)) return null;
+        PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+        RotaryConstraintHandle h;
+        try {
+            h = pipeline.addConstraint(containing instanceof ServerSubLevel s ? s : null, sub,
+                    new RotaryConstraintConfiguration(p1, p2, n, n));
+        } catch (RuntimeException e) {
+            if (!attachWarned) {
+                attachWarned = true;
+                dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] gun bearing at {}: Sable refused the joint to sub-level {} (plate {}): {}",
+                        bearingPos, id, platePos, e.toString());
+            }
+            return null;
+        }
         if (h != null) h.setContactsEnabled(false);
         return h;
     }

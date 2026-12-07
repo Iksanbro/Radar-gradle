@@ -166,6 +166,22 @@ final class SableTestSupport {
         CREATED.clear();
     }
 
+    /**
+     * Перенести блоки из плота под-уровня в новый под-уровень - как Sable при расколе постройки (те же
+     * {@code beforeMove}/{@code afterMove} у блоков; новый под-уровень Sable сам ставит в мир на месте блоков).
+     * Возвращает id нового.
+     */
+    static java.util.UUID splitOff(net.minecraft.server.level.ServerLevel level, java.util.List<BlockPos> plotBlocks) {
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos p : plotBlocks) {
+            x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
+            x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+        }
+        ServerSubLevel sub = track(SubLevelAssemblyHelper.assembleBlocks(level, plotBlocks.get(0), plotBlocks,
+                new BoundingBox3i(x0, y0, z0, x1, y1, z1)));
+        return sub.getUniqueId();
+    }
+
     static java.util.UUID subId(Object handle) {
         return ((ServerSubLevel) handle).getUniqueId();
     }
