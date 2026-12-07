@@ -4,10 +4,10 @@
 
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
-## 🆕 New in 1.4
-*   **Optimization with no change in behaviour**: target tracking is faster (bit-for-bit the same results), the radar monitor no longer looks up Create: Radars methods by reflection every tick and every frame. In a stress scene (4 computers, 8 autocannons, 40 targets) target tracking takes about 20% less server time.
-*   **Fixed a server crash with the Gun Bearing on Sable** when Sable moved its plate into another sub-level (the turning part split): the server crashed every time the chunk loaded. An already affected world repairs itself.
-*   The Designator Camera is now black.
+## 🆕 New in 1.4 (since 1.3)
+*   **Fixed a server crash with the Gun Bearing on Sable**: when Sable moved the bearing plate into another sub-level (the turning part split), the server crashed every time that chunk loaded. The bearing now follows its plate, and an already affected world repairs itself on load.
+*   The Designator Camera is now black (the lens stays green).
+*   **Faster, with no change in behaviour**: target tracking does less math per measurement (bit-for-bit the same results), and the radar monitor no longer looks up Create: Radars methods by reflection every tick and every frame. In a stress scene (4 computers, 8 autocannons, 40 targets) target tracking uses about 20% less server time.
 *   Tested again with every supported set of mods.
 
 ### From 1.3.1
