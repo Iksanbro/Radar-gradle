@@ -4,18 +4,14 @@
 
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
-## 🆕 New in 1.4 (since 1.3)
-*   **Fixed a server crash with the Gun Bearing on Sable**: when Sable moved the bearing plate into another sub-level (the turning part split), the server crashed every time that chunk loaded. The bearing now follows its plate, and an already affected world repairs itself on load.
-*   The Designator Camera is now black (the lens stays green).
-*   **Faster, with no change in behaviour**: target tracking does less math per measurement (bit-for-bit the same results), and the radar monitor no longer looks up Create: Radars methods by reflection every tick and every frame. In a stress scene (4 computers, 8 autocannons, 40 targets) target tracking uses about 20% less server time.
-*   Tested again with every supported set of mods.
-
-### From 1.3.1
+## 🆕 New in 1.3 and 1.4
+*   **Designator Camera** (camera + Laser Designator, black with a green lens): designate targets for the network through it; it never aims or fires the guns.
 *   **Laser Designator on a Sable ship**: the network's guns and rockets aim at the block you pointed at, not at the ship's centre.
 *   **CBC shells hit the real surface**: stairs are a 45° slope from the sloped side, slabs are half blocks, turned Sable ships keep their rotation; ricochet follows CBC's own rules.
-*   A cannon with its own targets does not aim at a hand-designated target of a type it is not allowed.
-*   **Designator Camera**: designate targets for the network through it; it does not control the guns.
 *   The Intercept and Rockets tabs are always shown; without the needed add-on they are greyed out with a note on what to install.
+*   A cannon with its own targets does not aim at a hand-designated target of a type it is not allowed.
+*   **Fixed a server crash with the Gun Bearing on Sable** when Sable moved its plate into another sub-level: the server crashed every time that chunk loaded. An already affected world repairs itself on load.
+*   **Faster, with no change in behaviour**: in a stress scene (4 computers, 8 autocannons, 40 targets) target tracking uses about 20% less server time.
 *   Rockets need **CBC Enchanced Shells 1.5.1 or newer**.
 
 ***
