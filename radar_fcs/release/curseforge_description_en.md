@@ -5,13 +5,11 @@
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
 ## 🆕 New in 1.3 and 1.4
-*   **Designator Camera** (camera + Laser Designator, black with a green lens): designate targets for the network through it; it never aims or fires the guns.
-*   **Laser Designator on a Sable ship**: the network's guns and rockets aim at the block you pointed at, not at the ship's centre.
-*   **CBC shells hit the real surface**: stairs are a 45° slope from the sloped side, slabs are half blocks, turned Sable ships keep their rotation; ricochet follows CBC's own rules.
-*   The Intercept and Rockets tabs are always shown; without the needed add-on they are greyed out with a note on what to install.
-*   A cannon with its own targets does not aim at a hand-designated target of a type it is not allowed.
-*   **Fixed a server crash with the Gun Bearing on Sable** when Sable moved its plate into another sub-level: the server crashed every time that chunk loaded. An already affected world repairs itself on load.
-*   **Faster, with no change in behaviour**: in a stress scene (4 computers, 8 autocannons, 40 targets) target tracking uses about 20% less server time.
+*   **Designator Camera** — designates targets for the network; does not control the guns.
+*   The Laser Designator on a Sable ship marks the exact block for guns and rockets.
+*   CBC shells hit the real surface (stairs, slabs, turned ships).
+*   The Intercept and Rockets tabs are always shown.
+*   Better performance; fixed a server crash with the Gun Bearing on Sable.
 *   Rockets need **CBC Enchanced Shells 1.5.1 or newer**.
 
 ***
