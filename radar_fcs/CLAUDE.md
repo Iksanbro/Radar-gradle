@@ -162,7 +162,7 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `CameraPayloads.Designate` (ЛКМ / колесо из `CameraClient.designatorClicks`) -> `CameraBlockEntity.designate` - луч
   `LaserDesignatorItem.trace` от глаза камеры, назначение/исключение на радарных мониторах её сетей
   (`LinkRegistry.linkedTo`); луч виден всем (`Laser` в теге обновления, `clientLasers`, `DesignatorClient.beams`);
-  экран - `CameraClient.designatorOverlay`; модели - камеры с оливковыми текстурами `designator_camera_*`; тест
+  экран - `CameraClient.designatorOverlay`; модели - камеры с чёрными текстурами `designator_camera_*`; тест
   `LinkGameTests.designatorCameraDesignates`. Окно вычислителя: вкладки «Перехват» и «Ракеты» видны всегда, без мода
   (сводка сервера / `Mods.ENHANCED_SHELLS`) открытая вкладка - под пеленой `FcsSettingsScreen.lockedTab`.
 - Носы ракет (только с CBC Enchanced Shells, ассеты/код мода - All Rights Reserved, только API): `compat/rocket/`

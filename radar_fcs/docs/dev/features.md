@@ -1446,7 +1446,7 @@
    `-PfcsRocketsUi -PfcsMinimal` (без мира): `rockets_tab_*_locked`, `intercept_tab_locked` (`previewIntercept`);
    `serverLimit` без загруженного конфига - null. Камера-целеуказатель: `DesignatorCameraBlock` (блок
    `designator_camera`, тот же тип block entity камеры), крафт «камера + лазерный целеуказатель», модели - камеры с
-   оливковыми текстурами и зелёной линзой (`designator_camera_*`, из текстур камеры мода). `manualAim` - null, огонь -
+   чёрными (в 1.4; было - оливковыми) текстурами и зелёной линзой (`designator_camera_*`, из текстур камеры мода). `manualAim` - null, огонь -
    нет; ЛКМ/колесо через монитор камер -> `CameraPayloads.Designate` (только тот, кто смотрит, у монитора) ->
    `designate`: луч от глаза камеры (`LaserDesignatorItem.trace` с пропуском своего корабля и построек своего орудия),
    назначение/снятие/исключение на всех радарных мониторах сетей камеры (своей и через передатчик на ней -
