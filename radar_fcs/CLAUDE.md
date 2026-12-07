@@ -23,7 +23,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -154,7 +154,14 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `localDesignationPoint` -> `FireControlBlockEntity.designationPoint` -> `TargetSensor.aimAt` (трек корабля по точке:
   `SableCompat.pointToWorld` + `pointVelocity`), ракеты - `NetworkTargets.Target.shipPoint` -> `NoseData.lockPoint` ->
   `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). Камера: курсор в воздухе - наводка по
-  направлению взгляда (`FcsControl.aimsAtAir`).
+  направлению взгляда (`FcsControl.aimsAtAir`). Камера-целеуказатель - `block/DesignatorCameraBlock` (наследник
+  `CameraBlock`, тот же `CameraBlockEntity`/`CAMERA_BE`, `designator()`): `manualAim` = null, огня нет;
+  `CameraPayloads.Designate` (ЛКМ / колесо из `CameraClient.designatorClicks`) -> `CameraBlockEntity.designate` - луч
+  `LaserDesignatorItem.trace` от глаза камеры, назначение/исключение на радарных мониторах её сетей
+  (`LinkRegistry.linkedTo`); луч виден всем (`Laser` в теге обновления, `clientLasers`, `DesignatorClient.beams`);
+  экран - `CameraClient.designatorOverlay`; модели - камеры с оливковыми текстурами `designator_camera_*`; тест
+  `LinkGameTests.designatorCameraDesignates`. Окно вычислителя: вкладки «Перехват» и «Ракеты» видны всегда, без мода
+  (сводка сервера / `Mods.ENHANCED_SHELLS`) открытая вкладка - под пеленой `FcsSettingsScreen.lockedTab`.
 - Носы ракет (только с CBC Enchanced Shells, ассеты/код мода - All Rights Reserved, только API): `compat/rocket/`
   (`RocketNoses` - регистрация, `HeatNoseBlock(Entity)`, `NetNoseBlock(Entity)` + `NetNoseItem` (сеть как у камеры),
   `RocketGuidance` - наведение ракет: цель одна на полёт, упреждение, ориентир `steerPoint` под смесь 0.9/0.1 мода,

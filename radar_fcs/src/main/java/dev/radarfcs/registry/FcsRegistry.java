@@ -79,6 +79,9 @@ public final class FcsRegistry {
 
     public static final DeferredBlock<dev.radarfcs.block.CameraBlock> CAMERA = BLOCKS.register("camera",
             () -> new dev.radarfcs.block.CameraBlock(metal(MapColor.COLOR_GRAY, 1.5f).noOcclusion()));
+    /** Камера-целеуказатель: через неё назначают цели сети, пушками не управляют. */
+    public static final DeferredBlock<dev.radarfcs.block.DesignatorCameraBlock> DESIGNATOR_CAMERA = BLOCKS.register("designator_camera",
+            () -> new dev.radarfcs.block.DesignatorCameraBlock(metal(MapColor.COLOR_GREEN, 1.5f).noOcclusion()));
     public static final DeferredBlock<dev.radarfcs.block.CameraMonitorBlock> CAMERA_MONITOR = BLOCKS.register("camera_monitor",
             () -> new dev.radarfcs.block.CameraMonitorBlock(metal(MapColor.COLOR_BLACK, 2.5f).lightLevel(s -> 6)));
 
@@ -94,6 +97,8 @@ public final class FcsRegistry {
     public static final DeferredItem<BlockItem> FIRE_CONTROL_ITEM = ITEMS.registerSimpleBlockItem(FIRE_CONTROL);
     public static final DeferredItem<dev.radarfcs.item.CameraItem> CAMERA_ITEM = ITEMS.register("camera",
             () -> new dev.radarfcs.item.CameraItem(CAMERA.get(), new net.minecraft.world.item.Item.Properties()));
+    public static final DeferredItem<dev.radarfcs.item.CameraItem> DESIGNATOR_CAMERA_ITEM = ITEMS.register("designator_camera",
+            () -> new dev.radarfcs.item.CameraItem(DESIGNATOR_CAMERA.get(), new net.minecraft.world.item.Item.Properties()));
     public static final DeferredItem<BlockItem> CAMERA_MONITOR_ITEM = ITEMS.registerSimpleBlockItem(CAMERA_MONITOR);
     public static final DeferredItem<BlockItem> MEMORY_ITEM = ITEMS.registerSimpleBlockItem(MEMORY);
     public static final DeferredItem<BlockItem> YAW_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(YAW_CONTROLLER);
@@ -134,7 +139,7 @@ public final class FcsRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.CameraBlockEntity>> CAMERA_BE =
             BLOCK_ENTITIES.register("camera",
-                    () -> BlockEntityType.Builder.of(dev.radarfcs.block.CameraBlockEntity::new, CAMERA.get()).build(null));
+                    () -> BlockEntityType.Builder.of(dev.radarfcs.block.CameraBlockEntity::new, CAMERA.get(), DESIGNATOR_CAMERA.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.CameraMonitorBlockEntity>> CAMERA_MONITOR_BE =
             BLOCK_ENTITIES.register("camera_monitor",
                     () -> BlockEntityType.Builder.of(dev.radarfcs.block.CameraMonitorBlockEntity::new, CAMERA_MONITOR.get()).build(null));
@@ -167,6 +172,7 @@ public final class FcsRegistry {
                         out.accept(IFF_TRANSPONDER_ITEM.get());
                         out.accept(RADAR_MONITOR_ITEM.get());
                         out.accept(CAMERA_ITEM.get());
+                        out.accept(DESIGNATOR_CAMERA_ITEM.get());
                         out.accept(CAMERA_MONITOR_ITEM.get());
                         out.accept(LASER_DESIGNATOR.get());
                         out.accept(GUN_DRIVE_ITEM.get());

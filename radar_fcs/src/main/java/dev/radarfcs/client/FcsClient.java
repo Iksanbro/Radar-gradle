@@ -47,6 +47,8 @@ public final class FcsClient {
     public static void models(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
         event.register(CameraRenderer.PAN);
         event.register(CameraRenderer.HEAD);
+        event.register(CameraRenderer.DESIGNATOR_PAN);
+        event.register(CameraRenderer.DESIGNATOR_HEAD);
     }
 
     @SubscribeEvent

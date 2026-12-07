@@ -405,6 +405,9 @@ public final class DevScreenshots {
         cam(level, w.offset(3, 2, 1), Direction.SOUTH, -40f, 25f);
         cam(level, w.offset(5, 3, 1).below(), Direction.DOWN, 30f, 35f);
         cam(level, w.offset(5, 0, 2), Direction.UP, -20f, -20f);
+        // камеры-целеуказатели (оливковые, зелёная линза)
+        cam(level, w.offset(1, 0, 1), Direction.SOUTH, Float.NaN, 0, FcsRegistry.DESIGNATOR_CAMERA.get());
+        cam(level, w.offset(3, 0, 1), Direction.SOUTH, 35f, 20f, FcsRegistry.DESIGNATOR_CAMERA.get());
     }
 
     /** Блоки мода в ряд (для снимка текстур). */
@@ -481,7 +484,7 @@ public final class DevScreenshots {
      */
     private static void rocketsUi(Minecraft mc) {
         if (mc.level != null || mc.getOverlay() != null) return;
-        if (!(mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) && !(mc.screen instanceof dev.radarfcs.client.FcsSettingsScreen)) return;
+        if (uiTick < 118 && !(mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen) && !(mc.screen instanceof dev.radarfcs.client.FcsSettingsScreen)) return;
         uiTick++;
         if (uiTick == 40 || uiTick == 70) {
             var st = new dev.radarfcs.core.EngageSettings();
@@ -500,13 +503,43 @@ public final class DevScreenshots {
             mc.setScreen(sc);
             sc.showTab(-1);                                                                      // «Ракеты» - последняя
         }
-        if (uiTick == 60) shot(mc, "rockets_tab_own");
-        if (uiTick == 90) shot(mc, "rockets_tab_common");
-        if (uiTick == 96) mc.stop();
+        // без CBC Enchanced Shells (-PfcsMinimal) вкладка «Ракеты» - под серой пеленой с надписью
+        String suffix = dev.radarfcs.compat.Mods.ENHANCED_SHELLS ? "" : "_locked";
+        if (uiTick == 60) shot(mc, "rockets_tab_own" + suffix);
+        if (uiTick == 90) shot(mc, "rockets_tab_common" + suffix);
+        // вкладка «Перехват» без мода перехвата (у сервера его нет)
+        if (uiTick == 100 && mc.screen instanceof dev.radarfcs.client.FcsSettingsScreen sc) {
+            sc.showTab(4);
+            sc.previewIntercept(false);
+        }
+        if (uiTick == 115) shot(mc, "intercept_tab_locked");
+        // предметы камеры и камеры-целеуказателя крупно (модель и текстуры без мира)
+        if (uiTick == 118) mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("items")) {
+            @Override
+            public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
+                g.fill(0, 0, width, height, 0xFF3A4450);
+                var items = new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(FcsRegistry.CAMERA_ITEM.get()),
+                        new net.minecraft.world.item.ItemStack(FcsRegistry.DESIGNATOR_CAMERA_ITEM.get())};
+                for (int i = 0; i < items.length; i++) {
+                    g.pose().pushPose();
+                    g.pose().translate(width / 2f - 150 + i * 170, height / 2f - 70, 0);
+                    g.pose().scale(8, 8, 8);
+                    g.renderItem(items[i], 0, 0);
+                    g.pose().popPose();
+                    g.drawCenteredString(font, items[i].getHoverName(), (int) (width / 2f - 86 + i * 170), height / 2 + 70, 0xFFFFFF);
+                }
+            }
+        });
+        if (uiTick == 126) shot(mc, "designator_camera_item");
+        if (uiTick == 130) mc.stop();
     }
 
     private static void cam(ServerLevel level, BlockPos at, Direction facing, float yaw, float pitch) {
-        level.setBlock(at, FcsRegistry.CAMERA.get().defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, facing), 3);
+        cam(level, at, facing, yaw, pitch, FcsRegistry.CAMERA.get());
+    }
+
+    private static void cam(ServerLevel level, BlockPos at, Direction facing, float yaw, float pitch, net.minecraft.world.level.block.Block block) {
+        level.setBlock(at, block.defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, facing), 3);
         if (!Float.isNaN(yaw) && level.getBlockEntity(at) instanceof dev.radarfcs.block.CameraBlockEntity c) {
             java.util.UUID who = java.util.UUID.randomUUID();
             c.controlForTest(who, yaw, pitch, false);

@@ -40,6 +40,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 
 *   Security-style cameras that rotate and remember their view. Look through a camera from the **Camera Monitor**: the guns follow your view, **left-click fires** (hold for continuous fire).
 *   Choose which guns each camera controls. Works with targets on moving Sable ships, with lead. With the cursor in the air the guns point along your view.
+*   **Designator Camera** (camera + Laser Designator): look through it and designate targets for the network like with the Laser Designator (LMB — designate, wheel click — exclude); it never aims or fires the guns, so auto-aim keeps working.
 
 ### 🔧 Custom guns (Create Aeronautics / Sable)
 
@@ -51,7 +52,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 
 *   **Heat-Seeking Rocket Nose**: put it last on a launchpad stack — after launch it finds a target ahead by itself (180° field of view, up to 192 blocks, line of sight) and steers the rocket to it, never switching the locked target. Target types are chosen like the computer's; the thermal imager turns on 0.1–10 s after launch, so the rocket gets clear of its own ship first.
 *   **Programmable Rocket Nose**: joins a radar network like a camera and sends the rocket to the network's target — designated on a monitor or with the Laser Designator, otherwise the fire control computer's target, even beyond gun range. Modes: automatic launch, automatic launch on a hand-designated target only, or launch by redstone.
-*   **Rockets tab** in the computer: automatic launches one at a time or in a queue (rockets per queue, delay, pause between queues) and **own allowed targets for rockets**, like cannons have.
+*   **Rockets tab** in the computer (greyed out with a note until CBC Enchanced Shells is installed): automatic launches one at a time or in a queue (rockets per queue, delay, pause between queues) and **own allowed targets for rockets**, like cannons have.
 *   Rockets with these noses lead the target, fly straight while they have fuel and fall when it runs out. They never chase shells or rockets — that's the guns' job.
 *   **Liquid Rocket Charge**: a bucket of fuel instead of a powder charge, thrust depends on the fuel — from 0.5 s for crude oil to 5 s for refined TFMG and Petrochem fuels (powder: 1.5 s). Filled with a spout, a pump or a bucket.
 *   The Create Wrench picks a nose up with its settings; crafting copies a configured nose's settings onto blank ones.
@@ -75,7 +76,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 ### 💥 Shell & rocket interception (requires CBC Interception)
 
 *   Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
-*   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled and its settings tab is greyed out.
+*   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled: the tab opens, but its settings are greyed out with a note on what to install.
 
 ### ↩️ CBC shells hit the real surface
 

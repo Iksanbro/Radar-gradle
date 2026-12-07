@@ -50,7 +50,7 @@ public final class FcsPonderPlugin implements PonderPlugin {
                 .addStoryBoard("radar_monitor", FcsScenes::radarMonitor, TAG);
         helper.forComponents(id(FcsRegistry.IFF_TRANSPONDER.get()))
                 .addStoryBoard("transponder", FcsScenes::transponder, TAG);
-        helper.forComponents(id(FcsRegistry.CAMERA_ITEM.get()), id(FcsRegistry.CAMERA_MONITOR.get()))
+        helper.forComponents(id(FcsRegistry.CAMERA_ITEM.get()), id(FcsRegistry.DESIGNATOR_CAMERA_ITEM.get()), id(FcsRegistry.CAMERA_MONITOR.get()))
                 .addStoryBoard("camera", FcsScenes::camera, TAG);
         var gun = helper.forComponents(id(FcsRegistry.SIGHT.get()), id(FcsRegistry.GUN_LINK_ITEM.get()), id(FcsRegistry.GUN_DRIVE.get()));
         if (swivel) gun.addStoryBoard("swivel_turret", FcsScenes::swivelTurret, TAG);
@@ -97,6 +97,7 @@ public final class FcsPonderPlugin implements PonderPlugin {
                 .add(id(FcsRegistry.RADAR_MONITOR.get()))
                 .add(id(FcsRegistry.IFF_TRANSPONDER.get()))
                 .add(id(FcsRegistry.CAMERA_ITEM.get()))
+                .add(id(FcsRegistry.DESIGNATOR_CAMERA_ITEM.get()))
                 .add(id(FcsRegistry.CAMERA_MONITOR.get()))
                 .add(id(FcsRegistry.SIGHT.get()))
                 .add(id(FcsRegistry.GUN_LINK_ITEM.get()))

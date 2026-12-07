@@ -95,6 +95,28 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         return ignoredShips;
     }
 
+    /** Камера-целеуказатель: пушками не управляет, ЛКМ через неё - назначение цели сети ({@link #designate}). */
+    public boolean designator() {
+        return getBlockState().getBlock() instanceof DesignatorCameraBlock;
+    }
+
+    /** Сервер: луч камеры-целеуказателя уже разослан клиентам (включён/выключен). */
+    private boolean laserSynced;
+    /** Клиент: луч камеры-целеуказателя включён (через неё смотрят) и когда это пришло с сервера. */
+    private boolean clientLaser;
+    private long clientLaserTime = Long.MIN_VALUE / 2;
+    /** Клиент: камеры-целеуказатели с включённым лучом (рисуются лучи, см. {@code client/DesignatorClient}). */
+    private static final java.util.Set<CameraBlockEntity> CLIENT_LASERS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Клиент: камеры-целеуказатели, через которые сейчас смотрят (луч виден всем). */
+    public static java.util.List<CameraBlockEntity> clientLasers() {
+        java.util.List<CameraBlockEntity> out = new java.util.ArrayList<>();
+        for (CameraBlockEntity c : CLIENT_LASERS) {
+            if (!c.isRemoved() && c.clientLaser && c.level != null && c.level.getGameTime() - c.clientLaserTime <= 60) out.add(c);
+        }
+        return out;
+    }
+
     public CameraBlockEntity(BlockPos pos, BlockState state) {
         super(FcsRegistry.CAMERA_BE.get(), pos, state);
     }
@@ -199,6 +221,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         hasView = true;
         fire = false;
         aimPoint = null;
+        syncLaser();
         return true;
     }
 
@@ -220,7 +243,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
             lastViewSync = sl.getGameTime();
             sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
-        this.fire = fire;
+        this.fire = fire && !designator();                         // через камеру-целеуказатель не стреляют
         Vec3 point;
         try {
             point = lookPoint(sl, player);
@@ -251,13 +274,79 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
             fire = false;
             aimPoint = null;
             lastControl = Long.MIN_VALUE / 2;
+            syncLaser();
         }
+    }
+
+    /**
+     * Камера-целеуказатель: ЛКМ (exclude = false) или нажатие колеса игрока, который через неё смотрит. Луч - от глаза
+     * камеры по её взгляду, как у лазерного целеуказателя ({@link dev.radarfcs.item.LaserDesignatorItem#trace}): цель
+     * на нём назначается на всех радарных мониторах сети камеры (корабль - с точкой, куда смотрит камера), луч в
+     * пустоту снимает назначение; колесо - исключить цель из огня или вернуть.
+     *
+     * @return цель назначена (или исключение переключено)
+     */
+    public boolean designate(@Nullable net.minecraft.world.entity.player.Player p, boolean exclude) {
+        if (!designator() || !(level instanceof ServerLevel sl)) return false;
+        java.util.List<RadarMonitorBlockEntity> monitors = monitors(sl);
+        if (monitors.isEmpty()) {
+            if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.designator_camera.no_monitor")
+                    .withStyle(net.minecraft.ChatFormatting.GOLD), true);
+            return false;
+        }
+        Vec3 eye = eye();
+        Vec3 end = eye.add(Vec3.directionFromRotation(viewPitch, viewYaw).scale(dev.radarfcs.item.LaserDesignatorItem.RANGE));
+        UUID own = SableCompat.containingId(sl, worldPosition);
+        java.util.Set<UUID> gun = ignoredShips();
+        var aim = dev.radarfcs.item.LaserDesignatorItem.trace(sl, p, id -> id.equals(own) || gun.contains(id), eye.add(end.subtract(eye).normalize().scale(0.9)), end);
+        sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT.value(), net.minecraft.sounds.SoundSource.BLOCKS,
+                0.6f, exclude ? 1.2f : 1.8f);
+        if (aim.ids().isEmpty()) {
+            if (exclude) {
+                if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.designator.nothing").withStyle(net.minecraft.ChatFormatting.GRAY), true);
+            } else {
+                for (RadarMonitorBlockEntity m : monitors) m.designate(null, p);  // в пустоту - снять назначение
+            }
+            return false;
+        }
+        for (UUID id : aim.ids()) {
+            boolean any = false;
+            for (RadarMonitorBlockEntity m : monitors) {
+                if (exclude) any |= m.toggleExclusionTracked(id, p);
+                // корабль под лучом - с точкой, куда смотрит камера: пушки и ракеты сети целятся в неё
+                else any |= m.designateTracked(id, p, id.equals(aim.ship()) ? aim.shipPoint() : null);
+            }
+            if (any) return true;
+        }
+        if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.designator.not_tracked").withStyle(net.minecraft.ChatFormatting.GOLD), true);
+        return false;
+    }
+
+    /** Радарные мониторы сетей камеры - своей и через передатчики на ней (ведущие блоки стен, загруженные). */
+    private java.util.List<RadarMonitorBlockEntity> monitors(ServerLevel sl) {
+        java.util.List<RadarMonitorBlockEntity> out = new java.util.ArrayList<>();
+        for (BlockPos p : dev.radarfcs.link.LinkRegistry.linkedTo(sl, worldPosition)) {
+            if (!sl.isLoaded(p) || !(sl.getBlockEntity(p) instanceof RadarMonitorBlockEntity m)) continue;
+            RadarMonitorBlockEntity master = m.master();
+            if (master != null && !out.contains(master)) out.add(master);
+        }
+        return out;
+    }
+
+    /** Луч камеры-целеуказателя виден всем: включён, пока через неё смотрят (сервер шлёт и подтверждает раз в секунду). */
+    private void syncLaser() {
+        if (!designator() || !(level instanceof ServerLevel sl)) return;
+        boolean on = controller(sl.getGameTime()) != null;
+        if (on == laserSynced && !(on && sl.getGameTime() - lastViewSync >= 20)) return;
+        laserSynced = on;
+        lastViewSync = sl.getGameTime();
+        sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
     /** Ручное наведение для вычислителей сети или null (никто не управляет). */
     @Nullable
     public ManualAim manualAim(long now) {
-        if (controller(now) == null || aimPoint == null) return null;
+        if (designator() || controller(now) == null || aimPoint == null) return null;   // целеуказатель пушки не наводит
         return new ManualAim(new Vec(aimPoint.x, aimPoint.y, aimPoint.z), fire, displayName().getString(),
                 new Vec(aimVelocity.x, aimVelocity.y, aimVelocity.z), guns, lastControl, aimHit, worldPosition);
     }
@@ -385,6 +474,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
 
     public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, CameraBlockEntity be) {
         if (be.network != null && (!be.registered || level.getGameTime() % 20 == Math.floorMod(pos.hashCode(), 20))) be.refresh();
+        if (state.getBlock() instanceof DesignatorCameraBlock) be.syncLaser();
     }
 
     /** Камера сама - участник своей сети (как радарный линк на ней). */
@@ -501,6 +591,10 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
                 }
             }
             ignoredShips = java.util.Set.copyOf(ign);
+            clientLaser = tag.getBoolean("Laser");
+            clientLaserTime = level.getGameTime();
+            if (clientLaser) CLIENT_LASERS.add(this);
+            else CLIENT_LASERS.remove(this);
             // плавный поворот от того, что видно сейчас
             float[] shown = clientViewTime == Long.MIN_VALUE / 2 ? view() : before;
             clientPrevYaw = shown[0];
@@ -513,6 +607,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         saveAdditional(tag, registries);
+        if (designator() && level != null && controller(level.getGameTime()) != null) tag.putBoolean("Laser", true);
         java.util.Set<UUID> ign = ignoredShips();
         if (!ign.isEmpty()) {
             net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();

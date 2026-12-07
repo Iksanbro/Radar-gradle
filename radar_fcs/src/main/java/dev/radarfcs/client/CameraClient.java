@@ -29,7 +29,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Вид от лица камеры. Мышь поворачивает игрока, а взгляд камеры повторяет его поворот; ходьба и удары отключены,
- * зажатая ЛКМ - огонь пушек сети по точке взгляда, Shift - выход (взгляд игрока возвращается).
+ * зажатая ЛКМ - огонь пушек сети по точке взгляда, Shift - выход (взгляд игрока возвращается). Камера-целеуказатель:
+ * ЛКМ - назначить цель под перекрестием (в пустоту - снять), нажатие колеса - исключить её из огня, пушки взгляд не
+ * повторяют.
  */
 @EventBusSubscriber(modid = FcsMod.MODID, value = Dist.CLIENT)
 public final class CameraClient {
@@ -42,6 +44,11 @@ public final class CameraClient {
     private static boolean shiftReleased;
     /** Расстояние до точки взгляда (считается раз в тик, не в каждом кадре); NaN - луч ни во что не упёрся. */
     private static double lookDistance = Double.NaN;
+    /** Смотрим через камеру-целеуказатель; что под её перекрестием (null - нет цели). */
+    private static boolean designator;
+    @Nullable private static Component lookTarget;
+    /** Точка взгляда в мире (для луча камеры-целеуказателя), null - конец луча. */
+    @Nullable private static Vec3 lookPoint;
 
     private CameraClient() {}
 
@@ -77,6 +84,9 @@ public final class CameraClient {
         monitor = p.monitor();
         eye = new Vec3(p.x(), p.y(), p.z());
         name = p.name();
+        designator = p.designator();
+        lookTarget = null;
+        lookPoint = null;
         Marker m = new Marker(EntityType.MARKER, mc.level);
         m.setPos(eye.x, eye.y, eye.z);
         m.xo = m.xOld = eye.x;
@@ -162,9 +172,36 @@ public final class CameraClient {
             view.setYRot(yaw);
             view.setXRot(pitch);
         }
-        boolean fire = mc.screen == null && mc.options.keyAttack.isDown();
+        boolean fire = !designator && mc.screen == null && mc.options.keyAttack.isDown();
         PacketDistributor.sendToServer(new CameraPayloads.Control(camera, yaw, pitch, fire));
         lookDistance = lookDistance(mc);
+    }
+
+    /**
+     * Камера-целеуказатель: ЛКМ - назначить, нажатие колеса (клавиша «выбрать блок») - исключить; до обработки клавиш
+     * игрой (через камеру она эти нажатия глотает).
+     */
+    @SubscribeEvent
+    public static void designatorClicks(ClientTickEvent.Pre event) {
+        if (!active() || !designator) return;
+        Minecraft mc = Minecraft.getInstance();
+        boolean fire = false, exclude = false;
+        while (mc.options.keyAttack.consumeClick()) fire = true;
+        while (mc.options.keyPickItem.consumeClick()) exclude = true;
+        if (mc.screen != null || camera == null) return;
+        if (fire) PacketDistributor.sendToServer(new CameraPayloads.Designate(camera, false));
+        if (exclude) PacketDistributor.sendToServer(new CameraPayloads.Designate(camera, true));
+    }
+
+    /** Смотрит ли этот игрок сейчас через камеру-целеуказатель. */
+    public static boolean designatorView() {
+        return active() && designator;
+    }
+
+    /** Точка под перекрестием камеры (луч камеры-целеуказателя), null - не вычислена. */
+    @Nullable
+    public static Vec3 lookPoint() {
+        return active() ? lookPoint : null;
     }
 
     /**
@@ -184,6 +221,31 @@ public final class CameraClient {
             var ship = dev.radarfcs.compat.SableCompat.clipShips(mc.level, from, stop != null ? stop : to,
                     id -> id.equals(own) || gun.contains(id), dev.radarfcs.compat.SableCompat.plain(mc.level), false);
             if (ship != null) stop = ship.point();
+            if (designator) {
+                // цель под перекрестием, как у лазерного целеуказателя: сущность-цель на луче, иначе корабль
+                Vec3 end = stop != null ? stop : to;
+                net.minecraft.world.entity.Entity best = null;
+                double bestD = Double.POSITIVE_INFINITY;
+                for (var e : mc.level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(from, end).inflate(1.0),
+                        dev.radarfcs.item.LaserDesignatorItem::targetable)) {
+                    if (e == mc.player) continue;
+                    var hit = e.getBoundingBox().inflate(0.3).clip(from, end);
+                    if (hit.isPresent() && hit.get().distanceToSqr(from) < bestD) {
+                        bestD = hit.get().distanceToSqr(from);
+                        best = e;
+                    }
+                }
+                if (best != null) {
+                    lookTarget = best.getDisplayName().copy().withStyle(ChatFormatting.RED);
+                    stop = dev.radarfcs.compat.SableCompat.toWorld(mc.level, best.getBoundingBox().getCenter());
+                } else if (ship != null) {
+                    var s = dev.radarfcs.compat.SableCompat.containing(mc.level, ship.block());
+                    lookTarget = Component.literal(s != null ? dev.radarfcs.compat.SableCompat.name(s) : "?").withStyle(ChatFormatting.RED);
+                } else {
+                    lookTarget = null;
+                }
+                lookPoint = stop != null ? stop : to;
+            }
             return stop == null ? Double.NaN : stop.distanceTo(eye);
         } catch (RuntimeException e) {
             return Double.NaN;                                           // оверлей не должен ронять или вешать вид
@@ -270,6 +332,10 @@ public final class CameraClient {
         if (!active() || mc.player == null || mc.level == null || mc.options.hideGui) return;
         GuiGraphics g = event.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
+        if (designator) {
+            designatorOverlay(mc, g, w, h);
+            return;
+        }
         boolean fire = mc.options.keyAttack.isDown();
         int col = fire ? 0xFFFF4040 : 0xFFFFFFFF;
         g.fill(cx - 8, cy, cx - 2, cy + 1, col);
@@ -282,6 +348,26 @@ public final class CameraClient {
         g.drawString(mc.font, Component.translatable("radar_fcs.camera.distance", dist), 10, 22, 0xFFFFFF);
         Component hint = Component.translatable(fire ? "radar_fcs.camera.firing" : "radar_fcs.camera.hint");
         g.drawCenteredString(mc.font, hint, cx, h - 20, fire ? 0xFF6060 : 0xC0C0C0);
+    }
+
+    /** Камера-целеуказатель: прицел, имя камеры, цель под перекрестием и дальность, подсказка (назначено - красным). */
+    private static void designatorOverlay(Minecraft mc, GuiGraphics g, int w, int h) {
+        int cx = w / 2, cy = h / 2;
+        boolean red = DesignatorClient.designatedRecently();
+        int col = red ? 0xFFFF4040 : 0xFF40FF60;
+        g.fill(cx - 10, cy, cx - 3, cy + 1, col);
+        g.fill(cx + 4, cy, cx + 11, cy + 1, col);
+        g.fill(cx, cy - 10, cx + 1, cy - 3, col);
+        g.fill(cx, cy + 4, cx + 1, cy + 11, col);
+        g.renderOutline(cx - 2, cy - 2, 5, 5, col);
+        g.renderOutline(4, 4, w - 8, h - 8, 0x6040FF60);
+        g.drawString(mc.font, Component.literal(name).withStyle(ChatFormatting.GREEN), 10, 10, 0xFFFFFF);
+        String dist = Double.isNaN(lookDistance) ? "-" : String.format(java.util.Locale.ROOT, "%.0f", lookDistance);
+        Component what = lookTarget != null ? lookTarget : Component.translatable("radar_fcs.designator.no_target").withStyle(ChatFormatting.GRAY);
+        g.drawCenteredString(mc.font, what, cx, cy + 18, 0xFFFFFF);
+        g.drawCenteredString(mc.font, Component.translatable("radar_fcs.designator_camera.range", dist), cx, cy + 30, 0xE0E0E0);
+        g.drawCenteredString(mc.font, Component.translatable(red ? "radar_fcs.designator.designated_hint" : "radar_fcs.designator_camera.hint"),
+                cx, h - 20, red ? 0xFF6060 : 0xC0C0C0);
     }
 
     @SubscribeEvent

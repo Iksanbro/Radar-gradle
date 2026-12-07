@@ -69,6 +69,7 @@ public final class CameraPayloads {
         public float yaw() { return data.getFloat("yaw"); }
         public float pitch() { return data.getFloat("pitch"); }
         public String name() { return data.getString("name"); }
+        public boolean designator() { return data.getBoolean("designator"); }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -82,6 +83,18 @@ public final class CameraPayloads {
         public static final StreamCodec<ByteBuf, Control> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, Control::camera, ByteBufCodecs.FLOAT, Control::yaw, ByteBufCodecs.FLOAT, Control::pitch,
                 ByteBufCodecs.BOOL, Control::fire, Control::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Клиент -> сервер: камера-целеуказатель - ЛКМ (назначить, в пустоту - снять) или нажатие колеса (исключить). */
+    public record Designate(BlockPos camera, boolean exclude) implements CustomPacketPayload {
+        public static final Type<Designate> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "camera_designate"));
+        public static final StreamCodec<ByteBuf, Designate> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Designate::camera, ByteBufCodecs.BOOL, Designate::exclude, Designate::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -143,6 +156,17 @@ public final class CameraPayloads {
         r.playToClient(Start.TYPE, Start.CODEC, (p, ctx) -> ctx.enqueueWork(() -> dev.radarfcs.client.CameraClient.start(p)));
         r.playToServer(View.TYPE, View.CODEC, CameraPayloads::handleView);
         r.playToServer(Control.TYPE, Control.CODEC, CameraPayloads::handleControl);
+        r.playToServer(Designate.TYPE, Designate.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
+            // только тот, кто сейчас смотрит через эту камеру (у монитора, в радиусе)
+            if (!(ctx.player() instanceof ServerPlayer sp) || sp.isSpectator()) return;
+            ServerLevel level = sp.serverLevel();
+            if (!level.isLoaded(p.camera()) || !(level.getBlockEntity(p.camera()) instanceof CameraBlockEntity cam)) return;
+            if (!cam.designator() || !cam.acceptsControl(sp.getUUID())) return;
+            BlockPos monitor = cam.controlMonitor();
+            if (monitor == null || !nearMonitor(sp, monitor)) return;
+            boolean ok = cam.designate(sp, p.exclude());
+            if (!p.exclude()) PacketDistributor.sendToPlayer(sp, new dev.radarfcs.net.DesignatorPayloads.Result(ok));
+        }));
         r.playToServer(Stop.TYPE, Stop.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp && sp.level().isLoaded(p.camera())
                     && sp.level().getBlockEntity(p.camera()) instanceof CameraBlockEntity cam) cam.stopControl(sp.getUUID());
@@ -183,6 +207,7 @@ public final class CameraPayloads {
             java.util.UUID who = cam.controller(now);
             c.putBoolean("b", who != null && !who.equals(sp.getUUID()));
             c.putLongArray("g", cam.guns().stream().mapToLong(Long::longValue).toArray());
+            c.putBoolean("d", cam.designator());
             list.add(c);
         }
         CompoundTag t = new CompoundTag();
@@ -236,6 +261,7 @@ public final class CameraPayloads {
             d.putFloat("yaw", v[0]);
             d.putFloat("pitch", v[1]);
             d.putString("name", cam.displayName().getString());
+            d.putBoolean("designator", cam.designator());
             PacketDistributor.sendToPlayer(sp, new Start(p.monitor(), p.camera(), d));
         });
     }

@@ -179,13 +179,21 @@ public class LaserDesignatorItem extends Item {
 
     /** Луч от глаз игрока: блоки мира (только загруженные чанки), постройки Sable, сущности с допуском по дальности. */
     public static Aim trace(ServerLevel sl, Player p, Vec3 eye, Vec3 end) {
+        UUID own = SableCompat.trackingShipId(p);
+        return trace(sl, p, id -> id.equals(own), eye, end);
+    }
+
+    /**
+     * Луч от eye к end (камера-целеуказатель - от своего глаза): viewer и то, на чём он едет, - не цели; постройки
+     * skipShip (свой корабль) луч пропускает.
+     */
+    public static Aim trace(ServerLevel sl, @Nullable Entity viewer, java.util.function.Predicate<UUID> skipShip, Vec3 eye, Vec3 end) {
         BlockHitResult bh = SableCompat.plain(sl).clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                 CollisionContext.empty()));
         Vec3 stop = bh.getType() == HitResult.Type.MISS ? end : bh.getLocation();
-        UUID own = SableCompat.trackingShipId(p);
         UUID shipId = null;
         Vec3 shipPoint = null;
-        SableCompat.ShipHit ship = SableCompat.clipShips(sl, eye, stop, id -> id.equals(own), SableCompat.plain(sl), false);
+        SableCompat.ShipHit ship = SableCompat.clipShips(sl, eye, stop, skipShip, SableCompat.plain(sl), false);
         if (ship != null) {
             stop = ship.point();
             shipId = ship.ship();
@@ -193,7 +201,7 @@ public class LaserDesignatorItem extends Item {
         }
         Entity best = null;
         double bestD = Double.POSITIVE_INFINITY;
-        for (Entity e : sl.getEntities(p, new AABB(eye, stop).inflate(2.0), e -> targetable(e) && e != p.getVehicle())) {
+        for (Entity e : sl.getEntities(viewer, new AABB(eye, stop).inflate(2.0), e -> targetable(e) && (viewer == null || e != viewer.getVehicle()))) {
             double slack = 0.3 + SLACK_PER_BLOCK * e.position().distanceTo(eye);
             var hit = e.getBoundingBox().inflate(slack).clip(eye, stop);
             if (hit.isEmpty()) continue;
@@ -207,7 +215,7 @@ public class LaserDesignatorItem extends Item {
         if (best != null) {
             ids.add(best.getUUID());
             UUID on = SableCompat.trackingShipId(best);
-            if (on != null && !on.equals(own)) ids.add(on);
+            if (on != null && !skipShip.test(on)) ids.add(on);
             return new Aim(SableCompat.toWorld(sl, best.getBoundingBox().getCenter()), ids, null, null);
         }
         if (shipId != null) ids.add(shipId);

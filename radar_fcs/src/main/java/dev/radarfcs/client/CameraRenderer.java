@@ -25,6 +25,9 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 public class CameraRenderer extends SafeBlockEntityRenderer<CameraBlockEntity> {
     public static final ModelResourceLocation PAN = model("camera_pan");
     public static final ModelResourceLocation HEAD = model("camera_head");
+    /** Камера-целеуказатель: те же части в оливковой окраске с зелёной линзой. */
+    public static final ModelResourceLocation DESIGNATOR_PAN = model("designator_camera_pan");
+    public static final ModelResourceLocation DESIGNATOR_HEAD = model("designator_camera_head");
 
     private static ModelResourceLocation model(String name) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "block/" + name));
@@ -49,7 +52,8 @@ public class CameraRenderer extends SafeBlockEntityRenderer<CameraBlockEntity> {
         ms.translate(0.5, panShift, 0.5);
         ms.mulPose(Axis.YP.rotationDegrees(180 - yaw));
         ms.translate(-0.5, 0, -0.5);
-        draw(be, PAN, ms, buffer, light, overlay);
+        boolean designator = be.designator();
+        draw(be, designator ? DESIGNATOR_PAN : PAN, ms, buffer, light, overlay);
         ms.popPose();
 
         ms.pushPose();
@@ -57,7 +61,7 @@ public class CameraRenderer extends SafeBlockEntityRenderer<CameraBlockEntity> {
         ms.mulPose(Axis.YP.rotationDegrees(180 - yaw));
         ms.mulPose(Axis.XP.rotationDegrees(-pitch));
         ms.translate(-0.5, -5f / 16, -0.5);
-        draw(be, HEAD, ms, buffer, light, overlay);
+        draw(be, designator ? DESIGNATOR_HEAD : HEAD, ms, buffer, light, overlay);
         ms.popPose();
     }
 

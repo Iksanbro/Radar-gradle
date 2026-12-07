@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "radar_fcs:camera"
+    },
+    {
+      "item": "radar_fcs:laser_designator"
+    }
+  ],
+  "result": {
+    "id": "radar_fcs:designator_camera",
+    "count": 1
+  }
+}

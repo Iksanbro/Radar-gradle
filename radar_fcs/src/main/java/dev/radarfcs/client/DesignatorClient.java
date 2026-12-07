@@ -69,6 +69,12 @@ public final class DesignatorClient {
         if (exclude) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.radarfcs.net.DesignatorPayloads.Exclude());
     }
 
+    /** Цель только что назначена (луч и прицел камеры-целеуказателя - красные). */
+    static boolean designatedRecently() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && mc.level.getGameTime() < redUntil;
+    }
+
     /** Ответ сервера на ЛКМ: цель назначена - луч на миг красный. */
     public static void onResult(boolean designated) {
         Minecraft mc = Minecraft.getInstance();
@@ -96,6 +102,36 @@ public final class DesignatorClient {
             int color = p == mc.player && mc.level.getGameTime() < redUntil ? RED : GREEN;
             net.createmod.catnip.outliner.Outliner.getInstance().showLine("radar_fcs:designator_beam_" + p.getId(), start, end)
                     .colored(color).lineWidth(self ? 1 / 64f : 1 / 32f);
+        }
+        // камеры-целеуказатели, через которые смотрят: луч от линзы по взгляду камеры
+        for (dev.radarfcs.block.CameraBlockEntity cam : dev.radarfcs.block.CameraBlockEntity.clientLasers()) {
+            boolean mine = cam.getBlockPos().equals(CameraClient.viewedCamera());
+            Vec3 eye = cam.eye();
+            Vec3 look = mine ? mc.player.getViewVector(pt) : net.minecraft.world.phys.Vec3.directionFromRotation(cam.renderView(pt)[1], cam.renderView(pt)[0]);
+            Vec3 end = mine && CameraClient.lookPoint() != null ? CameraClient.lookPoint() : cameraHit(mc, cam, eye, look);
+            Vec3 right = look.cross(new Vec3(0, 1, 0));
+            right = right.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : right.normalize();
+            Vec3 up = right.cross(look).normalize();
+            // своя камера: начало чуть ниже и правее глаза (иначе луч - точка в центре); чужая - у линзы шара
+            Vec3 start = mine ? eye.add(look.scale(0.6)).add(right.scale(0.08)).subtract(up.scale(0.09)) : eye.add(look.scale(0.25));
+            int color = mine && mc.level.getGameTime() < redUntil ? RED : GREEN;
+            net.createmod.catnip.outliner.Outliner.getInstance().showLine("radar_fcs:designator_camera_beam_" + cam.getBlockPos().asLong(), start, end)
+                    .colored(color).lineWidth(mine ? 1 / 64f : 1 / 32f);
+        }
+    }
+
+    /** Точка взгляда чужой камеры-целеуказателя: блок мира или постройки (кроме своей), иначе конец луча. */
+    private static Vec3 cameraHit(Minecraft mc, dev.radarfcs.block.CameraBlockEntity cam, Vec3 eye, Vec3 look) {
+        Vec3 from = eye.add(look.scale(0.9)), to = eye.add(look.scale(RANGE));
+        try {
+            Vec3 stop = dev.radarfcs.compat.SableCompat.clipWorld(mc.level, from, to);
+            java.util.UUID own = dev.radarfcs.compat.SableCompat.containingId(mc.level, cam.getBlockPos());
+            var ship = dev.radarfcs.compat.SableCompat.clipShips(mc.level, from, stop != null ? stop : to, id -> id.equals(own),
+                    dev.radarfcs.compat.SableCompat.plain(mc.level), false);
+            if (ship != null) return ship.point();
+            return stop != null ? stop : to;
+        } catch (RuntimeException e) {
+            return to;
         }
     }
 

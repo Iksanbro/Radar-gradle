@@ -30,12 +30,23 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * (сборка и разборка пушек). Настройки уходят на сервер кнопкой «Сохранить», команды сборки - сразу.
  */
 public final class FcsSettingsScreen extends Screen {
-    /** ROCKETS - только с CBC Enchanced Shells (автопуск ракет программируемыми носами сети). */
+    /**
+     * Вкладки видны всегда; INTERCEPT работает только с CBC Interception (на сервере), ROCKETS - с CBC Enchanced Shells:
+     * без мода вкладка открывается, но её настройки выключены и закрыты серой пеленой с надписью, какой мод нужен.
+     */
     private enum Tab { FIRE, TARGETS, LISTS, IFF, INTERCEPT, MOUNTS, DROP, PICK, STATUS, ROCKETS }
 
     private static Tab[] visibleTabs() {
-        return java.util.Arrays.stream(Tab.values()).filter(t -> t != Tab.ROCKETS || dev.radarfcs.compat.Mods.ENHANCED_SHELLS)
-                .toArray(Tab[]::new);
+        return Tab.values();
+    }
+
+    /** Работает ли вкладка (есть ли нужный ей мод). */
+    private boolean available(Tab t) {
+        return switch (t) {
+            case INTERCEPT -> interceptAvailable();
+            case ROCKETS -> dev.radarfcs.compat.Mods.ENHANCED_SHELLS;
+            default -> true;
+        };
     }
 
     private static final int W = 480, H = 240, ROW = 22, LIST_ROW = 14, CODE_COLS = 4, LIST_ROWS = 9, IFF_ROWS = 6;
@@ -73,32 +84,30 @@ public final class FcsSettingsScreen extends Screen {
             Tab t = tabs[i];
             int w = i == tabs.length - 1 ? left + W - 4 - x0 - 2 : (int) Math.floor(tw[i] * k);
             MutableComponent tabName = Component.translatable("radar_fcs.gui.tab." + t.name().toLowerCase(Locale.ROOT));
-            if (t == Tab.INTERCEPT && !interceptAvailable()) tabName = tabName.withStyle(ChatFormatting.DARK_GRAY);
+            if (!available(t)) tabName = tabName.withStyle(ChatFormatting.DARK_GRAY);
             Button b = addRenderableWidget(Button.builder(tabName,
                     x -> { tab = t; rebuildWidgets(); }).bounds(x0, top + 4, w, 18).build());
             b.active = t != tab;
             x0 += w + 2;
         }
         int y = top + 30;
+        int before = renderables.size();
         switch (tab) {
             case FIRE -> fireTab(y);
             case TARGETS -> targetsTab(y);
             case LISTS -> listsTab(y);
             case IFF -> iffTab(y);
-            case INTERCEPT -> {
-                int before = renderables.size();
-                interceptTab(y);
-                // без CBC Interception перехват не работает: настройки видны, но серые и не меняются (см. render)
-                interceptWidgets.clear();
-                for (int i = before; i < renderables.size(); i++) {
-                    if (renderables.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget w) interceptWidgets.add(w);
-                }
-            }
+            case INTERCEPT -> interceptTab(y);
             case MOUNTS -> mountsTab(y);
             case DROP -> dropTab(y);
             case PICK -> pickTab(y);
             case STATUS -> statusTab(y);
             case ROCKETS -> rocketsTab(y);
+        }
+        // элементы открытой вкладки: без нужного ей мода они выключены (см. render)
+        tabWidgets.clear();
+        for (int i = before; i < renderables.size(); i++) {
+            if (renderables.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget w) tabWidgets.add(w);
         }
         addRenderableWidget(Button.builder(Component.translatable("radar_fcs.gui.save"), b -> save())
                 .bounds(left + W - 168, top + H - 24, 80, 20).build());
@@ -207,8 +216,8 @@ public final class FcsSettingsScreen extends Screen {
         cycle(left + 8, y, W - 16, () -> check(s.impactFirst, "radar_fcs.gui.impact_first"), () -> s.impactFirst = !s.impactFirst);
     }
 
-    /** Элементы вкладки «Перехват»: без мода перехвата они выключены. */
-    private final java.util.List<net.minecraft.client.gui.components.AbstractWidget> interceptWidgets = new java.util.ArrayList<>();
+    /** Элементы открытой вкладки (без кнопок вкладок и «Сохранить»): без нужного ей мода они выключены. */
+    private final java.util.List<net.minecraft.client.gui.components.AbstractWidget> tabWidgets = new java.util.ArrayList<>();
     @org.jetbrains.annotations.Nullable private Boolean lastInterceptOn;
 
     /** Выбранная пушка на вкладке «Пушки» (номер в списке пушек вычислителя). */
@@ -292,8 +301,18 @@ public final class FcsSettingsScreen extends Screen {
         }
     }
 
+    /** Только для снимков без мира: есть ли мод перехвата (null - по сводке блока). */
+    @org.jetbrains.annotations.Nullable private Boolean previewIntercept;
+
+    /** Снимки для документации без мира: вкладка «Перехват» как с модом перехвата или без него. */
+    public void previewIntercept(boolean available) {
+        previewIntercept = available;
+        rebuildWidgets();
+    }
+
     /** Есть ли на сервере мод перехвата (из сводки блока); неизвестно - true. */
     private boolean interceptAvailable() {
+        if (previewIntercept != null) return previewIntercept;
         if (minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof FireControlBlockEntity be
                 && be.summary().contains("Intercept")) return be.summary().getBoolean("Intercept");
         return true;
@@ -424,8 +443,16 @@ public final class FcsSettingsScreen extends Screen {
                 v -> v == 0 ? Component.translatable("radar_fcs.gui.off") : Component.literal(Integer.toString(v)));
     }
 
-    /** Что из типа целей запрещено конфигом сервера (null - ничего). */
+    /** Что из типа целей запрещено конфигом сервера (null - ничего или конфиг ещё не загружен - экран без мира). */
     private static Component serverLimit(Category c) {
+        try {
+            return serverLimitOf(c);
+        } catch (IllegalStateException e) {
+            return null;
+        }
+    }
+
+    private static Component serverLimitOf(Category c) {
         String key = switch (c) {
             case SHIPS -> FcsConfig.TARGET_SHIPS.get() ? null : "radar_fcs.gui.server_forbids";
             case PLAYERS -> FcsConfig.TARGET_PLAYERS.get() ? null : "radar_fcs.gui.server_forbids";
@@ -464,7 +491,8 @@ public final class FcsSettingsScreen extends Screen {
         boolean interceptOn = interceptAvailable();
         if (lastInterceptOn != null && lastInterceptOn != interceptOn) rebuildWidgets();       // серая вкладка, выключенные элементы
         lastInterceptOn = interceptOn;
-        if (tab == Tab.INTERCEPT) for (var w : interceptWidgets) w.active = interceptOn;
+        boolean locked = !available(tab);
+        if (locked) for (var w : tabWidgets) w.active = false;
         super.render(g, mouseX, mouseY, partialTick);
         int y = top + 36;
         switch (tab) {
@@ -540,20 +568,7 @@ public final class FcsSettingsScreen extends Screen {
                     y += ROW;
                 }
                 y += ROW + 4;
-                if (!on) {
-                    // вкладка выключена: настройки под серой пеленой, надпись - что нужен мод
-                    g.pose().pushPose();
-                    g.pose().translate(0, 0, 300);
-                    g.fill(left + 4, top + 26, left + W - 4, y - 2, 0xB0303030);
-                    g.pose().popPose();
-                    g.drawWordWrap(font, Component.translatable("radar_fcs.gui.intercept_requires_mod").withStyle(ChatFormatting.GOLD,
-                            ChatFormatting.BOLD), left + 8, y, W - 16, 0xFFAA00);
-                    y += 12;
-                    g.drawWordWrap(font, Component.translatable("radar_fcs.gui.intercept_no_mod").withStyle(ChatFormatting.GRAY), left + 8, y,
-                            W - 16, 0xA0A0A0);
-                    break;
-                }
-                hint(g, "radar_fcs.gui.intercept_hint." + s.threat.name().toLowerCase(Locale.ROOT), y);
+                if (on) hint(g, "radar_fcs.gui.intercept_hint." + s.threat.name().toLowerCase(Locale.ROOT), y);
             }
             case MOUNTS -> {
                 var ml = mountList();
@@ -603,6 +618,36 @@ public final class FcsSettingsScreen extends Screen {
                 }
             }
         }
+        if (locked) {
+            if (tab == Tab.INTERCEPT) lockedTab(g, "CBC Interception", "radar_fcs.gui.intercept_no_mod");
+            else if (tab == Tab.ROCKETS) lockedTab(g, "CBC Enchanced Shells 1.5.1+", "radar_fcs.gui.rockets_no_mod");
+        }
+    }
+
+    /**
+     * Открытая вкладка без нужного ей мода: её настройки - под серой полупрозрачной пеленой, по центру - какой мод
+     * установить и зачем он.
+     */
+    private void lockedTab(GuiGraphics g, String mod, String whyKey) {
+        int x0 = left + 4, y0 = top + 26, x1 = left + W - 4, y1 = top + H - 28;   // «Сохранить» и «Закрыть» - не под пеленой
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);                                      // поверх кнопок и полей вкладки
+        g.fill(x0, y0, x1, y1, 0xD8282828);
+        List<FormattedCharSequence> title = font.split(Component.translatable("radar_fcs.gui.tab_locked", mod)
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), W - 48);
+        List<FormattedCharSequence> why = font.split(Component.translatable(whyKey).withStyle(ChatFormatting.GRAY), W - 64);
+        int h = (title.size() + why.size()) * 10 + 6;
+        int y = (y0 + y1) / 2 - h / 2;
+        for (FormattedCharSequence line : title) {
+            g.drawCenteredString(font, line, width / 2, y, 0xFFAA00);
+            y += 10;
+        }
+        y += 6;
+        for (FormattedCharSequence line : why) {
+            g.drawCenteredString(font, line, width / 2, y, 0xA0A0A0);
+            y += 10;
+        }
+        g.pose().popPose();
     }
 
     @Override

@@ -68,6 +68,8 @@ public class LinkGameTests {
     @AfterBatch(batch = "monitor_pins") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "link_designator") public static void b9(ServerLevel l) { FcsGameTests.beforeRadar(l); }
     @AfterBatch(batch = "link_designator") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "link_designator_camera") public static void b10(ServerLevel l) { FcsGameTests.beforeRadar(l); }
+    @AfterBatch(batch = "link_designator_camera") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "link_sticky") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "link_limit") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
 
@@ -740,6 +742,82 @@ public class LinkGameTests {
         boolean ok = item.exclude(h.getLevel(), p, p.getUseItem());
         p.releaseUsingItem();
         return ok;
+    }
+
+    /**
+     * Камера-целеуказатель в радарной сети с вычислителем и монитором: через неё смотрят на дальнюю из двух целей
+     * радара с зажатой ЛКМ - пушкам ручного наведения нет (ни у камеры, ни у вычислителя); ЛКМ - дальняя назначена на
+     * мониторе; ЛКМ в небо - снято; снова назначена; колесо - исключена, повторно - возвращена.
+     */
+    @GameTest(template = ARENA, batch = "link_designator_camera", timeoutTicks = 400)
+    public static void designatorCameraDesignates(GameTestHelper h) {
+        floor(h);
+        BlockPos fcsPos = new BlockPos(6, 1, 28), radar = new BlockPos(8, 1, 40), camPos = new BlockPos(14, 2, 40);
+        FireControlBlockEntity fcs = fcsBare(h, fcsPos);
+        h.setBlock(radar, block("create_radar:plane_radar").defaultBlockState()
+                .trySetValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
+        FcsGameTests.CREATED.add(h.absolutePos(radar));
+        link(h, radar, Direction.UP, fcsPos);
+        BlockState mon = FcsRegistry.RADAR_MONITOR.get().defaultBlockState().setValue(RadarMonitorBlock.FACING, Direction.SOUTH);
+        for (int x = 2; x <= 3; x++) for (int y = 2; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, 44), mon);
+            FcsGameTests.CREATED.add(h.absolutePos(new BlockPos(x, y, 44)));
+        }
+        link(h, new BlockPos(3, 3, 44), Direction.UP, fcsPos);
+        h.setBlock(camPos, FcsRegistry.DESIGNATOR_CAMERA.get().defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, Direction.EAST));
+        FcsGameTests.CREATED.add(h.absolutePos(camPos));
+        link(h, camPos, Direction.UP, fcsPos);
+        Mob near = movingTarget(h, EntityType.HUSK, new Vec3(26.5, 1, 30.5), 0, 0);
+        Mob far = movingTarget(h, EntityType.HUSK, new Vec3(50.5, 1, 52.5), 0, 0);
+        for (Mob mob : new Mob[]{near, far}) SettingsGameTests.tough(mob);
+        UUID who = UUID.randomUUID();
+        AtomicInteger phase = new AtomicInteger();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (!(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(2, 2, 44))) instanceof RadarMonitorBlockEntity m)
+                    || !(h.getLevel().getBlockEntity(h.absolutePos(camPos)) instanceof dev.radarfcs.block.CameraBlockEntity cam)) {
+                h.fail("monitor or designator camera missing");
+                return;
+            }
+            if (!cam.designator()) h.fail("designator camera block is not a designator");
+            long now = h.getLevel().getGameTime();
+            Vec3 eye = cam.eye();
+            if (t < 10) return;
+            switch (phase.get()) {
+                case 0 -> {                                                     // взгляд на дальнюю, ЛКМ зажата
+                    lookFrom(cam, who, eye, far.getBoundingBox().getCenter(), true);
+                    if (t % 5 != 0) return;
+                    if (cam.manualAim(now) != null || fcs.currentManualAim() != null) h.fail("designator camera gave the guns a manual aim");
+                    boolean ok = cam.designate(null, false);
+                    if (far.getUUID().equals(m.master().localDesignation(now))) {
+                        if (!ok) h.fail("designated, but designate() reported no designation");
+                        lookFrom(cam, who, eye, eye.add(0, 50, 5), true);       // в небо - снять
+                        if (cam.designate(null, false)) h.fail("empty beam reported a designation");
+                        if (m.master().localDesignation(now) != null) h.fail("left-click in the air did not clear the designation");
+                        lookFrom(cam, who, eye, far.getBoundingBox().getCenter(), true);
+                        if (!cam.designate(null, false) || !far.getUUID().equals(m.master().localDesignation(now))) h.fail("re-designation failed");
+                        phase.set(1);
+                    } else if (t > 300) {
+                        h.fail("designator camera did not designate the far target; designated " + m.master().localDesignation(now));
+                    }
+                }
+                case 1 -> {                                                     // колесо: исключить и вернуть
+                    lookFrom(cam, who, eye, far.getBoundingBox().getCenter(), true);
+                    if (!cam.designate(null, true) || !m.master().exclusions().contains(far.getUUID())) h.fail("wheel click did not exclude the target");
+                    if (!cam.designate(null, true) || m.master().exclusions().contains(far.getUUID())) h.fail("second wheel click did not restore the target");
+                    if (fcs.currentManualAim() != null) h.fail("designator camera gave the guns a manual aim");
+                    cam.stopControl(who);
+                    h.succeed();
+                }
+                default -> { }
+            }
+        });
+    }
+
+    /** Камера смотрит из eye на точку target (управление тестом; fire - зажата ЛКМ). */
+    private static void lookFrom(dev.radarfcs.block.CameraBlockEntity cam, UUID who, Vec3 eye, Vec3 target, boolean fire) {
+        Vec3 d = target.subtract(eye);
+        cam.controlForTest(who, (float) Math.toDegrees(Math.atan2(-d.x, d.z)), (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())), fire);
     }
 
     /** Поставить игрока глазами в eye и повернуть к точке target. */
