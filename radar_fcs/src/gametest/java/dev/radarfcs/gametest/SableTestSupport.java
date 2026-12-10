@@ -189,6 +189,25 @@ final class SableTestSupport {
         return s == null || s.isRemoved() ? null : new org.joml.Vector3d(s.logicalPose().position());
     }
 
+    /** Центр плота постройки (сборка переносит в него угол min). */
+    static BlockPos plotCenter(Object handle) {
+        return ((ServerSubLevel) handle).getPlot().getCenterBlock();
+    }
+
+    /** Точка плота под-уровня id в мире (null - под-уровня нет). */
+    static org.joml.Vector3dc toWorld(net.minecraft.server.level.ServerLevel level, java.util.UUID id, Vec3 plotPoint) {
+        var s = id == null ? null : dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level).getSubLevel(id);
+        return s == null ? null : s.logicalPose().transformPosition(new org.joml.Vector3d(plotPoint.x, plotPoint.y, plotPoint.z));
+    }
+
+    /** Удалить под-уровень, как команда Sable: блоки плота пропадают без разборки. */
+    static void removeSub(net.minecraft.server.level.ServerLevel level, java.util.UUID id) {
+        var c = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+        if (id != null && c.getSubLevel(id) instanceof ServerSubLevel s && !s.isRemoved()) {
+            c.removeSubLevel(s, dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason.REMOVED);
+        }
+    }
+
     /** Угол между ориентациями двух под-уровней, градусы (NaN - одного нет). */
     static double turnBetween(net.minecraft.server.level.ServerLevel level, java.util.UUID a, java.util.UUID b) {
         var c = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);

@@ -666,8 +666,7 @@ public class TurretGameTests {
             int t = (int) h.getTick();
             ServerLevel level = h.getLevel();
             if (t == 8) {
-                var sub = (dev.ryanhcode.sable.sublevel.ServerSubLevel) deck[0];
-                BlockPos c = sub.getPlot().getCenterBlock();               // сюда сборка переносит угол min
+                BlockPos c = SableTestSupport.plotCenter(deck[0]);          // сюда сборка переносит угол min
                 if (!level.getBlockState(c).is(casing.getBlock())) throw new GameTestAssertException("deck corner not at the plot centre: " + level.getBlockState(c));
                 nestedPos[0] = c.offset(1, 1, 1);
                 nestedPos[1] = c.offset(2, 1, 0);
@@ -693,14 +692,13 @@ public class TurretGameTests {
                 return;
             }
             if (t == 14 || t == 40) {
-                var parent = (dev.ryanhcode.sable.sublevel.ServerSubLevel) deck[0];
+                java.util.UUID parent = SableTestSupport.subId(deck[0]);
                 for (int i = 0; i < 2; i++) {
                     var g = nested[i];
                     var child = SableTestSupport.subPosition(level, g.subLevel());
-                    org.joml.Vector3d at = parent.logicalPose().transformPosition(new org.joml.Vector3d(
-                            nestedPos[i].getX() + 0.5, nestedPos[i].getY() + 0.5, nestedPos[i].getZ() + 0.5));
+                    org.joml.Vector3dc at = SableTestSupport.toWorld(level, parent, nestedPos[i].getCenter());
                     double d = child == null ? Double.POSITIVE_INFINITY : child.distance(at);
-                    double turn = SableTestSupport.turnBetween(level, g.subLevel(), parent.getUniqueId());
+                    double turn = SableTestSupport.turnBetween(level, g.subLevel(), parent);
                     FcsMod.LOG.info("[radar_fcs test] bearing_rotated t {} {}: bearing in the world at {}, new part at {} ({} blocks), "
                                     + "turn vs deck {} deg, joint {}", t, i == 0 ? "A (block in front)" : "B (empty front)", at, child,
                             String.format(java.util.Locale.ROOT, "%.1f", d), String.format(java.util.Locale.ROOT, "%.1f", turn), g.jointed());
@@ -760,9 +758,7 @@ public class TurretGameTests {
                 return;
             }
             if (t == 8) {
-                var c = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
-                c.removeSubLevel((dev.ryanhcode.sable.sublevel.ServerSubLevel) c.getSubLevel(x.subLevel()),
-                        dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason.REMOVED);
+                SableTestSupport.removeSub(level, x.subLevel());            // как команда Sable: без разборки
                 return;
             }
             if (t == 10) {
