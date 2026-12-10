@@ -182,6 +182,23 @@ final class SableTestSupport {
         return sub.getUniqueId();
     }
 
+    /** Положение под-уровня в мире (его поза) или null. */
+    static org.joml.Vector3dc subPosition(net.minecraft.server.level.ServerLevel level, java.util.UUID id) {
+        if (id == null) return null;
+        var s = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level).getSubLevel(id);
+        return s == null || s.isRemoved() ? null : new org.joml.Vector3d(s.logicalPose().position());
+    }
+
+    /** Угол между ориентациями двух под-уровней, градусы (NaN - одного нет). */
+    static double turnBetween(net.minecraft.server.level.ServerLevel level, java.util.UUID a, java.util.UUID b) {
+        var c = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+        var sa = a == null ? null : c.getSubLevel(a);
+        var sb = b == null ? null : c.getSubLevel(b);
+        if (sa == null || sb == null) return Double.NaN;
+        org.joml.Quaterniond d = new org.joml.Quaterniond(sa.logicalPose().orientation()).conjugate().mul(sb.logicalPose().orientation());
+        return Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(d.w))));
+    }
+
     static java.util.UUID subId(Object handle) {
         return ((ServerSubLevel) handle).getUniqueId();
     }

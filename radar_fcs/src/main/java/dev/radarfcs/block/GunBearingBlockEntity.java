@@ -299,6 +299,13 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
                 forgetAssembly(sl);
                 return;
             }
+            // своей поворотной части нет, а на месте пластины - пластина другого подшипника (Sable отдал освободившийся
+            // плот новой постройке): это не наше - подшипник разобран, к чужой части не цепляться
+            if (platePos != null && sl.isLoaded(platePos) && !SableRotor.exists(sl, subLevel)
+                    && sl.getBlockEntity(platePos) instanceof GunBearingPlateBlockEntity p && !worldPosition.equals(p.parent())) {
+                forgetAssembly(sl);
+                return;
+            }
             // Sable мог перенести пластину в другой под-уровень (раскол постройки): держать тот, где она стоит (и миры,
             // сохранённые со старым под-уровнем, - раньше шарнир к нему падал исключением каждый тик)
             followPlate(sl);
@@ -488,12 +495,17 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         setChanged();
     }
 
-    /** Под-уровень подшипника - тот, в плоте которого стоит его пластина (пластина в мире или не загружена - без смены). */
+    /**
+     * Под-уровень подшипника - тот, в плоте которого стоит его пластина (пластина в мире или не загружена - без смены).
+     * Только своя пластина (она помнит подшипник): в освободившемся плоте на том же месте может стоять пластина другого
+     * подшипника - его шарнир тогда тянул бы чужую поворотную часть к этому подшипнику.
+     */
     private void followPlate(ServerLevel sl) {
         if (platePos == null || !sl.isLoaded(platePos)) return;
-        if (!(sl.getBlockState(platePos).getBlock() instanceof GunBearingPlateBlock)) return;
+        if (!(sl.getBlockEntity(platePos) instanceof GunBearingPlateBlockEntity p) || !worldPosition.equals(p.parent())) return;
         UUID real = SableRotor.containingId(sl, platePos);
         if (real != null && !real.equals(subLevel)) {
+            dev.radarfcs.FcsMod.LOG.info("[radar_fcs] gun bearing at {}: its plate is now on sub-level {} (was {})", worldPosition, real, subLevel);
             subLevel = real;
             setChanged();
         }

@@ -52,6 +52,8 @@ public class TurretGameTests {
     @AfterBatch(batch = "turret_bearing") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_parts") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_bearing_move") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "turret_bearing_nested") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @AfterBatch(batch = "turret_bearing_reuse") public static void a8(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_three") public static void b6(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing_three") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_split2") public static void b4(ServerLevel l) { FcsGameTests.direct(l); }
@@ -548,6 +550,251 @@ public class TurretGameTests {
             } else {
                 stats[1]++;
                 stats[2] = Math.max(stats[2], ++since[0]);
+            }
+        });
+    }
+
+    /**
+     * Отчёт игрока: подшипник орудия, поставленный на уже собранную постройку (под-уровень), собирал свою часть в
+     * координатах плота (~28 млн блоков), а не рядом с постройкой. Подшипник курса с колонной собран; на колонне (в
+     * плоте) ставятся ещё два подшипника: один с блоком перед гранью, другой с пустой гранью - и собираются. Их новые
+     * постройки - рядом с родительской, шарниры стоят; разборка возвращает блок на место в плоте родительской.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_nested", timeoutTicks = 200)
+    public static void gunBearingAssemblesOnSubLevel(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos yaw = new BlockPos(10, 3, 30);
+        h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        h.setBlock(yaw.above(), casing);
+        h.setBlock(yaw.above(2), casing);
+        FcsGameTests.CREATED.add(h.absolutePos(yaw));
+        BlockPos a = h.absolutePos(yaw.above());
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 1, a.getY() + 2, a.getZ() + 1)));
+        dev.radarfcs.block.GunBearingBlockEntity[] nested = new dev.radarfcs.block.GunBearingBlockEntity[2];
+        BlockPos[] nestedPos = new BlockPos[2];
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (!(level.getBlockEntity(h.absolutePos(yaw)) instanceof dev.radarfcs.block.GunBearingBlockEntity base)) {
+                throw new GameTestAssertException("no gun bearing");
+            }
+            if (t == 5) {
+                base.assembleNow();
+                SableTestSupport.trackId(level, base.subLevel());
+                if (!base.assembled()) throw new GameTestAssertException("base bearing did not assemble");
+                return;
+            }
+            if (t == 8) {
+                // на колонне в плоте: подшипник A на вершине (вбок, перед гранью - блок), подшипник B сбоку (грань пустая)
+                BlockPos top = base.platePos().above(2);
+                nestedPos[0] = top.above();
+                nestedPos[1] = top.north();
+                level.setBlock(nestedPos[0], dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState()
+                        .setValue(DirectionalKineticBlock.FACING, Direction.EAST), 3);
+                level.setBlock(nestedPos[0].east(), casing, 3);
+                level.setBlock(nestedPos[1], dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState()
+                        .setValue(DirectionalKineticBlock.FACING, Direction.NORTH), 3);
+                for (int i = 0; i < 2; i++) {
+                    if (!(level.getBlockEntity(nestedPos[i]) instanceof dev.radarfcs.block.GunBearingBlockEntity g)) {
+                        throw new GameTestAssertException("could not place a gun bearing on the sub-level at " + nestedPos[i]);
+                    }
+                    nested[i] = g;
+                }
+                return;
+            }
+            if (t == 10) {
+                for (var g : nested) {
+                    g.assembleNow();
+                    SableTestSupport.trackId(level, g.subLevel());
+                    if (!g.assembled()) throw new GameTestAssertException("gun bearing on the sub-level did not assemble at " + g.getBlockPos());
+                }
+                return;
+            }
+            if (t == 14 || t == 40) {
+                org.joml.Vector3dc parent = SableTestSupport.subPosition(level, base.subLevel());
+                for (int i = 0; i < 2; i++) {
+                    var g = nested[i];
+                    org.joml.Vector3dc child = SableTestSupport.subPosition(level, g.subLevel());
+                    double d = child == null || parent == null ? Double.POSITIVE_INFINITY : child.distance(parent);
+                    FcsMod.LOG.info("[radar_fcs test] bearing_nested t {} {}: parent at {}, new part at {} ({} blocks), joint {}, angle {}", t,
+                            i == 0 ? "A (block in front)" : "B (empty front)", parent, child, String.format(java.util.Locale.ROOT, "%.1f", d),
+                            g.jointed(), String.format(java.util.Locale.ROOT, "%.2f", g.angle()));
+                    if (!(d < 8)) throw new GameTestAssertException("new part of bearing " + (i == 0 ? "A" : "B") + " is " + d
+                            + " blocks from its structure: " + child + " vs " + parent);
+                    if (!g.jointed()) throw new GameTestAssertException("no joint on the nested bearing " + (i == 0 ? "A" : "B"));
+                }
+                if (t == 40) nested[0].assembleNextTick = true;              // ПКМ - разобрать A
+                return;
+            }
+            if (t == 44) {
+                if (nested[0].assembled()) throw new GameTestAssertException("nested bearing A did not disassemble");
+                var st = level.getBlockState(nestedPos[0].east());
+                if (!st.is(FcsGameTests.block("create:andesite_casing"))) {
+                    throw new GameTestAssertException("block of bearing A did not return in front of it on the structure: " + st);
+                }
+                h.succeed();
+            }
+        });
+    }
+
+    /**
+     * То же на повёрнутой постройке (курс 45° - у игрока новая часть уходила на X ≈ 28 млн): палуба 3x3 - неподвижный
+     * под-уровень, на ней подшипник A (вверх, сверху блок) и B (вбок, грань пустая). Новые части - у своих подшипников
+     * в мире и в ориентации палубы; разборка A возвращает блок на палубу перед ним.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_nested", timeoutTicks = 200)
+    public static void gunBearingAssemblesOnRotatedShip(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        BlockPos min = new BlockPos(9, 4, 29), max = new BlockPos(11, 4, 31);
+        for (BlockPos p : BlockPos.betweenClosed(min, max)) h.setBlock(p, casing);
+        // сразу, а не в onEachTick: помощник сам добавляет обработчики тиков (карта тестов перебирается в этот момент)
+        Object[] deck = {SableTestSupport.staticSubRotated(h, min, max, 45)};
+        dev.radarfcs.block.GunBearingBlockEntity[] nested = new dev.radarfcs.block.GunBearingBlockEntity[2];
+        BlockPos[] nestedPos = new BlockPos[2];
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 8) {
+                var sub = (dev.ryanhcode.sable.sublevel.ServerSubLevel) deck[0];
+                BlockPos c = sub.getPlot().getCenterBlock();               // сюда сборка переносит угол min
+                if (!level.getBlockState(c).is(casing.getBlock())) throw new GameTestAssertException("deck corner not at the plot centre: " + level.getBlockState(c));
+                nestedPos[0] = c.offset(1, 1, 1);
+                nestedPos[1] = c.offset(2, 1, 0);
+                level.setBlock(nestedPos[0], dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState()
+                        .setValue(DirectionalKineticBlock.FACING, Direction.UP), 3);
+                level.setBlock(nestedPos[0].above(), casing, 3);
+                level.setBlock(nestedPos[1], dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState()
+                        .setValue(DirectionalKineticBlock.FACING, Direction.EAST), 3);
+                for (int i = 0; i < 2; i++) {
+                    if (!(level.getBlockEntity(nestedPos[i]) instanceof dev.radarfcs.block.GunBearingBlockEntity g)) {
+                        throw new GameTestAssertException("could not place a gun bearing on the deck at " + nestedPos[i]);
+                    }
+                    nested[i] = g;
+                }
+                return;
+            }
+            if (t == 10) {
+                for (var g : nested) {
+                    g.assembleNow();
+                    SableTestSupport.trackId(level, g.subLevel());
+                    if (!g.assembled()) throw new GameTestAssertException("gun bearing on the deck did not assemble at " + g.getBlockPos());
+                }
+                return;
+            }
+            if (t == 14 || t == 40) {
+                var parent = (dev.ryanhcode.sable.sublevel.ServerSubLevel) deck[0];
+                for (int i = 0; i < 2; i++) {
+                    var g = nested[i];
+                    var child = SableTestSupport.subPosition(level, g.subLevel());
+                    org.joml.Vector3d at = parent.logicalPose().transformPosition(new org.joml.Vector3d(
+                            nestedPos[i].getX() + 0.5, nestedPos[i].getY() + 0.5, nestedPos[i].getZ() + 0.5));
+                    double d = child == null ? Double.POSITIVE_INFINITY : child.distance(at);
+                    double turn = SableTestSupport.turnBetween(level, g.subLevel(), parent.getUniqueId());
+                    FcsMod.LOG.info("[radar_fcs test] bearing_rotated t {} {}: bearing in the world at {}, new part at {} ({} blocks), "
+                                    + "turn vs deck {} deg, joint {}", t, i == 0 ? "A (block in front)" : "B (empty front)", at, child,
+                            String.format(java.util.Locale.ROOT, "%.1f", d), String.format(java.util.Locale.ROOT, "%.1f", turn), g.jointed());
+                    if (!(d < 2.5)) throw new GameTestAssertException("new part of bearing " + (i == 0 ? "A" : "B") + " is " + d
+                            + " blocks from the bearing: " + child + " vs " + at);
+                    if (!(turn < 3)) throw new GameTestAssertException("new part of bearing " + (i == 0 ? "A" : "B")
+                            + " is turned " + turn + " deg from the deck");
+                    if (!g.jointed()) throw new GameTestAssertException("no joint on bearing " + (i == 0 ? "A" : "B"));
+                }
+                if (t == 40) nested[0].assembleNextTick = true;
+                return;
+            }
+            if (t == 44) {
+                if (nested[0].assembled()) throw new GameTestAssertException("bearing A did not disassemble");
+                var st = level.getBlockState(nestedPos[0].above());
+                if (!st.is(casing.getBlock())) throw new GameTestAssertException("block of bearing A did not return onto the deck: " + st);
+                h.succeed();
+            }
+        });
+    }
+
+    /**
+     * Поворотную часть подшипника X удалили средствами Sable (команда, инструмент) - подшипник остался и помнит место
+     * пластины в плоте. Подшипник Y собирается следом, Sable отдаёт ему тот же плот, и его пластина встаёт на то же место.
+     * X не должен считать её своей: раньше он цеплял к ней свой шарнир и тянул часть Y к себе.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_reuse", timeoutTicks = 200)
+    public static void gunBearingIgnoresPlateOfAnotherBearing(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        BlockPos[] at = {new BlockPos(10, 3, 30), new BlockPos(18, 3, 30)};
+        for (BlockPos b : at) {
+            h.setBlock(b, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+            h.setBlock(b.above(), casing);
+            h.setBlock(b.above(2), casing);
+            FcsGameTests.CREATED.add(h.absolutePos(b));
+            BlockPos a = h.absolutePos(b.above());
+            h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                    new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 1, a.getY() + 2, a.getZ() + 1)));
+        }
+        BlockPos[] oldPlate = new BlockPos[1];
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (!(level.getBlockEntity(h.absolutePos(at[0])) instanceof dev.radarfcs.block.GunBearingBlockEntity x)
+                    || !(level.getBlockEntity(h.absolutePos(at[1])) instanceof dev.radarfcs.block.GunBearingBlockEntity y)) {
+                throw new GameTestAssertException("gun bearing is gone at t" + t);
+            }
+            if (t == 5) {
+                x.assembleNow();
+                if (!x.assembled()) throw new GameTestAssertException("bearing X did not assemble");
+                oldPlate[0] = x.platePos();
+                return;
+            }
+            if (t == 8) {
+                var c = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+                c.removeSubLevel((dev.ryanhcode.sable.sublevel.ServerSubLevel) c.getSubLevel(x.subLevel()),
+                        dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason.REMOVED);
+                return;
+            }
+            if (t == 10) {
+                y.assembleNow();
+                SableTestSupport.trackId(level, y.subLevel());
+                if (!y.assembled()) throw new GameTestAssertException("bearing Y did not assemble");
+                FcsMod.LOG.info("[radar_fcs test] bearing_reuse: X plate was {}, Y plate is {} ({})", oldPlate[0], y.platePos(),
+                        oldPlate[0].equals(y.platePos()) ? "same cell" : "other cell - X is given Y's cell");
+                if (!oldPlate[0].equals(y.platePos())) {
+                    // плот тот же, а клетка пластины зависит от сборки (±1 по высоте): дать X ровно клетку пластины Y
+                    try {
+                        var f = dev.radarfcs.block.GunBearingBlockEntity.class.getDeclaredField("platePos");
+                        f.setAccessible(true);
+                        f.set(x, y.platePos());
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                return;
+            }
+            if (t == 30) {
+                org.joml.Vector3dc part = SableTestSupport.subPosition(level, y.subLevel());
+                BlockPos yw = h.absolutePos(at[1]);
+                double d = part == null ? Double.POSITIVE_INFINITY : part.distance(yw.getX() + 0.5, yw.getY() + 1.5, yw.getZ() + 0.5);
+                FcsMod.LOG.info("[radar_fcs test] bearing_reuse t30: X assembled {} sub {}, Y sub {} joint {}, Y part {} blocks from Y",
+                        x.assembled(), x.subLevel(), y.subLevel(), y.jointed(), String.format(java.util.Locale.ROOT, "%.1f", d));
+                if (y.subLevel() != null && y.subLevel().equals(x.subLevel())) {
+                    throw new GameTestAssertException("bearing X took over the turning part of bearing Y");
+                }
+                if (!(d < 2.5)) throw new GameTestAssertException("turning part of Y is " + d + " blocks from it");
+                if (!y.jointed()) throw new GameTestAssertException("no joint on bearing Y");
+                h.succeed();
             }
         });
     }

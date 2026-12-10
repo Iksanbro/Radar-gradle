@@ -42,8 +42,8 @@ public final class SableRotor {
     /**
      * Собрать постройку перед подшипником (как подшипник Aeronautics): блоки - сборщиком Simulated; перед подшипником
      * пусто - под-уровень из одной пластины (на ней можно строить). Пластина plateState ставится в плот в клетку
-     * подшипника. Подшипник на другом под-уровне (наклон на поворотной части) - новый под-уровень выносится из него и
-     * получает его ориентацию.
+     * подшипника. Подшипник на другом под-уровне (наклон на поворотной части, подшипник на собранном корабле) - новый
+     * под-уровень рядом с ним в мире, в его ориентации.
      */
     public static Assembled assemble(ServerLevel level, BlockPos bearingPos, Direction facing, BlockState plateState)
             throws AssemblyException {
@@ -78,8 +78,10 @@ public final class SableRotor {
         SubLevel containing = Sable.HELPER.getContaining(level, bearingPos);
         SubLevelPhysicsSystem physics = container.physicsSystem();
         PhysicsPipeline pipeline = physics.getPipeline();
-        if (containing instanceof ServerSubLevel parent) {
-            // собран с поворотной части: новый под-уровень - отдельно от неё, в её ориентации
+        // Подшипник на другом под-уровне (наклон на поворотной части, подшипник на собранном корабле). Блоки сборщика
+        // Sable уже вынес из него сам (assembleBlocks: плот -> мир, ориентация и скорость родителя) - второй перевод
+        // уносил новый под-уровень за ~2*10^7 блоков. Вручную - только пластина на пустой грани (она в координатах плота).
+        if (r == null && containing instanceof ServerSubLevel parent) {
             SubLevelAssemblyHelper.kickFromContainingSubLevel(level, physics, pipeline, sub, parent);
             sub.logicalPose().orientation().set(parent.logicalPose().orientation());
         }

@@ -59,6 +59,15 @@
   `powerMount` - контроллеры наводки (горизонтальный на y=0 под станком, мотор под ним на y=-1) и моторы.
 - **CBC-AT 0.1.4c несовместима с CBC 5.11.4+** (`NoSuchMethodError onRecoil`): ракетные установки и др. падают при выстреле
   независимо от нашего мода. Работает с CBC ≤ 5.11.3.
+- Sable: блоки в плоте другого под-уровня `SubLevelAssemblyHelper.assembleBlocks` выносит сам: поза родителя,
+  плот -> мир (`transformPosition`), ориентация и скорость родителя (внутри зовёт `kickFromContainingSubLevel`) — сборщик
+  Simulated (`SimAssemblyHelper.assembleFromSingleBlock`, одинаков в Aeronautics 1.3.2 и 1.3.3) возвращает под-уровень
+  уже в мире. Второй `kickFromContainingSubLevel` переводит ещё раз — под-уровень за ~2·10^7 блоков (подшипник орудия
+  на собранной постройке, отчёт игрока 1.4). Под-уровень, созданный вручную (`allocateNewSubLevel`) в координатах
+  плота, — переводить самим. `removeSubLevel` освобождает плот, и следующая сборка может получить тот же плот: блок
+  в тех же координатах — уже чужой (подшипник проверяет, что пластина его, `GunBearingPlateBlockEntity.parent`).
+- Aeronautics 1.3.3 требует NeoForge 21.1.247+; Create: Radars 5.1.3 объявляет несовместимость с cbcatfix ≤ 1.1.4 и
+  CBC Firepower Components ≤ 0.4.4 (игра не запускается).
 - Sable: `SubLevelAssemblyHelper.assembleBlocks` — для тестов (`SableTestSupport`: отдельный класс, чтобы тесты
   грузились без Sable). **В игровом тесте физика Sable корабль по горизонтали не смещает** (скорость тела есть,
   поза не меняется), поэтому тестовый корабль двигается `RigidBodyHandle.teleport` каждый тик + та же скорость тела.
