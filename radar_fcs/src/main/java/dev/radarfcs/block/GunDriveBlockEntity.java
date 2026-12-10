@@ -26,17 +26,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveGoggleInformation {
     public static final int HOLD_TICKS = 2;
-    /** Начальная оценка: градусов/тик на 1 об/мин выхода - как у подшипника Create (0.3). */
-    private static final double DEFAULT_GAIN = 0.3;
-
     private float output;
     private long commandUntil = Long.MIN_VALUE / 2;
-    /** Выученный отклик орудия: градусов/тик поворота на 1 об/мин выхода; знак - направление. */
-    private double gainMag = DEFAULT_GAIN;
-    private int gainSign = 1, against, stall;
-    /** Тиков упора (выход есть, движения нет), после которых привод пробует обратное направление. */
-    private static final int STALL_TICKS = 12;
-    private float lastOutput;
+    /** Выученный отклик орудия на выход привода (знак и величина передаточного числа). */
+    private final dev.radarfcs.core.DriveResponse response = new dev.radarfcs.core.DriveResponse();
     /**
      * Пределы поворота (ползунок на боковой грани): курс - влево/вправо от «нуля» (направления орудия в момент, когда
      * ограничение включили), наклон - вверх/вниз от горизонта основания.
@@ -125,7 +118,22 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
 
     /** Оценка отклика: градусов/тик на единицу выхода при текущем входе (со знаком). */
     public double rate() {
-        return gainSign * gainMag * inputRpm();
+        return response.rate(inputRpm());
+    }
+
+    /** Выученный отклик со знаком: градусов/тик на 1 об/мин выхода. */
+    public double gain() {
+        return response.gain();
+    }
+
+    /** Сколько раз выученный знак сменился. */
+    public int signFlips() {
+        return response.signFlips();
+    }
+
+    /** В направлении dir (знак выхода) орудие упёрлось в предел - туда не крутить. */
+    public boolean blocked(int dir) {
+        return level != null && response.blocked(dir, level.getGameTime());
     }
 
     /** Выход на этот тик (вычислитель). */
@@ -135,47 +143,80 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         apply(out);
     }
 
+    /**
+     * Перестройка кинетической сети при смене выхода проводит блоки за приводом через ноль и обратно: Create прибавляет
+     * им «мерцание» (+5 за каждый переход через ноль, -1 за тик) и ломает блок, который передаёт вращение дальше (станок
+     * CBC с валом к другим станкам, вал, редуктор), если у него оно больше 128 (защита от быстрых часов). Если выход
+     * привода идёт не в кольцо подшипника (там поправки нужны часто, а шестерня у кольца дальше вращение не передаёт),
+     * мелкие поправки - не чаще раза в {@link #MIN_GAP} тиков (крупные, смена направления и остановка - сразу), и привод
+     * не превышает запас «мерцания».
+     */
+    private static final int FLICKER_COST = 10, FLICKER_LIMIT = 100, FLICKER_STOP_LIMIT = 120, MIN_GAP = 5;
+    /** Смена выхода не меньше этой - сразу (иначе - не чаще раза в MIN_GAP тиков). */
+    private static final float BIG_STEP = 0.1f;
+    private int flicker;
+    private long flickerTick, lastChange = Long.MIN_VALUE / 2;
+    private boolean feedsBearing;
+    private long bearingCheck = Long.MIN_VALUE / 2;
+
     private void apply(float out) {
         float q = Math.max(-1, Math.min(1, Math.round(out * 200) / 200f));
-        // мелкие изменения не перестраивают кинетическую сеть; ноль и смена знака - всегда
-        if (q == output || (Math.abs(q - output) < 0.02f && q != 0 && Math.signum(q) == Math.signum(output))) return;
+        if (q == output) return;
+        boolean stop = q == 0, sameDir = q != 0 && output != 0 && Math.signum(q) == Math.signum(output);
+        float step = Math.abs(q - output);
+        // мелкие изменения в ту же сторону не перестраивают кинетическую сеть
+        if (sameDir && step < 0.02f) return;
+        long now = level == null ? 0 : level.getGameTime();
+        flicker = (int) Math.max(0, flicker - Math.max(0, now - flickerTick));
+        flickerTick = now;
+        if (!feedsBearing(now)) {
+            // мелкая поправка вскоре после прошлой - подождать
+            if (sameDir && step < BIG_STEP && now - lastChange < MIN_GAP) return;
+            // запас «мерцания» исчерпан: выход пока прежний (остановка - с меньшим запасом, она нужнее)
+            if (flicker + FLICKER_COST > (stop ? FLICKER_STOP_LIMIT : FLICKER_LIMIT)) return;
+        }
+        flicker += FLICKER_COST;
+        lastChange = now;
         detachKinetics();
         output = q;
         attachKinetics();
         sendData();
     }
 
-    /**
-     * Наблюдение: за прошлый тик орудие повернулось вокруг оси этого привода на observedDeg. Выученный отклик
-     * сравнивается с выходом прошлого тика; знак меняется после двух подряд движений «наоборот».
-     */
+    /** Выход привода крутит кольцо подшипника (орудия или Aeronautics) - прямо или через шестерню рядом с ним. */
+    private boolean feedsBearing(long now) {
+        if (now - bearingCheck < 40 || level == null) return feedsBearing;
+        bearingCheck = now;
+        BlockPos out = worldPosition.relative(facing());
+        boolean f = isBearing(out);
+        if (!f && level.isLoaded(out) && com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isSmallCog(level.getBlockState(out))) {
+            for (Direction d : Direction.values()) {
+                if (isBearing(out.relative(d))) {
+                    f = true;
+                    break;
+                }
+            }
+        }
+        feedsBearing = f;
+        return f;
+    }
+
+    private boolean isBearing(BlockPos p) {
+        if (level == null || !level.isLoaded(p)) return false;
+        var be = level.getBlockEntity(p);
+        // по имени класса: класс подшипника орудия без Simulated не загружается
+        String n = be == null ? "" : be.getClass().getSimpleName();
+        return n.equals("GunBearingBlockEntity") || n.contains("SwivelBearing");
+    }
+
+    /** Наблюдение: за прошлый тик орудие повернулось вокруг оси этого привода на observedDeg. */
     public void learn(double observedDeg) {
-        double drive = lastOutput * inputRpm();
-        lastOutput = output;
-        if (Math.abs(drive) < 0.5) {
-            stall = 0;
-            return;
-        }
-        if (Math.abs(observedDeg) < 0.02) {
-            // крутим, а орудие стоит: упёрлись (предел наклона станка) - знак, видимо, неверный, пробуем обратный
-            if (Math.abs(lastOutput) >= 0.3 && ++stall >= STALL_TICKS) {
-                gainSign = -gainSign;
-                stall = 0;
-            }
-            return;
-        }
-        stall = 0;
-        double sample = observedDeg / drive;
-        if (Math.signum(sample) != gainSign) {
-            if (Math.abs(observedDeg) > 0.05 && ++against >= 2) {
-                gainSign = -gainSign;
-                gainMag = Math.abs(sample);
-                against = 0;
-            }
-            return;
-        }
-        against = 0;
-        gainMag = Math.max(0.002, Math.min(3, gainMag + 0.3 * (Math.abs(sample) - gainMag)));
+        response.learn(observedDeg, output, inputRpm(), level == null ? 0 : level.getGameTime());
+    }
+
+    /** Прошлый тик орудие не наводилось: наблюдения нет. */
+    public void skipLearn() {
+        response.skip(output);
     }
 
     /** Без вычислителя (ушёл, выгружен, орудие простаивает) - выход останавливается. */
@@ -185,7 +226,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         if (level == null || level.isClientSide) return;
         if (output != 0 && level.getGameTime() > commandUntil) {
             apply(0);
-            lastOutput = 0;
+            response.skip(0);
         }
     }
 
@@ -209,8 +250,9 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         super.write(tag, registries, clientPacket);
         tag.putFloat("Output", output);
         if (!clientPacket) {
-            tag.putDouble("Gain", gainMag);
-            tag.putInt("GainSign", gainSign);
+            tag.putDouble("Gain", response.magnitude());
+            tag.putInt("GainSign", response.sign());
+            tag.putInt("GainAgree", response.agreement());
             if (!Double.isNaN(zero)) tag.putDouble("YawZero", zero);
             if (!Double.isNaN(turned)) tag.putDouble("Turned", turned);
         }
@@ -221,8 +263,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         super.read(tag, registries, clientPacket);
         output = tag.getFloat("Output");
         if (!clientPacket && tag.contains("Gain")) {
-            gainMag = tag.getDouble("Gain");
-            gainSign = tag.getInt("GainSign") < 0 ? -1 : 1;
+            response.restore(tag.getDouble("Gain"), tag.getInt("GainSign"), tag.getInt("GainAgree"));
         }
         if (!clientPacket) {
             zero = tag.contains("YawZero") ? tag.getDouble("YawZero") : Double.NaN;

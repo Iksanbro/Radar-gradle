@@ -122,7 +122,9 @@ public class LaserDesignatorItem extends Item {
         Aim aim = trace(sl, p, eye, end);
         sl.playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.6f, 1.8f);
         if (aim.ids().isEmpty()) {
-            mon.designate(null, p);                                        // ЛКМ в воздух - снять назначение
+            // ЛКМ по обычному блоку - назначить точку на земле (пушки бьют по ней); в воздух - снять назначение
+            if (aim.ground() != null) return mon.designatePoint(aim.ground(), p);
+            mon.designate(null, p);
             return false;
         }
         for (UUID id : aim.ids()) {
@@ -175,7 +177,11 @@ public class LaserDesignatorItem extends Item {
      * Что под лучом: точка конца и id возможных целей по порядку (сущность, затем корабль, на котором она). Луч упёрся
      * в корабль Sable - его id и центр блока, в который попал луч, в координатах плота корабля (точка прицеливания).
      */
-    public record Aim(Vec3 point, List<UUID> ids, @Nullable UUID ship, @Nullable Vec3 shipPoint) {}
+    public record Aim(Vec3 point, List<UUID> ids, @Nullable UUID ship, @Nullable Vec3 shipPoint, @Nullable Vec3 ground) {
+        public Aim(Vec3 point, List<UUID> ids, @Nullable UUID ship, @Nullable Vec3 shipPoint) {
+            this(point, ids, ship, shipPoint, null);
+        }
+    }
 
     /** Луч от глаз игрока: блоки мира (только загруженные чанки), постройки Sable, сущности с допуском по дальности. */
     public static Aim trace(ServerLevel sl, Player p, Vec3 eye, Vec3 end) {
@@ -219,7 +225,17 @@ public class LaserDesignatorItem extends Item {
             return new Aim(SableCompat.toWorld(sl, best.getBoundingBox().getCenter()), ids, null, null);
         }
         if (shipId != null) ids.add(shipId);
-        return new Aim(stop, ids, shipId, shipPoint);
+        // луч упёрся в обычный блок мира (не корабль, не сущность) - точка на земле: её можно назначить целью
+        // (барьер - невидимая служебная стена, не цель)
+        Vec3 ground = shipId == null && bh.getType() == HitResult.Type.BLOCK
+                && !sl.getBlockState(bh.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARRIER) ? groundPoint(bh) : null;
+        return new Aim(stop, ids, shipId, shipPoint, ground);
+    }
+
+    /** Точка попадания луча в блок, чуть наружу от грани (снаряд бьёт в грань, а не в середину блока). */
+    static Vec3 groundPoint(BlockHitResult bh) {
+        net.minecraft.core.Direction f = bh.getDirection();
+        return bh.getLocation().add(f.getStepX() * 0.05, f.getStepY() * 0.05, f.getStepZ() * 0.05);
     }
 
     /** Привязанный монитор (в том же измерении, загруженный) или null. */

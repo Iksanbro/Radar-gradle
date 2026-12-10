@@ -216,6 +216,11 @@ public class RadarMonitorBlockEntity extends BlockEntity {
      */
     @Nullable private Vec3 localPoint;
     /**
+     * Точка на земле (в мире), назначенная лазерным целеуказателем по обычному блоку: пушки сети бьют по ней, ракеты
+     * летят к ней. Вместо цели localTarget (одно из двух).
+     */
+    @Nullable private Vec3 localGround;
+    /**
      * Цели, исключённые с этого экрана (нажатие колеса мыши): вычислители сети по ним не стреляют. Исключение
      * снимается повторным нажатием или само, когда цель пропадает с радаров (вышла из зоны - при возвращении огонь снова).
      */
@@ -389,6 +394,22 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         return m.powered && m.localTarget != null && m.localUntil >= now ? m.localTarget : null;
     }
 
+    /** Назначенная на этом экране точка на земле (мир) или null. */
+    @Nullable
+    public Vec3 localGroundDesignation(long now) {
+        RadarMonitorBlockEntity m = master();
+        return m.powered && m.localGround != null && m.localUntil >= now ? m.localGround : null;
+    }
+
+    /** Id назначенной цели для вычислителей сети: цель (UUID) или точка на земле ({@link TargetSensor#pointId}), или null. */
+    @Nullable
+    public String localDesignationId(long now) {
+        UUID d = localDesignation(now);
+        if (d != null) return d.toString();
+        Vec3 g = localGroundDesignation(now);
+        return g == null ? null : TargetSensor.pointId(g);
+    }
+
     /** Точка на назначенном корабле (координаты его плота), куда ткнули целеуказателем, или null. */
     @Nullable
     public Vec3 localDesignationPoint(long now) {
@@ -531,9 +552,11 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         this.center = center;
         TargetSensor.Context ctx = new TargetSensor.Context(owner, ownerTeam, iff, ship == null ? Set.of() : Set.of(ship), origin);
         UUID designated = localDesignation(now);
+        Vec3 ground = localGroundDesignation(now);
+        String groundId = ground == null ? null : TargetSensor.pointId(ground);
         // корабль, назначенный целеуказателем с точкой, - по этой точке (как у вычислителей сети)
         sensor.aimAt(designated == null ? null : designated.toString(), designated == null ? null : localPoint);
-        sensor.sense(level, radars, ctx, now, SHOW_ALL, t -> false, designated == null ? null : designated.toString());
+        sensor.sense(level, radars, ctx, now, SHOW_ALL, t -> false, designated != null ? designated.toString() : groundId);
         // назначенная цель пропала (уничтожена, ушла) - назначение снимается
         if (designated != null && sensor.get(designated.toString()) == null && now - localSince > 40) {
             localTarget = null;
@@ -550,6 +573,13 @@ public class RadarMonitorBlockEntity extends BlockEntity {
             try {
                 id = UUID.fromString(t.id);
             } catch (IllegalArgumentException e) {
+                // назначенная точка на земле - отметка «назначена» на карте
+                if (t.id.equals(groundId)) {
+                    designatedName = t.name;
+                    double dx = t.pos.x() - center.x, dz = t.pos.z() - center.z;
+                    bl.add(new Blip((float) dx, (float) dz, (float) (t.pos.y() - center.y), t.kind.ordinal(), FLAG_DESIGNATED, t.id,
+                            t.name == null ? "?" : t.name, 0f, ""));
+                }
                 continue;
             }
             boolean des = id.equals(designated);
@@ -665,6 +695,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         }
         else {
             m.localTarget = null;
+            m.localGround = null;
             if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.msg.designation_cleared").withStyle(ChatFormatting.GRAY), true);
         }
         m.refresh(sl, now);
@@ -692,6 +723,31 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * Назначить точку на земле (лазерный целеуказатель по обычному блоку): пушки сети бьют по ней, ракеты летят к ней.
+     *
+     * @return false - монитор без питания
+     */
+    public boolean designatePoint(Vec3 point, @Nullable Player p) {
+        RadarMonitorBlockEntity m = masterBe();
+        if (m == null || !(level instanceof ServerLevel sl) || !m.powered) return false;
+        long now = sl.getGameTime();
+        m.localTarget = null;
+        m.localPoint = null;
+        m.localGround = point;
+        m.localSince = now;
+        int ticks = FcsConfig.DESIGNATION_TICKS.get();
+        m.localUntil = ticks <= 0 ? Long.MAX_VALUE : now + ticks;
+        if (p != null) {
+            BlockPos bp = BlockPos.containing(point);
+            p.displayClientMessage(Component.translatable("radar_fcs.msg.designated_ground", bp.getX(), bp.getY(), bp.getZ(),
+                    String.format(Locale.ROOT, "%.0f", Math.sqrt(p.distanceToSqr(point)))).withStyle(ChatFormatting.YELLOW), true);
+        }
+        m.refresh(sl, now);
+        m.pushToClients(sl);
+        return true;
+    }
+
     private void setDesignation(Target t, long now, @Nullable Player p) {
         setDesignation(t, now, p, null);
     }
@@ -699,6 +755,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     private void setDesignation(Target t, long now, @Nullable Player p, @Nullable Vec3 point) {
         localTarget = t.id();
         localPoint = point;
+        localGround = null;
         localSince = now;
         int ticks = FcsConfig.DESIGNATION_TICKS.get();
         localUntil = ticks <= 0 ? Long.MAX_VALUE : now + ticks;
@@ -825,6 +882,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
             m.setDesignation(best, now, p);
         } else {
             m.localTarget = null;
+            m.localGround = null;
             p.displayClientMessage(Component.translatable("radar_fcs.msg.designation_cleared").withStyle(ChatFormatting.GRAY), true);
         }
         m.refresh(sl, now);

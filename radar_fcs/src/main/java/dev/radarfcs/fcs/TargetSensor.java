@@ -101,6 +101,16 @@ public final class TargetSensor {
      */
     public void sense(ServerLevel level, List<BlockEntity> radars, Context ctx, long now,
                       EngageSettings settings, java.util.function.Predicate<Track> dropped, @Nullable String forcedId) {
+        sense(level, radars, ctx, now, settings, dropped, forcedId, Set.of());
+    }
+
+    /**
+     * @param engaged цели, по которым пушки уже работают: остановившаяся такая цель не сбрасывается правилом «не брать
+     *                статичные» (пушка перезаряжается, моб стоит - огонь продолжается); новые стоящие цели - по правилу
+     */
+    public void sense(ServerLevel level, List<BlockEntity> radars, Context ctx, long now,
+                      EngageSettings settings, java.util.function.Predicate<Track> dropped, @Nullable String forcedId,
+                      Set<String> engaged) {
         TrackTable.Settings s = new TrackTable.Settings(FcsConfig.TRACK_WINDOW.get(), 0.12);
         Set<String> seen = new HashSet<>();
         contacts = 0;
@@ -129,7 +139,7 @@ public final class TargetSensor {
                 t -> isFriendly(level, t, ctx, now),
                 t -> wanted(t, ctx, settings, dropped, forcedId),
                 ctx.origin(), FcsConfig.MIN_RANGE.get(), FcsConfig.MAX_RANGE.get(),
-                t -> t.id.equals(forcedId) || settings.motionAllowed(t));
+                t -> t.id.equals(forcedId) || settings.motionAllowed(t) || (engaged.contains(t.id) && settings.isStatic(t)));
         active = TrackTable.sortedByDistance(table.active(), ctx.origin());
     }
 
@@ -221,7 +231,71 @@ public final class TargetSensor {
     }
 
     /** Назначенная вручную цель, которую радары не видят: сопровождать по живой сущности. */
+    /** Id назначенной точки на земле (лазерный целеуказатель по блоку): «point:x,y,z» в мире. */
+    public static final String POINT_PREFIX = "point:";
+
+    public static String pointId(net.minecraft.world.phys.Vec3 p) {
+        return String.format(java.util.Locale.ROOT, POINT_PREFIX + "%.2f,%.2f,%.2f", p.x, p.y, p.z);
+    }
+
+    /** Точка из id назначенной точки или null (не точка, испорчен). */
+    @Nullable
+    public static net.minecraft.world.phys.Vec3 parsePoint(@Nullable String id) {
+        if (id == null || !id.startsWith(POINT_PREFIX)) return null;
+        String[] v = id.substring(POINT_PREFIX.length()).split(",");
+        if (v.length != 3) return null;
+        try {
+            double x = Double.parseDouble(v[0]), y = Double.parseDouble(v[1]), z = Double.parseDouble(v[2]);
+            return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) ? new net.minecraft.world.phys.Vec3(x, y, z) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public static boolean isPoint(@Nullable String id) {
+        return id != null && id.startsWith(POINT_PREFIX);
+    }
+
+    /**
+     * Назначенная точка на земле - неподвижная цель (по ней пушки бьют, как по любой цели; радар её не видит). Имя - блок
+     * под точкой и его координаты.
+     */
+    private void observePoint(ServerLevel level, String id, net.minecraft.world.phys.Vec3 p, long now, TrackTable.Settings s) {
+        // точка - чуть перед гранью блока: сам блок - рядом с ней
+        net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(p);
+        net.minecraft.core.BlockPos solid = null;
+        if (level.isLoaded(bp)) {
+            if (!level.getBlockState(bp).isAir()) solid = bp;
+            else for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(p.x + d.getStepX() * 0.1, p.y + d.getStepY() * 0.1,
+                        p.z + d.getStepZ() * 0.1);
+                if (!q.equals(bp) && level.isLoaded(q) && !level.getBlockState(q).isAir()) {
+                    solid = q;
+                    break;
+                }
+            }
+        }
+        net.minecraft.core.BlockPos at = solid != null ? solid : bp;
+        String coords = at.getX() + " " + at.getY() + " " + at.getZ();
+        String name = solid != null ? level.getBlockState(solid).getBlock().getName().getString() + " " + coords : coords;
+        Track t = table.observe(id, Track.Kind.EXTERNAL, name, new Vec(p.x, p.y, p.z), 0.6, now, true, Vec.ZERO, s);
+        t.handle = null;
+        t.hostile = true;
+        t.typeId = POINT_TYPE;
+        t.playerName = null;
+        t.half = null;
+        t.volume = 1;
+    }
+
+    /** Тип цели «точка» (для списков и подписей). */
+    public static final String POINT_TYPE = "radar_fcs:point";
+
     private void trackDirectly(ServerLevel level, String id, long now, TrackTable.Settings s) {
+        net.minecraft.world.phys.Vec3 point = parsePoint(id);
+        if (point != null) {
+            observePoint(level, id, point, now, s);
+            return;
+        }
         UUID u = uuid(id);
         Entity e = u == null ? null : level.getEntity(u);
         if (e == null || !isCandidateEntity(e)) return;

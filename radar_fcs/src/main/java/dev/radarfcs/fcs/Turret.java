@@ -41,6 +41,9 @@ public final class Turret {
     /** Направление наведения прошлого тика - по нему приводы учат свой отклик. */
     @Nullable private Vec3 prevAim;
     private long prevTick = Long.MIN_VALUE / 2;
+    /** Нужное направление прошлого тика и сглаженная скорость его поворота (курс, наклон), градусов/тик. */
+    @Nullable private Vec3 prevWant;
+    private double ffYaw, ffPitch;
     /** Основная пушка из настроек орудия (станок орудия) или null. */
     @Nullable public BlockPos main;
     /** Состояние, которое наводит орудие (остальные станки орудия только стреляют вместе с ним). */
@@ -50,6 +53,8 @@ public final class Turret {
     public boolean fire;
     /** Последний расчёт приводов: нужное направление за пределами поворота приводов (стоят у предела). */
     public boolean outOfArc;
+    /** Последний расчёт приводов: привод упёрся (предел наклона станка, препятствие) и туда не крутит. */
+    public boolean atStop;
     public long fireTick = Long.MIN_VALUE / 2;
 
     public Turret(@Nullable BlockPos sight, BlockPos key) {
@@ -95,18 +100,36 @@ public final class Turret {
         // обучение: поворот за прошлый тик вокруг оси каждого привода
         for (GunDriveBlockEntity dr : list) {
             if (!fresh) {
-                dr.learn(0);
+                dr.skipLearn();
                 continue;
             }
             Vec3 axis = dr.pitch() ? pitchAxis : up;
-            dr.learn(axis.lengthSqr() < 1e-6 ? 0 : Math.toDegrees(signedAngle(prevAim, a, axis.normalize())));
+            if (axis.lengthSqr() < 1e-6) dr.skipLearn();
+            else dr.learn(Math.toDegrees(signedAngle(prevAim, a, axis.normalize())));
         }
+        // упреждение: нужное направление само поворачивается (цель движется) - приводы ведут его с той же скоростью,
+        // а не догоняют с отставанием; скачок (смена цели) - не скорость
+        double fy = 0, fp = 0;
+        boolean ff = fresh && prevWant != null;
+        if (ff) {
+            fy = Math.toDegrees(signedAngle(prevWant, d, up));
+            fp = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, d.dot(up)))) - Math.asin(Math.max(-1, Math.min(1, prevWant.dot(up)))));
+            ff = Math.abs(fy) <= FF_MAX && Math.abs(fp) <= FF_MAX;
+        }
+        if (ff) {
+            ffYaw += 0.5 * (fy - ffYaw);
+            ffPitch += 0.5 * (fp - ffPitch);
+        } else {
+            ffYaw = ffPitch = 0;
+        }
+        prevWant = d;
         prevAim = a;
         prevTick = now;
         // команда: сначала курс, затем наклон уже повёрнутого направления
         Vec3 s = after.normalize();
         double yaw = Math.toDegrees(signedAngle(s, d, up));
         outOfArc = false;
+        atStop = false;
         // пределы курса (ползунок привода): не через запретный сектор, за пределом - стоять у предела
         GunDriveBlockEntity yawLimit = limitedDrive(list, false);
         if (yawLimit != null) {
@@ -129,11 +152,18 @@ public final class Turret {
         boolean noPower = false;
         for (GunDriveBlockEntity dr : list) {
             double need = dr.pitch() ? pitch : yaw;
+            double lead = outOfArc ? 0 : dr.pitch() ? ffPitch : ffYaw;            // у предела сектора упреждение не толкает
             double rate = dr.rate();
             float out = 0;
-            if (Math.abs(need) > deadband) {
+            double step = (Math.abs(need) > deadband ? need / DRIVE_TICKS : 0) + lead;
+            if (Math.abs(need) > deadband || Math.abs(lead) > FF_MIN) {
                 if (Math.abs(rate) < 1e-6) noPower = true;
-                else out = (float) Math.max(-1, Math.min(1, need / (rate * DRIVE_TICKS)));
+                else out = (float) Math.max(-1, Math.min(1, step / rate));
+            }
+            // упор (предел наклона станка CBC, препятствие): туда не давить - стоять у предела
+            if (out != 0 && dr.blocked((int) Math.signum(out))) {
+                out = 0;
+                atStop = true;
             }
             dr.command(out);
         }
@@ -174,6 +204,8 @@ public final class Turret {
 
     /** За сколько тиков привод старается довернуть: меньше - быстрее, но с перерегулированием (отклик запаздывает на тик). */
     private static final double DRIVE_TICKS = 3;
+    /** Упреждение по скорости поворота нужного направления: не больше (иначе это скачок), не меньше, градусов/тик. */
+    private static final double FF_MAX = 6, FF_MIN = 0.01;
 
     /** Угол поворота вокруг оси a от u к v по их проекциям на плоскость, перпендикулярную a (правый винт). */
     static double signedAngle(Vec3 u, Vec3 v, Vec3 a) {

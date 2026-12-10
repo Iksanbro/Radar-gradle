@@ -147,7 +147,14 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
                 Set<String> excl = exclusions(level);
                 // корабль, назначенный целеуказателем с точкой, - по этой точке (пушки целятся в неё, не в центр)
                 sensor.aimAt(des, des == null ? null : designationPoint);
-                sensor.sense(level, live, context(level), now, sensorSettings(), t -> dropped.contains(t.id) || excl.contains(t.id), des);
+                // цели, по которым пушки уже работают, - остановившись, не сбрасываются (перезарядка дольше секунды)
+                Set<String> engaged = new java.util.HashSet<>();
+                for (MountState m : mounts.values()) {
+                    if (m.targetId != null && (m.status == Status.FIRE || m.status == Status.AIMING || m.status == Status.NO_AMMO
+                            || m.status == Status.PAUSE)) engaged.add(m.targetId);
+                }
+                sensor.sense(level, live, context(level), now, sensorSettings(), t -> dropped.contains(t.id) || excl.contains(t.id), des,
+                        engaged);
                 // цели, которых больше нет, - из учёта выстрелов и сброса
                 if (now % 100 == 0) {
                     shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
@@ -248,6 +255,9 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
                     designationPoint = m.localDesignationPoint(now);
                     return d.toString();
                 }
+                // точка на земле (целеуказатель по блоку) - цель-точка
+                String g = m.localDesignationId(now);
+                if (g != null) return g;
             }
         }
         for (BlockPos p : crMonitors) {

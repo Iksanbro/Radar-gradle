@@ -41,6 +41,13 @@ public final class RadarMonitorScreen extends Screen {
 
     private final BlockPos pos;
     private Tab tab = Tab.SCOPE;
+    /**
+     * Приближение карты в окне (только у того, кто смотрит; масштаб самого монитора не меняется): кратность и центр
+     * вида - смещение от монитора вправо (u) и вверх (v) по карте, блоков.
+     */
+    private int viewZoom = 1;
+    private double viewU, viewV;
+    static final int MAX_VIEW_ZOOM = 32;
     private int left, top, scroll;
     private String state = "";
     @Nullable private Blip hovered;
@@ -347,26 +354,67 @@ public final class RadarMonitorScreen extends Screen {
 
     /** Карта окна: квадрат MAP x MAP, в центре - монитор, вверх - от зрителя у монитора (как на экране в мире). */
     private MapCanvas canvas(GuiGraphics g, RadarMonitorBlockEntity m) {
-        float half = m.mapSide() / 2f;
+        float half = viewHalf(m), k = R / half;
         int x0 = left + 8, y0 = top + 30;
-        return new MapCanvas(g.bufferSource(), MapCanvas.GUI, g.pose().last().pose(), m.facing(), x0 + R, y0 + R, R / half,
+        return new MapCanvas(g.bufferSource(), MapCanvas.GUI, g.pose().last().pose(), m.facing(), (float) mapCx(k), (float) mapCy(k), k,
                 x0, y0, x0 + MAP, y0 + MAP, -1);
+    }
+
+    /** Половина видимой стороны карты с приближением, блоков. */
+    private float viewHalf(RadarMonitorBlockEntity m) {
+        return m.mapSide() / 2f / viewZoom;
+    }
+
+    /** Монитор (начало координат карты) на экране окна при масштабе k. */
+    private double mapCx(double k) {
+        return left + 8 + R - viewU * k;
+    }
+
+    private double mapCy(double k) {
+        return top + 30 + R + viewV * k;
+    }
+
+    private boolean overMap(double mouseX, double mouseY) {
+        return mouseX >= left + 8 && mouseX <= left + 8 + MAP && mouseY >= top + 30 && mouseY <= top + 30 + MAP;
+    }
+
+    /**
+     * Колесо над картой: приближение вдвое (до x{@link #MAX_VIEW_ZOOM}) или обратно - к точке под курсором (она остаётся
+     * на месте); вид не уходит за край карты монитора, на x1 - снова вся карта.
+     */
+    private void zoomView(RadarMonitorBlockEntity m, double mouseX, double mouseY, int dir) {
+        int z = dir > 0 ? Math.min(MAX_VIEW_ZOOM, viewZoom * 2) : Math.max(1, viewZoom / 2);
+        if (z == viewZoom) return;
+        double k = R / (m.mapSide() / 2.0 / viewZoom);
+        double u = (mouseX - mapCx(k)) / k, v = (mapCy(k) - mouseY) / k;     // точка под курсором, блоков от монитора
+        viewZoom = z;
+        double k2 = R / (m.mapSide() / 2.0 / viewZoom);
+        // та же точка под курсором: центр вида сдвигается
+        viewU = u - (mouseX - (left + 8 + R)) / k2;
+        viewV = v - ((top + 30 + R) - mouseY) / k2;
+        double lim = m.mapSide() / 2.0 - m.mapSide() / 2.0 / viewZoom;
+        viewU = Math.max(-lim, Math.min(lim, viewU));
+        viewV = Math.max(-lim, Math.min(lim, viewV));
+        if (viewZoom == 1) viewU = viewV = 0;
     }
 
     private void renderScope(GuiGraphics g, RadarMonitorBlockEntity m, int mouseX, int mouseY) {
         MapCanvas map = canvas(g, m);
-        int cx = left + 8 + R, cy = top + 30 + R;
-        float half = m.mapSide() / 2f;
+        // монитор на карте (с приближением может быть за краем вида)
+        int cx = Math.round(map.cx), cy = Math.round(map.cy);
+        float half = viewHalf(m);
         map.rect(map.x0, map.y0, map.x1, map.y1, 0xFF060D08);
         if (!m.powered()) {
-            g.drawCenteredString(font, Component.translatable("radar_fcs.monitor.no_energy_short"), cx, cy - 4, 0xFF5050);
+            g.drawCenteredString(font, Component.translatable("radar_fcs.monitor.no_energy_short"), left + 8 + R, top + 30 + R - 4, 0xFF5050);
             return;
         }
         RadarMonitorRenderer.drawGrid(map, half, 2f);
         float partial = minecraft == null ? 0 : minecraft.getTimer().getGameTimeDeltaPartialTick(false);
         RadarMonitorRenderer.drawRadars(map, m, partial, 3.5f, 1.2f);
-        g.fill(cx - 3, cy, cx + 4, cy + 1, 0xFFFFFFFF);
-        g.fill(cx, cy - 3, cx + 1, cy + 4, 0xFFFFFFFF);
+        if (map.inside(cx, cy)) {
+            g.fill(cx - 3, cy, cx + 4, cy + 1, 0xFFFFFFFF);
+            g.fill(cx, cy - 3, cx + 1, cy + 4, 0xFFFFFFFF);
+        }
         boolean always = m.labels() == RadarMonitorBlockEntity.LABELS_ALWAYS;
         List<LabelLayout.Label> labels = new ArrayList<>();
         hovered = null;
@@ -453,8 +501,9 @@ public final class RadarMonitorScreen extends Screen {
         String north = Component.translatable("radar_fcs.monitor.north").getString();
         float[] nd = map.north();
         float nw = font.width(north) * sc, nh = font.lineHeight * sc;
-        float nx = nd[0] > 0 ? map.x1 - 3 - nw : nd[0] < 0 ? map.x0 + 3 : cx - nw / 2;
-        float ny = nd[1] > 0 ? map.y1 - 3 - nh : nd[1] < 0 ? map.y0 + 3 : cy - nh / 2;
+        float mcx = left + 8 + R, mcy = top + 30 + R;
+        float nx = nd[0] > 0 ? map.x1 - 3 - nw : nd[0] < 0 ? map.x0 + 3 : mcx - nw / 2;
+        float ny = nd[1] > 0 ? map.y1 - 3 - nh : nd[1] < 0 ? map.y0 + 3 : mcy - nh / 2;
         // шкала дальности на обеих осях (вправо и вверх - плюс, влево и вниз - минус), не налезает на север
         List<float[]> blocked = new ArrayList<>();
         blocked.add(new float[]{nx - 1, ny - 1, nx + nw + 1, ny + nh});
@@ -463,6 +512,11 @@ public final class RadarMonitorScreen extends Screen {
             smallText(g, sl.text(), sl.x() - sl.w() / 2, sl.y() - nh / 2, sc, 0xFF5FC878, 0xA0000000);
         }
         smallText(g, north, nx, ny, sc, 0xFF70FF90, 0xC0000000);
+        // приближение в окне: кратность в углу карты (колесо - приближение, на x1 - вся карта)
+        if (viewZoom > 1) {
+            String zt = "x" + viewZoom;
+            smallText(g, zt, map.x1 - 3 - font.width(zt) * sc, map.y0 + 3, sc, 0xFFFFE070, 0xC0000000);
+        }
         // подписи - поверх всех значков и без наложения
         for (LabelLayout.Placed pl : LabelLayout.place(labels)) drawLabel(g, pl);
         int x = left + 2 * R + 20, y = top + 100, w = W - 2 * R - 28;
@@ -657,8 +711,8 @@ public final class RadarMonitorScreen extends Screen {
                 send(MonitorCommandPayload.PIN_REMOVE, hoveredPin, "");
             } else if (m.pins().size() < RadarMonitorBlockEntity.MAX_PINS) {
                 Direction f = m.facing(), right = f.getCounterClockWise();
-                double k = R / (m.mapSide() / 2.0);
-                double u = (mouseX - (left + 8 + R)) / k, v = ((top + 30 + R) - mouseY) / k;
+                double k = R / (double) viewHalf(m);
+                double u = (mouseX - mapCx(k)) / k, v = (mapCy(k) - mouseY) / k;
                 double wx = m.center().x + right.getStepX() * u - f.getStepX() * v;
                 double wz = m.center().z + right.getStepZ() * u - f.getStepZ() * v;
                 send(MonitorCommandPayload.PIN_SET, -1, new RadarMonitorBlockEntity.Pin((int) Math.floor(wx), (int) Math.floor(wz), "",
@@ -704,6 +758,11 @@ public final class RadarMonitorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
+        RadarMonitorBlockEntity mon = monitor();
+        if (tab == Tab.SCOPE && mon != null && dy != 0 && overMap(mouseX, mouseY)) {
+            zoomView(mon, mouseX, mouseY, dy > 0 ? 1 : -1);
+            return true;
+        }
         if (tab == Tab.LIST) {
             scroll = Math.max(0, scroll - (int) Math.signum(dy) * 3);
             return true;
@@ -728,6 +787,19 @@ public final class RadarMonitorScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** Приблизить карту steps раз вдвое к точке карты (fx, fy - доли стороны от левого верхнего угла; скриншоты). */
+    public void zoomForShot(double fx, double fy, int steps) {
+        RadarMonitorBlockEntity m = monitor();
+        if (m == null) return;
+        for (int i = 0; i < steps; i++) zoomView(m, left + 8 + fx * MAP, top + 30 + fy * MAP, 1);
+    }
+
+    /** Вся карта без приближения. */
+    public void resetView() {
+        viewZoom = 1;
+        viewU = viewV = 0;
     }
 
     /** Открыть вкладку по номеру (скриншоты для документации). */

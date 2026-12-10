@@ -235,6 +235,30 @@ public class FcsGameTests {
                 .setValue(BlockStateProperties.FACING, dir));
     }
 
+    /**
+     * Зарядить собранную большую пушку (как заряжающий механизм): chambers зарядов в каморы и болванку в первый ствол.
+     * Позиции - в осях пушки от её оси (блок над станком).
+     */
+    static void loadBigCannon(GameTestHelper h, BlockPos mountRel, Direction dir, int chambers) {
+        var cm = dev.radarfcs.compat.CbcMount.of(h.getLevel().getBlockEntity(h.absolutePos(mountRel)));
+        var c = cm == null ? null : cm.cannon();
+        if (c == null) throw new GameTestAssertException("loadBigCannon: cannon is not assembled");
+        BlockState powder = block("createbigcannons:powder_charge").defaultBlockState().setValue(BlockStateProperties.AXIS, dir.getAxis());
+        for (int i = 0; i < chambers; i++) {
+            BlockPos local = BlockPos.ZERO.relative(dir, -i);
+            if (!(c.presentBlockEntities.get(local) instanceof IBigCannonBlockEntity cbe)) {
+                throw new GameTestAssertException("loadBigCannon: no chamber at " + local);
+            }
+            cbe.cannonBehavior().loadBlock(new StructureBlockInfo(local, powder, new CompoundTag()));
+        }
+        BlockPos shot = BlockPos.ZERO.relative(dir);
+        if (!(c.presentBlockEntities.get(shot) instanceof IBigCannonBlockEntity sbe)) {
+            throw new GameTestAssertException("loadBigCannon: no barrel at " + shot);
+        }
+        sbe.cannonBehavior().loadBlock(new StructureBlockInfo(shot, block("createbigcannons:solid_shot").defaultBlockState()
+                .setValue(BlockStateProperties.FACING, dir), new CompoundTag()));
+    }
+
     /** Соединить соседние блоки пушки вдоль dir (как при установке игроком). */
     static void connect(GameTestHelper h, BlockPos fromRel, Direction dir, int count) {
         for (int i = 0; i + 1 < count; i++) {
@@ -270,9 +294,19 @@ public class FcsGameTests {
 
     private static void autocannon(GameTestHelper h, BlockPos mount, Direction dir, String material, int barrels, int rounds,
                                    String ammo) {
+        autocannon(h, mount, dir, material, barrels, rounds, ammo, true);
+    }
+
+    /** Автопушка без контроллеров наводки и моторов (станок крутят приводы орудия или подшипник). */
+    static void autocannonBare(GameTestHelper h, BlockPos mount, Direction dir, int barrels, int rounds) {
+        autocannon(h, mount, dir, "cast_iron", barrels, rounds, "createbigcannons:machine_gun_round", false);
+    }
+
+    private static void autocannon(GameTestHelper h, BlockPos mount, Direction dir, String material, int barrels, int rounds,
+                                   String ammo, boolean power) {
         h.setBlock(mount, block("createbigcannons:cannon_mount").defaultBlockState()
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, dir));
-        powerMount(h, mount, dir, 256);
+        if (power) powerMount(h, mount, dir, 256);
         BlockPos pivot = mount.above(2);
         h.setBlock(pivot.relative(dir, -1), block("createbigcannons:" + material + "_autocannon_breech").defaultBlockState()
                 .setValue(BlockStateProperties.FACING, dir));

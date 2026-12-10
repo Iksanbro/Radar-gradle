@@ -901,6 +901,129 @@ public class SolverTest {
         System.out.println("orbit: " + (ok ? "all checks passed" : "failed"));
     }
 
+    // ------------------------------------------------------------------ привод орудия: обучение отклика
+
+    /** Прежнее обучение привода (до 1.5) - для сравнения. */
+    static final class OldDrive {
+        double gainMag = DriveResponse.DEFAULT_GAIN;
+        int gainSign = 1, against, stall, flips;
+        float lastOutput;
+
+        double rate(double rpm) { return gainSign * gainMag * rpm; }
+
+        void learn(double observedDeg, float output, double rpm) {
+            double drive = lastOutput * rpm;
+            lastOutput = output;
+            if (Math.abs(drive) < 0.5) { stall = 0; return; }
+            if (Math.abs(observedDeg) < 0.02) {
+                if (Math.abs(lastOutput) >= 0.3 && ++stall >= 12) { gainSign = -gainSign; flips++; stall = 0; }
+                return;
+            }
+            stall = 0;
+            double sample = observedDeg / drive;
+            if (Math.signum(sample) != gainSign) {
+                if (Math.abs(observedDeg) > 0.05 && ++against >= 2) { gainSign = -gainSign; gainMag = Math.abs(sample); flips++; against = 0; }
+                return;
+            }
+            against = 0;
+            gainMag = Math.max(0.002, Math.min(3, gainMag + 0.3 * (Math.abs(sample) - gainMag)));
+        }
+    }
+
+    static boolean TRACE = false;
+
+    /** Итог модели орудия: смены знака, СКО ошибки после разгона, размах качания у упора. */
+    record DriveRun(int flips, double rmsErr, double swingAtStop) {}
+
+    /**
+     * Модель орудия на приводе: выход тика k меняет угол «цели подшипника» с тика k+1, ствол догоняет её с запаздыванием
+     * lag (доля за тик) и не дальше 10° (как подшипник орудия), упор [lo, hi] (наклон станка CBC), толчки отдачи.
+     * Привод - пропорциональный, довести за 3 тика, мёртвая зона 0.1°.
+     */
+    static DriveRun simulateDrive(boolean old, double trueGain, double lag, double lo, double hi,
+                                  java.util.function.IntToDoubleFunction want, int ticks, double kick, long seed) {
+        Random r = new Random(seed);
+        DriveResponse nw = new DriveResponse();
+        OldDrive od = new OldDrive();
+        double rpm = 64, target = 0, actual = 0, prevActual = 0;
+        float out = 0, outPrev = 0;
+        int flips = 0;
+        double errSum = 0;
+        int errN = 0;
+        double stopMin = Double.POSITIVE_INFINITY, stopMax = Double.NEGATIVE_INFINITY;
+        for (int n = 0; n < ticks; n++) {
+            // физика тика: цель подшипника - от выхода позапрошлого тика, ствол догоняет, упор, отдача
+            target += trueGain * rpm * outPrev;
+            if (target - actual > 10) target = actual + 10;
+            if (actual - target > 10) target = actual - 10;
+            actual += (target - actual) * lag;
+            if (kick > 0 && r.nextInt(12) == 0) actual += (r.nextBoolean() ? 1 : -1) * kick;
+            if (actual < lo) { actual = lo; target = Math.max(target, lo - 10); }
+            if (actual > hi) { actual = hi; target = Math.min(target, hi + 10); }
+            double observed = actual - prevActual;
+            prevActual = actual;
+            outPrev = out;
+            // наблюдение и команда
+            if (old) od.learn(observed, out, rpm);
+            else nw.learn(observed, out, rpm, n);
+            double w = want.applyAsDouble(n);
+            double need = w - actual;
+            double rate = old ? od.rate(rpm) : nw.rate(rpm);
+            float o = 0;
+            if (Math.abs(need) > 0.1 && Math.abs(rate) > 1e-6) o = (float) Math.max(-1, Math.min(1, need / 3 / rate));
+            if (!old && o != 0 && nw.blocked((int) Math.signum(o), n)) o = 0;
+            out = Math.round(o * 200) / 200f;
+            // точность удержания - после разгона, когда нужный угол не менялся 90 тиков (разворот закончен)
+            if (n > ticks / 4 && Math.abs(want.applyAsDouble(n - 90) - w) < 1e-9) {
+                double reach = Math.max(lo, Math.min(hi, w));
+                errSum += (reach - actual) * (reach - actual);
+                errN++;
+                if (w < lo - 1 || w > hi + 1) {
+                    stopMin = Math.min(stopMin, actual);
+                    stopMax = Math.max(stopMax, actual);
+                }
+            }
+            if (TRACE && n < 400 && n % 5 == 0) System.out.printf(Locale.ROOT, "    t %d want %.1f actual %.1f target %.1f out %.2f gain %.4f%n",
+                    n, w, actual, target, out, old ? od.gainSign * od.gainMag : nw.gain());
+        }
+        flips = old ? od.flips : nw.signFlips();
+        return new DriveRun(flips, Math.sqrt(errSum / Math.max(1, errN)), stopMax > stopMin ? stopMax - stopMin : 0);
+    }
+
+    static void driveLearning() {
+        boolean ok = true;
+        // А. подшипник с запаздыванием, большие развороты туда-обратно, отдача
+        java.util.function.IntToDoubleFunction swings = k -> (k / 150) % 2 == 0 ? 80 : -80;
+        for (double kick : new double[]{0, 1.5}) {
+            for (double lag : new double[]{0.6, 0.35, 0.2}) {
+                DriveRun o = simulateDrive(true, 0.3, lag, -1e9, 1e9, swings, 3000, kick, 7);
+                DriveRun n = simulateDrive(false, 0.3, lag, -1e9, 1e9, swings, 3000, kick, 7);
+                System.out.printf(Locale.ROOT, "  drive, bearing lag %.2f, recoil %.1f: old flips %d hold rms %.2f | new flips %d hold rms %.2f%n",
+                        lag, kick, o.flips(), o.rmsErr(), n.flips(), n.rmsErr());
+                ok &= n.flips() == 0 && n.rmsErr() <= o.rmsErr() + 0.2;
+            }
+        }
+        // Б. наклон станка с упором -30°: цель то в пределе, то ниже упора
+        java.util.function.IntToDoubleFunction low = k -> (k / 200) % 2 == 0 ? 10 : -45;
+        DriveRun po = simulateDrive(true, 0.05, 0.9, -30, 60, low, 3000, 0, 3);
+        DriveRun pn = simulateDrive(false, 0.05, 0.9, -30, 60, low, 3000, 0, 3);
+        System.out.printf(Locale.ROOT, "  drive, pitch stop -30: old flips %d swing at stop %.1f deg | new flips %d swing %.1f deg%n",
+                po.flips(), po.swingAtStop(), pn.flips(), pn.swingAtStop());
+        ok &= pn.flips() == 0 && pn.swingAtStop() < 1;
+        // В. неверный начальный знак (передача наоборот): выучивается
+        java.util.function.IntToDoubleFunction hold = k -> 40;
+        DriveRun w = simulateDrive(false, -0.3, 0.6, -1e9, 1e9, hold, 600, 0, 5);
+        System.out.printf(Locale.ROOT, "  drive, reversed gearing: new flips %d rms %.2f%n", w.flips(), w.rmsErr());
+        ok &= w.flips() >= 1 && w.rmsErr() < 1;
+        // Г. неверный знак, ствол сразу в упоре (бывший случай правила упора): знак всё равно выучивается
+        java.util.function.IntToDoubleFunction up = k -> 20;
+        DriveRun st = simulateDrive(false, -0.05, 0.9, 0, 60, up, 600, 0, 9);
+        System.out.printf(Locale.ROOT, "  drive, reversed gearing at the stop: new flips %d rms %.2f%n", st.flips(), st.rmsErr());
+        ok &= st.flips() >= 1 && st.rmsErr() < 1;
+        if (!ok) failures++;
+        System.out.println("drive learning: " + (ok ? "all checks passed" : "failed"));
+    }
+
     public static void main(String[] a) {
         ballisticCase("big cannon 4 charges", new Truth(8, -0.05, 0.01, false, 0, 0, 1, 1, 600), 300, false, 97);
         ballisticCase("big cannon 2 charges", new Truth(4, -0.05, 0.01, false, 0, 0, 1, 1, 600), 200, false, 97);
@@ -922,6 +1045,7 @@ public class SolverTest {
         autopilot();
         docking();
         orbit();
+        driveLearning();
         if (failures > 0) {
             System.out.println("FAILURES: " + failures);
             System.exit(1);

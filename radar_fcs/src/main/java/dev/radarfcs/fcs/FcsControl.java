@@ -208,7 +208,9 @@ public final class FcsControl {
             EngageSettings all = fcs.effectiveSettings();
             EngageSettings ms = all.forMount(m.pos.asLong());
             boolean ownTargets = all.mountTargets.containsKey(m.pos.asLong());
-            pool.removeIf(t -> (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
+            // назначенная точка на земле - не тип цели, а приказ: её бьют все пушки
+            pool.removeIf(t -> !(t.id.equals(designated) && TargetSensor.isPoint(t.id))
+                    && (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
                     && !ms.enabled(EngageSettings.Category.of(t)));
             cands = TargetPicker.order(pool, pivot, ms, m.pick, now, FcsConfig.TARGET_SWITCH_RATIO.get(), designated);
         }
@@ -299,10 +301,12 @@ public final class FcsControl {
 
         // желаемые углы станка или команды приводам орудия
         Vec3 wantW = new Vec3(sol.direction().x(), sol.direction().y(), sol.direction().z());
-        boolean outOfArc = false, noPower, noController = false;
+        boolean outOfArc = false, atStop = false, noPower, noController = false;
         if (tu != null) {
             noPower = tu.drive(level, drives, aimDir, aimDir, wantW, FcsConfig.DEADBAND.get(), now);
             if (!drives.isEmpty() && tu.outOfArc) outOfArc = true;
+            // упёрлось в предел станка: стоим у него, огонь - если промах всё равно в допуске (цель близко)
+            atStop = !drives.isEmpty() && tu.atStop;
         } else {
             Vec3 wantL = SableCompat.dirToLocal(ship, wantW);
             Vec wl = new Vec(wantL.x, wantL.y, wantL.z);
@@ -474,7 +478,7 @@ public final class FcsControl {
 
         if (outOfArc) m.status = Status.OUT_OF_ARC;
         else if (noPower) m.status = tu != null ? Status.TURRET_NO_POWER : noController ? Status.NO_CONTROLLER : Status.NO_POWER;
-        else if (!aligned) m.status = Status.AIMING;
+        else if (!aligned) m.status = atStop ? Status.OUT_OF_ARC : Status.AIMING;
         else if (verdict == FireSafety.Verdict.FRIENDLY) m.status = Status.BLOCKED_FRIENDLY;
         else if (verdict == FireSafety.Verdict.TERRAIN) m.status = Status.BLOCKED_TERRAIN;
         else if (!loaded) m.status = Status.NO_AMMO;

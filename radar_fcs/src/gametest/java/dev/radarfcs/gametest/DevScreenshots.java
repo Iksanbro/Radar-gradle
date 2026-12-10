@@ -201,13 +201,19 @@ public final class DevScreenshots {
         if (tick == 590) shot(mc, "radar_link");
         // окно монитора: развёртка, список целей, вид (фильтры, значки, подписи)
         if (tick == 600) dev.radarfcs.client.FcsClientHooks.openMonitor(base.offset(-3, 0, -3));
-        if (tick == 610) shot(mc, "monitor_gui_0");
-        if (tick == 612 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.showTab(1);
-        if (tick == 618) shot(mc, "monitor_gui_1");
-        if (tick == 620 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.showTab(2);
-        if (tick == 623) shot(mc, "monitor_gui_pins");
-        if (tick == 625 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.showTab(3);
-        if (tick == 628) shot(mc, "monitor_gui_2");
+        if (tick == 608) shot(mc, "monitor_gui_0");
+        // приближение карты колесом в окне (x4 к точке справа сверху от монитора)
+        if (tick == 609 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.zoomForShot(0.62, 0.3, 2);
+        if (tick == 615) shot(mc, "monitor_gui_zoom");
+        if (tick == 616 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) {
+            ms.resetView();
+            ms.showTab(1);
+        }
+        if (tick == 621) shot(mc, "monitor_gui_1");
+        if (tick == 622 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.showTab(2);
+        if (tick == 625) shot(mc, "monitor_gui_pins");
+        if (tick == 626 && mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) ms.showTab(3);
+        if (tick == 629) shot(mc, "monitor_gui_2");
         // экран транспондера: основное и наследование
         if (tick == 630) dev.radarfcs.client.FcsClientHooks.openTransponder(new dev.radarfcs.net.TransponderPayloads.Open(
                 base.offset(8, 0, -3), new dev.radarfcs.iff.TransponderSettings("2077", "Аврора", dev.radarfcs.iff.TransponderMode.SUBLEVEL_AND_DISTANCE, 16,

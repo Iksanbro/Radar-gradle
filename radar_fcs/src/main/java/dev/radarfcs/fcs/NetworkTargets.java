@@ -86,9 +86,10 @@ public final class NetworkTargets {
         String id = null;
         // снаряды и ракеты - не цели для ракет: такие цели не берутся, даже назначенные вручную
         for (RadarMonitorBlockEntity m : monitors) {
-            UUID d = m.localDesignation(now);
-            if (d != null && !projectile(computers, monitors, d.toString())) {
-                id = d.toString();
+            // цель или точка на земле (целеуказатель по блоку)
+            String d = m.localDesignationId(now);
+            if (d != null && !projectile(computers, monitors, d)) {
+                id = d;
                 break;
             }
         }

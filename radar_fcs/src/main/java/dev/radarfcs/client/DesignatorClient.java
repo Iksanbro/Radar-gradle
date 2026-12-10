@@ -213,7 +213,11 @@ public final class DesignatorClient {
             // блок корабля Sable - под перекрестием корабль (его и назначит ЛКМ)
             var ship = block instanceof net.minecraft.world.phys.BlockHitResult bh
                     ? dev.radarfcs.compat.SableCompat.containing(mc.level, bh.getBlockPos()) : null;
+            // обычный блок - точка на земле (ЛКМ назначит её: пушки бьют по блоку)
             what = ship != null ? Component.literal(dev.radarfcs.compat.SableCompat.name(ship)).withStyle(ChatFormatting.RED)
+                    : block instanceof net.minecraft.world.phys.BlockHitResult bh
+                    ? Component.translatable("radar_fcs.designator.block", mc.level.getBlockState(bh.getBlockPos()).getBlock().getName())
+                            .withStyle(ChatFormatting.GOLD)
                     : Component.translatable("radar_fcs.designator.no_target").withStyle(ChatFormatting.GRAY);
         } else {
             dist = "-";

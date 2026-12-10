@@ -52,6 +52,8 @@ public class TurretGameTests {
     @AfterBatch(batch = "turret_bearing") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_parts") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_bearing_move") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "turret_bearing_three") public static void b6(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "turret_bearing_three") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_split2") public static void b4(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing_split2") public static void a4(ServerLevel l) { FcsGameTests.cleanup(l); }
 
@@ -409,6 +411,144 @@ public class TurretGameTests {
             }
             if (Math.abs(g.angle()) > 0.5) throw new GameTestAssertException("turning part turned without a cogwheel: " + g.angle());
             h.succeed();
+        });
+    }
+
+    /**
+     * Орудие из отзыва игрока: три станка автопушек на подшипнике орудия (курс), их валы наклона соединены и идут к
+     * одному приводу наклона, привод курса крутит шестерню подшипника; прицела нет - наводится ствол ведущего станка.
+     * Цель обходит орудие и перескакивает на другую сторону (большие развороты), орудие стреляет (отдача). Привод не
+     * должен «переучиться» на неверный знак и раскачивать орудие: после каждого разворота ствол сходится к цели.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_three", timeoutTicks = 3000)
+    public static void gunBearingTurretOfThreeMountsHoldsSteady(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos fcsPos = new BlockPos(6, 1, 22), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(), yawDrive = yawCog.below(),
+                pitchDrive = new BlockPos(10, 5, 28);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+        h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
+                .setValue(GunDriveBlock.PITCH, false));
+        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        for (int x = 8; x <= 12; x++) for (int z = 27; z <= 32; z++) h.setBlock(new BlockPos(x, 4, z), casing);
+        // три станка в ряд: вал наклона проходит станки насквозь - один привод наклона на все
+        List<BlockPos> mounts = List.of(new BlockPos(10, 5, 29), new BlockPos(10, 5, 30), new BlockPos(10, 5, 31));
+        for (BlockPos mp : mounts) FcsGameTests.autocannonBare(h, mp, Direction.EAST, 3, 512);
+        h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH)
+                .setValue(GunDriveBlock.PITCH, true));
+        FcsGameTests.motor(h, pitchDrive.north(), Direction.SOUTH, 64);
+        for (BlockPos p : List.of(yawDrive, yaw, pitchDrive)) FcsGameTests.CREATED.add(h.absolutePos(p));
+        for (BlockPos p : mounts) FcsGameTests.CREATED.add(h.absolutePos(p));
+        UUID gun = UUID.randomUUID();
+        for (BlockPos mp : mounts) gunLink(h, mp, Direction.WEST, gun);
+        gunLink(h, pitchDrive, Direction.WEST, gun);
+        gunLink(h, yawDrive, Direction.EAST, gun);
+        FireControlBlockEntity be = fcsBare(h, fcsPos);
+        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        link(h, yawDrive, Direction.SOUTH, fcsPos);
+        BlockPos a = h.absolutePos(new BlockPos(8, 4, 27));
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 7, a.getY() + 5, a.getZ() + 6)));
+        var husk = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(32.5, 2, 30.5), 0, 0));
+        husk.setNoGravity(true);
+        Vec3 center = h.absoluteVec(new Vec3(10.5, 7, 30.5));
+        // цель: прыжок на новую сторону каждые 300 тиков, между прыжками - медленный обход вокруг орудия;
+        // с 2400 тика - вплотную внизу, ниже предела наклона станков (ствол упирается)
+        double[] jumps = {0, 150, 300, 90, 240, 30, 180, 330};
+        double[] ang = {0};
+        // тиков «на цели» (< 3°), точно (< 1°), вне цели, наибольшее подряд вне цели
+        int[] stats = new int[4];
+        int[] since = {0};
+        double[] stopPitch = {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        int[] flipsAtStop = {-1};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (t == 5) {
+                if (h.getLevel().getBlockEntity(h.absolutePos(yaw)) instanceof dev.radarfcs.block.GunBearingBlockEntity g) {
+                    g.assembleNow();
+                    SableTestSupport.trackId(h.getLevel(), g.subLevel());
+                    if (!g.assembled()) throw new GameTestAssertException("gun bearing did not assemble");
+                } else throw new GameTestAssertException("no gun bearing");
+                be.requestDiscover();
+                return;
+            }
+            if (t == 6) {
+                for (var e : h.getLevel().getEntitiesOfClass(com.simibubi.create.content.contraptions.glue.SuperGlueEntity.class,
+                        new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) e.discard();
+                return;
+            }
+            int seg = t / 300;
+            if (t < 2400) {
+                if (t % 300 == 0) ang[0] = jumps[seg % jumps.length];
+                else ang[0] += (seg % 2 == 0 ? 1 : -1) * 0.6;
+                double r = Math.toRadians(ang[0]), height = 2 + (seg % 3) * 5;
+                husk.setPos(center.x + 22 * Math.cos(r), center.y - 7 + height, center.z + 22 * Math.sin(r));
+            } else {
+                husk.setPos(center.x + 5, center.y - 6, center.z);           // ~50° вниз: ниже предела станков
+            }
+            husk.setDeltaMovement(Vec3.ZERO);
+            if (t < 60) return;
+            MountState m = null;
+            for (MountState ms : be.mountStates()) if (ms.turret != null && ms.pos.equals(ms.turret.leader)) m = ms;
+            if (m == null) {
+                if (t > 400) throw new GameTestAssertException("turret of three mounts not found: " + describe(be.mountStates()));
+                return;
+            }
+            List<dev.radarfcs.block.GunDriveBlockEntity> drives = m.turret.driveEntities(h.getLevel());
+            int flips = 0;
+            for (var dr : drives) flips += dr.signFlips();
+            if (t % 20 == 0) {
+                StringBuilder sb = new StringBuilder();
+                for (var dr : drives) sb.append(String.format(java.util.Locale.ROOT, " [%s out %.2f gain %.4f flips %d]",
+                        dr.pitch() ? "P" : "Y", dr.output(), dr.gain(), dr.signFlips()));
+                for (var gb : dev.radarfcs.block.GunBearingBlockEntity.active()) sb.append(String.format(java.util.Locale.ROOT,
+                        " {angle %.1f target %.1f}", gb.angle(), gb.target()));
+                FcsMod.LOG.info("[radar_fcs test] three_mounts t {} status {} target {} pitch {} mounts {} err {}{}", t, m.status,
+                        m.targetName, m.mount == null ? "?" : String.format(java.util.Locale.ROOT, "%.1f", m.mount.pitch()),
+                        m.turret.mounts.size(), String.format(java.util.Locale.ROOT, "%.2f", m.aimError), sb);
+            }
+            if (t >= 2400) {
+                // цель ниже предела наклона: ствол стоит у предела, а не качается, знак приводов не переучивается
+                if (t == 2500) flipsAtStop[0] = flips;
+                if (t >= 2500 && m.mount != null) {
+                    stopPitch[0] = Math.min(stopPitch[0], m.mount.pitch());
+                    stopPitch[1] = Math.max(stopPitch[1], m.mount.pitch());
+                }
+                if (t < 2800) return;
+                double swing = stopPitch[1] - stopPitch[0];
+                FcsMod.LOG.info("[radar_fcs test] three_mounts: on target {} ticks (within 1 deg {}), off {} ticks, longest off {}, "
+                                + "sign flips {}, at the pitch stop: status {} swing {} deg, flips {}", stats[0], stats[3], stats[1], stats[2],
+                        flips, m.status, String.format(java.util.Locale.ROOT, "%.2f", swing), flips - flipsAtStop[0]);
+                if (stats[2] > 60) throw new GameTestAssertException("turret does not settle (dancing): off target " + stats[2]
+                        + " ticks in a row, sign flips " + flips);
+                if (stats[3] < 0.6 * (stats[0] + stats[1])) {
+                    throw new GameTestAssertException("turret lags behind a moving target: within 1 deg only " + stats[3] + " of "
+                            + (stats[0] + stats[1]) + " ticks");
+                }
+                // частые поправки приводов не ломают станки на валу наклона («мерцание» Create): все три станка в орудии
+                if (m.turret.mounts.size() != 3) throw new GameTestAssertException("a cannon mount of the turret was lost: " + m.turret.mounts);
+                if (swing > 2 || flips != flipsAtStop[0]) {
+                    throw new GameTestAssertException("barrel sways at the pitch stop: " + String.format(java.util.Locale.ROOT, "%.2f", swing)
+                            + " deg, sign flips there " + (flips - flipsAtStop[0]));
+                }
+                h.succeed();
+                return;
+            }
+            if (t % 300 < 120) return;                          // после прыжка - время на разворот
+            if (m.aimError < 3) {
+                stats[0]++;
+                if (m.aimError < 1) stats[3]++;
+                since[0] = 0;
+            } else {
+                stats[1]++;
+                stats[2] = Math.max(stats[2], ++since[0]);
+            }
         });
     }
 

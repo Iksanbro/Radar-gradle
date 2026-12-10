@@ -57,6 +57,8 @@ public class RocketGameTests {
     @BeforeBatch(batch = "rocket_salvo_queue") public static void b7(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_queue") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_net_des") public static void b5(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
+    @BeforeBatch(batch = "rocket_net_block") public static void b16(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
+    @AfterBatch(batch = "rocket_net_block") public static void a16(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "rocket_net_des") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_heat_fov") public static void b10(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat_fov") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
@@ -763,6 +765,73 @@ public class RocketGameTests {
                 h.succeed();
             } else if (t - designatedAt[0] > 220) {
                 h.fail("rocket missed the designated target: closest " + f(w.min));
+            }
+        });
+    }
+
+    /**
+     * Лазерный целеуказатель по обычному блоку (точка на земле): программируемый нос с автопуском только по назначенной
+     * цели пускает ракету, и она приходит в назначенную точку на вершине столба.
+     */
+    @GameTest(template = ARENA, batch = "rocket_net_block", timeoutTicks = 400)
+    public static void networkNoseFliesToDesignatedBlock(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));
+        BlockPos fcsPos = new BlockPos(6, 1, 50), mount = new BlockPos(10, 1, 50);
+        FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 0);         // без патронов: стреляет ракета
+        FireControlBlockEntity fcs = FcsGameTests.fcs(h, fcsPos);
+        UUID net = FcsGameTests.networkAt(h, fcsPos);
+        BlockState mon = dev.radarfcs.registry.FcsRegistry.RADAR_MONITOR.get().defaultBlockState()
+                .setValue(dev.radarfcs.block.RadarMonitorBlock.FACING, Direction.SOUTH);
+        for (int x = 2; x <= 3; x++) for (int y = 2; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, 44), mon);
+            FcsGameTests.CREATED.add(h.absolutePos(new BlockPos(x, y, 44)));
+        }
+        FcsGameTests.link(h, new BlockPos(3, 3, 44), Direction.UP, fcsPos);
+        for (int y = 1; y <= 4; y++) h.setBlock(new BlockPos(100, y, 14), Blocks.STONE.defaultBlockState());
+        Vec3 point = h.absoluteVec(new Vec3(100.5, 5.05, 14.5));          // верх столба
+        BlockPos nose = rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.NET.get());
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(nose)) instanceof NetNoseBlockEntity be) || net == null) {
+            h.fail("no network nose or network");
+            return;
+        }
+        be.setNetwork(net);
+        be.apply(NetNoseBlockEntity.Mode.AUTO_DESIGNATED, -1);
+        double[] min = {Double.POSITIVE_INFINITY};
+        int[] rocketId = {-1}, designatedAt = {-1};
+        String[] lock = {null};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            for (RocketGuidance.Guided g : RocketGuidance.guided(level)) {
+                if (rocketId[0] < 0) rocketId[0] = g.rocket().getId();
+                if (g.rocket().getId() != rocketId[0]) continue;
+                if (g.lock() != null) lock[0] = g.lock();
+                min[0] = Math.min(min[0], g.rocket().position().distanceTo(point));
+            }
+            if (designatedAt[0] < 0) {
+                if (rocketId[0] >= 0) h.fail("nose launched without a designation");
+                if (t < 60) return;
+                if (!(level.getBlockEntity(h.absolutePos(new BlockPos(2, 2, 44))) instanceof dev.radarfcs.block.RadarMonitorBlockEntity m)) {
+                    h.fail("no radar monitor");
+                    return;
+                }
+                if (!m.master().designatePoint(point, null)) h.fail("monitor did not take the ground point");
+                designatedAt[0] = t;
+                return;
+            }
+            if (t - designatedAt[0] == 40 && rocketId[0] < 0) h.fail("nose did not launch at the designated block: " + be.state());
+            if (lock[0] != null && !dev.radarfcs.fcs.TargetSensor.isPoint(lock[0])) h.fail("rocket target is not the point: " + lock[0]);
+            if (min[0] < HIT) {
+                FcsMod.LOG.info("[radar_fcs test] rocket_net_block: rocket reached the designated block, closest {}", f(min[0]));
+                h.succeed();
+            } else if (t - designatedAt[0] > 260) {
+                h.fail("rocket missed the designated block: closest " + f(min[0]) + ", lock " + lock[0]);
             }
         });
     }

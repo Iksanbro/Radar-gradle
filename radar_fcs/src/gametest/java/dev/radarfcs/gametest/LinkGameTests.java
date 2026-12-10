@@ -696,6 +696,110 @@ public class LinkGameTests {
     }
 
     /**
+     * Отзыв игрока: «нельзя назначить обычный блок, как биноклем». Лазерный целеуказатель по каменному столбу
+     * назначает точку на земле (без радара: точку радар и не видит): пушка вычислителя сети наводится на неё и бьёт -
+     * снаряды попадают в столб. ЛКМ в небо - назначение снято, пушка без цели.
+     */
+    @GameTest(template = ARENA, batch = "link_designator", timeoutTicks = 400)
+    public static void laserDesignatorDesignatesBlock(GameTestHelper h) {
+        floor(h);
+        BlockPos fcsPos = new BlockPos(6, 1, 28), mount = new BlockPos(10, 1, 32);
+        autocannon(h, mount, Direction.EAST, 4, 256);
+        FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
+        BlockState mon = FcsRegistry.RADAR_MONITOR.get().defaultBlockState().setValue(RadarMonitorBlock.FACING, Direction.SOUTH);
+        for (int x = 2; x <= 3; x++) for (int y = 2; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, 44), mon);
+            FcsGameTests.CREATED.add(h.absolutePos(new BlockPos(x, y, 44)));
+        }
+        link(h, new BlockPos(3, 3, 44), Direction.UP, fcsPos);
+        for (int y = 1; y <= 4; y++) h.setBlock(new BlockPos(40, y, 32), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        Player p = h.makeMockPlayer(GameType.CREATIVE);
+        ItemStack stack = new ItemStack(FcsRegistry.LASER_DESIGNATOR.get());
+        p.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var item = FcsRegistry.LASER_DESIGNATOR.get();
+        Vec3 eye = h.absoluteVec(new Vec3(14.5, 2.5, 40.5)), pillar = h.absoluteVec(new Vec3(40, 2.5, 32.5));
+        // где снаряды пушки закончили полёт
+        java.util.Map<Integer, Vec3> last = new java.util.HashMap<>();
+        java.util.List<Vec3> ends = new java.util.ArrayList<>();
+        AtomicInteger phase = new AtomicInteger();
+        long[] since = {0};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (!(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(2, 2, 44))) instanceof RadarMonitorBlockEntity m)) {
+                h.fail("monitor missing");
+                return;
+            }
+            long now = h.getLevel().getGameTime();
+            java.util.Set<Integer> alive = new java.util.HashSet<>();
+            for (var pr : h.getLevel().getEntitiesOfClass(rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile.class,
+                    new net.minecraft.world.phys.AABB(pillar, pillar).inflate(80))) {
+                alive.add(pr.getId());
+                last.put(pr.getId(), pr.position());
+            }
+            last.entrySet().removeIf(e -> {
+                if (alive.contains(e.getKey())) return false;
+                ends.add(e.getValue());
+                return true;
+            });
+            MountState ms = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
+            switch (phase.get()) {
+                case 0 -> {                                                     // привязка к монитору (стена собрана)
+                    if (t < 45) return;
+                    p.setShiftKeyDown(true);
+                    BlockPos mp = h.absolutePos(new BlockPos(2, 3, 44));
+                    InteractionResult r = item.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(mp), Direction.SOUTH, mp, false)));
+                    p.setShiftKeyDown(false);
+                    if (!r.consumesAction()) h.fail("designator did not bind: " + r);
+                    phase.set(1);
+                }
+                case 1 -> {                                                     // ЛКМ по столбу - точка на земле
+                    look(p, eye, pillar);
+                    var beam = dev.radarfcs.item.LaserDesignatorItem.trace(h.getLevel(), p, p.getEyePosition(),
+                            p.getEyePosition().add(p.getLookAngle().scale(dev.radarfcs.item.LaserDesignatorItem.RANGE)));
+                    StringBuilder who = new StringBuilder();
+                    for (UUID id : beam.ids()) {
+                        var e = h.getLevel().getEntity(id);
+                        who.append(' ').append(e == null ? id : e.getType().toShortString() + "@" + e.blockPosition());
+                    }
+                    FcsMod.LOG.info("[radar_fcs test] designate_block: trace point {} ids [{}] ground {} eye {}", beam.point(), who, beam.ground(),
+                            p.getEyePosition());
+                    if (!aimAndFire(h, p, item, stack)) h.fail("designating a block reported no designation");
+                    Vec3 g = m.master().localGroundDesignation(now);
+                    if (g == null || g.distanceTo(pillar) > 0.6) h.fail("ground point not designated at the pillar: " + g);
+                    if (m.master().localDesignation(now) != null) h.fail("a block designation must not designate a target");
+                    since[0] = t;
+                    phase.set(2);
+                }
+                case 2 -> {                                                     // пушка бьёт по точке
+                    if (t % 20 == 0 && ms != null) FcsMod.LOG.info("[radar_fcs test] designate_block t {} status {} target {} miss {} ends {}",
+                            t, ms.status, ms.targetName, String.format(java.util.Locale.ROOT, "%.2f", ms.predictedMiss), ends.size());
+                    long near = ends.stream().filter(e -> e.distanceTo(pillar) < 2.5).count();
+                    if (near >= 3) {
+                        FcsMod.LOG.info("[radar_fcs test] designate_block: {} rounds ended at the pillar of {} (target {}, {} ticks)", near,
+                                ends.size(), ms == null ? null : ms.targetName, t - since[0]);
+                        if (ms == null || !dev.radarfcs.fcs.TargetSensor.isPoint(ms.targetId)) h.fail("gun target is not the point: "
+                                + (ms == null ? null : ms.targetId));
+                        look(p, eye, eye.add(0, 60, 5));                     // ЛКМ в небо - снять
+                        if (aimAndFire(h, p, item, stack)) h.fail("empty beam reported a designation");
+                        if (m.master().localDesignationId(now) != null) h.fail("left-click into the sky did not clear the point");
+                        since[0] = t;
+                        phase.set(3);
+                    } else if (t - since[0] > 240) {
+                        h.fail("gun did not hit the designated block: rounds ended " + ends.size() + ", near " + near + ", status "
+                                + (ms == null ? null : ms.status) + ", target " + (ms == null ? null : ms.targetName));
+                    }
+                }
+                case 3 -> {                                                     // назначение снято - пушка без цели (радаров нет)
+                    if (ms != null && (ms.status == Status.IDLE || ms.status == Status.NO_RADAR)) h.succeed();
+                    else if (t - since[0] > 80) h.fail("gun still engages after the point was cleared: " + (ms == null ? null : ms.status));
+                }
+                default -> { }
+            }
+        });
+    }
+
+    /**
      * Целеуказатель не берёт целью клей (и прочее служебное): суперклей на луче перед мобом - луч проходит сквозь него,
      * под перекрестием моб. Цели - существа, снаряды, транспорт; клей и выпавшие предметы - нет.
      */

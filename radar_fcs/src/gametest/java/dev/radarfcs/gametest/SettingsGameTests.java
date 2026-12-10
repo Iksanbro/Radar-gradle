@@ -49,6 +49,8 @@ public class SettingsGameTests {
 
     @BeforeBatch(batch = "set_burst") public static void b1(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_burst") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "set_stopped") public static void b20(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_stopped") public static void a20(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_single") public static void b2(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_single") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_mounts") public static void b12(ServerLevel l) { FcsGameTests.direct(l); }
@@ -197,6 +199,53 @@ public class SettingsGameTests {
         h.runAtTickTime(360, () -> {
             checkSalvos(h, "set_single", rounds, 15, 1, 30, 5);
             h.succeed();
+        });
+    }
+
+    /**
+     * Отзыв игрока: «выстрелил, перезарядился и стреляет, только когда моб сдвинется», «если пушка не заряжена, когда
+     * цель взята, - не стреляет, пока не сменишь цель». Настройки по умолчанию (статичные цели сбрасываются).
+     * Большая пушка без заряда; хаск идёт, затем встаёт и больше не двигается. Пушку заряжают, когда хаск стоит дольше
+     * «времени стояния» (1 с), - выстрел; после выстрела заряжают снова - второй выстрел. Цель, по которой пушка уже
+     * работает, за остановку не сбрасывается.
+     */
+    @GameTest(template = ARENA, batch = "set_stopped", timeoutTicks = 420)
+    public static void bigCannonKeepsFiringAtStoppedTarget(GameTestHelper h) {
+        floor(h);
+        Direction dir = Direction.EAST;
+        FcsGameTests.bigCannon(h, MOUNT, dir, 2, 4, false);
+        FireControlBlockEntity be = fcs(h, FCS);
+        if (!be.settings().dropStatic) throw new GameTestAssertException("setup: static targets must be dropped by default");
+        Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 30.5), 0, 0));
+        Vec3 start = h.absoluteVec(new Vec3(40.5, 1, 30.5));
+        List<Long> rounds = roundTicks(h, MOUNT);
+        long[] loadedAt = {-1, -1};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            // идёт 50 тиков, потом стоит на месте (отдача от попадания его не сдвигает)
+            double off = Math.min(t, 50) * 0.12;
+            husk.setPos(start.x, start.y, start.z + off);
+            husk.setDeltaMovement(Vec3.ZERO);
+            MountState m = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
+            if (t % 20 == 0 && m != null) FcsMod.LOG.info("[radar_fcs test] stopped_target t {} status {} target {} rounds {}", t, m.status,
+                    m.targetName, rounds);
+            if (t == 110) {                                      // хаск стоит 60 тиков; пушка заряжается
+                FcsGameTests.loadBigCannon(h, MOUNT, dir, 2);
+                loadedAt[0] = t;
+            }
+            if (loadedAt[1] < 0 && rounds.size() >= 1 && t - rounds.get(0) >= 40) {
+                FcsGameTests.loadBigCannon(h, MOUNT, dir, 2);  // перезарядка после выстрела
+                loadedAt[1] = t;
+            }
+            if (rounds.size() >= 2) {
+                FcsMod.LOG.info("[radar_fcs test] stopped_target: rounds at {} (loaded at {} and {})", rounds, loadedAt[0], loadedAt[1]);
+                h.succeed();
+                return;
+            }
+            if (t == 400) {
+                throw new GameTestAssertException("gun did not keep firing at the stopped target: rounds " + rounds + ", loaded at "
+                        + loadedAt[0] + " and " + loadedAt[1] + ", status " + (m == null ? null : m.status));
+            }
         });
     }
 
@@ -482,8 +531,9 @@ public class SettingsGameTests {
     }
 
     /**
-     * Время стояния до сброса (1 с по умолчанию): цель остановилась на 8 тиков - остаётся целью; стоит дольше - сброшена.
-     * Движение: 60 тиков вперёд, 8 стоит, 60 вперёд, дальше стоит.
+     * Время стояния до сброса (1 с по умолчанию): цель остановилась на 8 тиков - остаётся целью. Встала надолго, а
+     * пушка по ней работает - остаётся (пушка её добивает, 1.5-beta); огонь остановили («не стрелять») - стоящая цель
+     * сброшена. Движение: 60 тиков вперёд, 8 стоит, 60 вперёд, дальше стоит; «не стрелять» - на 180 тике.
      */
     @GameTest(template = ARENA, batch = "set_static_time", timeoutTicks = 300)
     public static void briefStopIsNotStatic(GameTestHelper h) {
@@ -494,24 +544,29 @@ public class SettingsGameTests {
         husk.setNoAi(true);
         Vec3 start = h.absoluteVec(new Vec3(40.5, 1, 22.5));
         String id = husk.getUUID().toString();
-        AtomicInteger lostOnBriefStop = new AtomicInteger(), keptWhenParked = new AtomicInteger(), activeTicks = new AtomicInteger();
+        net.minecraft.world.entity.player.Player op = h.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        AtomicInteger lostOnBriefStop = new AtomicInteger(), lostWhileEngaged = new AtomicInteger(), keptWhenHeld = new AtomicInteger(),
+                activeTicks = new AtomicInteger();
         h.onEachTick(() -> {
             long t = h.getTick();
             double moved = t < 60 ? t : t < 68 ? 60 : t < 128 ? t - 8 : 120;
             husk.setPos(start.x, start.y, start.z + 0.15 * moved);
             husk.setDeltaMovement(Vec3.ZERO);
+            if (t == 180) be.toggleHold(op);                                // огонь остановлен
             boolean active = false;
             for (var tr : be.sensor().active()) if (tr.id.equals(id)) active = true;
             if (active) activeTicks.incrementAndGet();
             if (t >= 45 && t < 128 && !active) lostOnBriefStop.incrementAndGet();
-            if (t >= 165 && active) keptWhenParked.incrementAndGet();
+            if (t >= 128 && t < 180 && !active) lostWhileEngaged.incrementAndGet();
+            if (t >= 225 && active) keptWhenHeld.incrementAndGet();
         });
         logEvery(h, be, "set_static_time", 20);
         h.runAtTickTime(280, () -> {
-            FcsMod.LOG.info("[radar_fcs test] set_static_time: active {} ticks, lost during brief stop {}, active when parked {}",
-                    activeTicks.get(), lostOnBriefStop.get(), keptWhenParked.get());
+            FcsMod.LOG.info("[radar_fcs test] set_static_time: active {} ticks, lost during brief stop {}, lost while engaged {}, "
+                    + "active when parked and held {}", activeTicks.get(), lostOnBriefStop.get(), lostWhileEngaged.get(), keptWhenHeld.get());
             if (lostOnBriefStop.get() > 0) h.fail("target dropped during a brief stop for " + lostOnBriefStop.get() + " ticks");
-            if (keptWhenParked.get() > 0) h.fail("parked target still active for " + keptWhenParked.get() + " ticks");
+            if (lostWhileEngaged.get() > 0) h.fail("parked target dropped while the gun engages it, for " + lostWhileEngaged.get() + " ticks");
+            if (keptWhenHeld.get() > 0) h.fail("parked target still active with fire held, for " + keptWhenHeld.get() + " ticks");
             h.succeed();
         });
     }

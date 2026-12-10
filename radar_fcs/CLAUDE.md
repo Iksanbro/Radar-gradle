@@ -10,6 +10,8 @@
 Контекст для Claude Code. Отвечай пользователю на русском.
 **Всегда давай ссылку на скачивание jar** после сборки (jar лежит в `radar_fcs/release/`, ветка запушена):
 `https://github.com/Iksanbro/Radar-gradle/raw/<ветка>/radar_fcs/release/radar_fcs-<версия>.jar`.
+**Версия сейчас `1.5-beta`** (`mod_version` в `gradle.properties`): пользователь просил её не менять, пока он сам не
+попросит, - все правки идут в `radar_fcs-1.5-beta.jar`.
 
 ## 1. Что делает мод
 Игровые блоки для автоматизации пушек CBC в Minecraft: вычислитель (блок с экраном настроек), контроллеры поворота
@@ -23,7 +25,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96; 1.4, вылет подшипника при переносе пластины - п. 97).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96; 1.4, вылет подшипника при переносе пластины - п. 97; 1.5-beta, отзыв игрока - п. 98).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -87,11 +89,14 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `markEngaged` от вычислителей сети; `screenPointFor` - точка экрана для теста клика; метки транспондеров `Mark`,
   значки `MonitorIcons`, режим подписей), `client/RadarMonitorRenderer` (рамка на всю стену, значки `shape`, цвета
   `iconColor`/`blipColor`, подписи, курсор и сведения о цели под взглядом; карта - `client/MapCanvas`, сетка `drawGrid`,
-  радары/зоны/лучи `drawRadars`), `client/RadarMonitorScreen` (вкладки Экран - карта с кликом, Цели - список, Вид - фильтры и значки).
+  радары/зоны/лучи `drawRadars`), `client/RadarMonitorScreen` (вкладки Экран - карта с кликом, Цели - список, Вид - фильтры и значки;
+  колесо над картой - приближение вида только в окне: `viewZoom`/`viewU`/`viewV`, `zoomView` к точке под курсором).
 - `FcsDev.radarless` - только для игровых тестов баллистики: цели без радара (иначе - только радары CR на линках).
 - `fcs/` — логика вычислителя: `TargetSensor` (радар/свой сенсор, свой-чужой, фильтр по настройкам), `FcsControl`
   (наведение, огонь, режимы огня: выстрелы считаются по снарядам у дульного среза через `ShotObserver.count`),
-  `FireSafety` (свои на траектории, блоки), `MountState`, `MountClaims`, `Status`, `SettingsNbt`. Корабли для вычислителя -
+  `FireSafety` (свои на траектории, блоки), `MountState`, `MountClaims`, `Status`, `SettingsNbt`. Цели, по которым пушки
+  уже работают (статус огонь/наведение/нет заряда/пауза), - `engaged` в `TargetSensor.sense`: остановившись, не
+  сбрасываются правилом «не брать статичные» (тест `bigCannonKeepsFiringAtStoppedTarget`). Корабли для вычислителя -
   свой-чужой только по транспондеру; пушка не стреляет по кораблю, на котором стоит (`MountState.ownShips`,
   `FcsControl.onOwnShip`); статичные корабли не сбрасываются (`EngageSettings.motionAllowed`).
 - `net/FcsSettingsPayload` — настройки с экрана на сервер (проверка расстояния, `sanitize`); на клиент настройки идут
@@ -139,7 +144,18 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
 - Сборное орудие: `fcs/Turret` (прицел - единственный ориентир наводки, если он есть; поворачивают только приводы
   `block/GunDrive*` - через подшипники Aeronautics или валы станка; валы станков орудия не блокируются; вращатель
   орудия убран в 1.1; постройки самих орудий - свои для вычислителя: `FcsControl.gunShips` ->
-  `FireControlBlockEntity.turretShips`, тест `gunNeverTargetsItsOwnTurretParts`). Подшипник орудия (только с Aeronautics,
+  `FireControlBlockEntity.turretShips`, тест `gunNeverTargetsItsOwnTurretParts`). Отклик привода (знак и величина
+  передаточного числа) - `core/DriveResponse`: наблюдения сразу после смены направления не учитываются, подтверждённый
+  знак меняется только после 6 несогласных подряд, упор при подтверждённом знаке - запомненный предел (`blocked`,
+  `Turret.atStop` -> статус «вне сектора», огонь - если промах в допуске), величина - только на неполном выходе;
+  `Turret.drive` - упреждение по скорости поворота нужного направления (`ffYaw/ffPitch`); модель в coreTest
+  `driveLearning`, тест `gunBearingTurretOfThreeMountsHoldsSteady` (три станка на подшипнике, общий вал наклона).
+  Смена выхода привода перестраивает кинетику (detach/attach): блоки за ним проходят через ноль - «мерцание» Create
+  (+5 за переход через ноль, -1/тик, > 128 - Create ломает блок, который передаёт вращение дальше: станок CBC, вал).
+  `GunDriveBlockEntity.apply`: выход не в кольцо подшипника (`feedsBearing` - по имени класса, без загрузки класса
+  подшипника) - мелкие поправки не чаще раза в 5 тиков и запас «мерцания» 100 (остановка - 120); в кольцо подшипника -
+  поправки сразу (шестерня у кольца дальше не передаёт, ей «мерцание» не страшно; подшипнику нужны частые поправки).
+  Подшипник орудия (только с Aeronautics,
   регистрация `block/GunBearings`) - повтор поворотного подшипника Aeronautics через API Simulated (`compileOnly`):
   `block/GunBearingBlock(Entity)` (кольцо `ExtraKinetics` с `ExtraBlockPos`, блокировка `LockMode`, ПКМ - собрать/разобрать;
   разобранный вручную от кольца не собирается - `holdDisassembled`)
@@ -156,7 +172,11 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `targetable`: без клея, рамок, предметов; по кораблю - точка: `Aim.shipPoint` (блок плота) -> `RadarMonitorBlockEntity.localPoint`/
   `localDesignationPoint` -> `FireControlBlockEntity.designationPoint` -> `TargetSensor.aimAt` (трек корабля по точке:
   `SableCompat.pointToWorld` + `pointVelocity`), ракеты - `NetworkTargets.Target.shipPoint` -> `NoseData.lockPoint` ->
-  `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). Камера: курсор в воздухе - наводка по
+  `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). По обычному блоку - точка на земле: `Aim.ground` (грань +
+  0.05, не барьер) -> `RadarMonitorBlockEntity.designatePoint` (`localGround`, `localDesignationId`) -> id
+  `TargetSensor.pointId` («point:x,y,z») -> `FireControlBlockEntity.designation`, `NetworkTargets` (ракеты); сенсор ведёт
+  её неподвижным треком `observePoint` (EXTERNAL, имя - блок и координаты), фильтр своих целей пушки её не отсеивает;
+  тесты `laserDesignatorDesignatesBlock`, `networkNoseFliesToDesignatedBlock`. Камера: курсор в воздухе - наводка по
   направлению взгляда (`FcsControl.aimsAtAir`). Камера-целеуказатель - `block/DesignatorCameraBlock` (наследник
   `CameraBlock`, тот же `CameraBlockEntity`/`CAMERA_BE`, `designator()`): `manualAim` = null, огня нет;
   `CameraPayloads.Designate` (ЛКМ / колесо из `CameraClient.designatorClicks`) -> `CameraBlockEntity.designate` - луч

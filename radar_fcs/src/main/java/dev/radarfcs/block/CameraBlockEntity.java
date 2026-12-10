@@ -304,6 +304,11 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         if (aim.ids().isEmpty()) {
             if (exclude) {
                 if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.designator.nothing").withStyle(net.minecraft.ChatFormatting.GRAY), true);
+            } else if (aim.ground() != null) {
+                // по обычному блоку - точка на земле: пушки сети бьют по ней
+                boolean any = false;
+                for (RadarMonitorBlockEntity m : monitors) any |= m.designatePoint(aim.ground(), p);
+                return any;
             } else {
                 for (RadarMonitorBlockEntity m : monitors) m.designate(null, p);  // в пустоту - снять назначение
             }
