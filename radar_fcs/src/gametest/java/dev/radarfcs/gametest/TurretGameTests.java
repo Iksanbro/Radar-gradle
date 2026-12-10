@@ -576,7 +576,9 @@ public class TurretGameTests {
         BlockPos a = h.absolutePos(yaw.above());
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
                 new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 1, a.getY() + 2, a.getZ() + 1)));
-        dev.radarfcs.block.GunBearingBlockEntity[] nested = new dev.radarfcs.block.GunBearingBlockEntity[2];
+        // BlockEntity[], не GunBearingBlockEntity[]: массив уходит в сигнатуру лямбды, а без Simulated класса подшипника
+        // нет - регистрация тестов (getDeclaredMethods) падала бы в сборке без Aeronautics
+        net.minecraft.world.level.block.entity.BlockEntity[] nested = new net.minecraft.world.level.block.entity.BlockEntity[2];
         BlockPos[] nestedPos = new BlockPos[2];
         h.onEachTick(() -> {
             int t = (int) h.getTick();
@@ -609,7 +611,8 @@ public class TurretGameTests {
                 return;
             }
             if (t == 10) {
-                for (var g : nested) {
+                for (var e : nested) {
+                    var g = (dev.radarfcs.block.GunBearingBlockEntity) e;
                     g.assembleNow();
                     SableTestSupport.trackId(level, g.subLevel());
                     if (!g.assembled()) throw new GameTestAssertException("gun bearing on the sub-level did not assemble at " + g.getBlockPos());
@@ -619,7 +622,7 @@ public class TurretGameTests {
             if (t == 14 || t == 40) {
                 org.joml.Vector3dc parent = SableTestSupport.subPosition(level, base.subLevel());
                 for (int i = 0; i < 2; i++) {
-                    var g = nested[i];
+                    var g = (dev.radarfcs.block.GunBearingBlockEntity) nested[i];
                     org.joml.Vector3dc child = SableTestSupport.subPosition(level, g.subLevel());
                     double d = child == null || parent == null ? Double.POSITIVE_INFINITY : child.distance(parent);
                     FcsMod.LOG.info("[radar_fcs test] bearing_nested t {} {}: parent at {}, new part at {} ({} blocks), joint {}, angle {}", t,
@@ -629,11 +632,11 @@ public class TurretGameTests {
                             + " blocks from its structure: " + child + " vs " + parent);
                     if (!g.jointed()) throw new GameTestAssertException("no joint on the nested bearing " + (i == 0 ? "A" : "B"));
                 }
-                if (t == 40) nested[0].assembleNextTick = true;              // ПКМ - разобрать A
+                if (t == 40) ((dev.radarfcs.block.GunBearingBlockEntity) nested[0]).assembleNextTick = true;              // ПКМ - разобрать A
                 return;
             }
             if (t == 44) {
-                if (nested[0].assembled()) throw new GameTestAssertException("nested bearing A did not disassemble");
+                if (((dev.radarfcs.block.GunBearingBlockEntity) nested[0]).assembled()) throw new GameTestAssertException("nested bearing A did not disassemble");
                 var st = level.getBlockState(nestedPos[0].east());
                 if (!st.is(FcsGameTests.block("create:andesite_casing"))) {
                     throw new GameTestAssertException("block of bearing A did not return in front of it on the structure: " + st);
@@ -660,7 +663,9 @@ public class TurretGameTests {
         for (BlockPos p : BlockPos.betweenClosed(min, max)) h.setBlock(p, casing);
         // сразу, а не в onEachTick: помощник сам добавляет обработчики тиков (карта тестов перебирается в этот момент)
         Object[] deck = {SableTestSupport.staticSubRotated(h, min, max, 45)};
-        dev.radarfcs.block.GunBearingBlockEntity[] nested = new dev.radarfcs.block.GunBearingBlockEntity[2];
+        // BlockEntity[], не GunBearingBlockEntity[]: массив уходит в сигнатуру лямбды, а без Simulated класса подшипника
+        // нет - регистрация тестов (getDeclaredMethods) падала бы в сборке без Aeronautics
+        net.minecraft.world.level.block.entity.BlockEntity[] nested = new net.minecraft.world.level.block.entity.BlockEntity[2];
         BlockPos[] nestedPos = new BlockPos[2];
         h.onEachTick(() -> {
             int t = (int) h.getTick();
@@ -684,7 +689,8 @@ public class TurretGameTests {
                 return;
             }
             if (t == 10) {
-                for (var g : nested) {
+                for (var e : nested) {
+                    var g = (dev.radarfcs.block.GunBearingBlockEntity) e;
                     g.assembleNow();
                     SableTestSupport.trackId(level, g.subLevel());
                     if (!g.assembled()) throw new GameTestAssertException("gun bearing on the deck did not assemble at " + g.getBlockPos());
@@ -694,7 +700,7 @@ public class TurretGameTests {
             if (t == 14 || t == 40) {
                 java.util.UUID parent = SableTestSupport.subId(deck[0]);
                 for (int i = 0; i < 2; i++) {
-                    var g = nested[i];
+                    var g = (dev.radarfcs.block.GunBearingBlockEntity) nested[i];
                     var child = SableTestSupport.subPosition(level, g.subLevel());
                     org.joml.Vector3dc at = SableTestSupport.toWorld(level, parent, nestedPos[i].getCenter());
                     double d = child == null ? Double.POSITIVE_INFINITY : child.distance(at);
@@ -708,11 +714,11 @@ public class TurretGameTests {
                             + " is turned " + turn + " deg from the deck");
                     if (!g.jointed()) throw new GameTestAssertException("no joint on bearing " + (i == 0 ? "A" : "B"));
                 }
-                if (t == 40) nested[0].assembleNextTick = true;
+                if (t == 40) ((dev.radarfcs.block.GunBearingBlockEntity) nested[0]).assembleNextTick = true;
                 return;
             }
             if (t == 44) {
-                if (nested[0].assembled()) throw new GameTestAssertException("bearing A did not disassemble");
+                if (((dev.radarfcs.block.GunBearingBlockEntity) nested[0]).assembled()) throw new GameTestAssertException("bearing A did not disassemble");
                 var st = level.getBlockState(nestedPos[0].above());
                 if (!st.is(casing.getBlock())) throw new GameTestAssertException("block of bearing A did not return onto the deck: " + st);
                 h.succeed();

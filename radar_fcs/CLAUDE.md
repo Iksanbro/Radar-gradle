@@ -219,7 +219,10 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   запуске сервера. Тесты `RicochetGameTests` (поверхности без снарядов `impactSurfaces`, в лоб и касательно,
   палуба из полублоков, склон ступенек, курсы 90/270/45°, снаряды аддонов), `RocketGameTests.rocketWarheadKeepsDirectionOnRotatedShips`.
 - `block/`, `registry/`, `client/FcsClient` (цвет транспондера).
-- `src/gametest/` — игровые тесты и dev-автоматизация (в jar не попадают).
+- `src/gametest/` — игровые тесты и dev-автоматизация (в jar не попадают). Тесты грузятся и в сборке без Sable/Aeronautics
+  (`-PfcsMinimal`): типы Sable - только в `SableTestSupport`; классы, которых без мода нет (`GunBearingBlockEntity` -
+  Simulated), не должны попадать в сигнатуры методов, в том числе синтетических методов лямбд (захваченный массив
+  `GunBearingBlockEntity[]`): регистрация тестов зовёт `getDeclaredMethods` - держать `BlockEntity[]` и приводить в теле.
 
 
 ## 4. Что можно улучшить
