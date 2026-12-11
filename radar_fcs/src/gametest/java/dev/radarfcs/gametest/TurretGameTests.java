@@ -50,6 +50,10 @@ public class TurretGameTests {
     @BeforeBatch(batch = "turret_parts") public static void b2(ServerLevel l) { FcsGameTests.direct(l); }
     @BeforeBatch(batch = "turret_bearing") public static void b3(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "turret_bearing_mount") public static void b9(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "turret_bearing_mount") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "turret_bearing_mount2") public static void b10(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "turret_bearing_mount2") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_parts") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_bearing_move") public static void a5(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "turret_bearing_nested") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
@@ -1052,6 +1056,144 @@ public class TurretGameTests {
             if (wobble > 0.5) throw new GameTestAssertException("turret sways: " + String.format(java.util.Locale.ROOT, "%.2f", wobble)
                     + " deg, err " + m.aimError + ", status " + m.status);
             if (!(m.aimError < 2)) throw new GameTestAssertException("turret not on target: err " + m.aimError + ", status " + m.status);
+            h.succeed();
+        });
+    }
+
+    /**
+     * Постройка игрока (видео «результат ремонта»): подшипник курса, на его площадке подшипник наклона, на поворотной части
+     * наклона - станок CBC с автопушкой (ориентир наводки - станок, прицела нет); сначала собран наклон, потом курс,
+     * клей раздельный. Вычислитель должен довести ствол до цели и держать, а не мотать курс туда-обратно.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_mount", timeoutTicks = 900)
+    public static void gunBearingTurretWithCbcMount(GameTestHelper h) {
+        bearingMountTurret(h, false);
+    }
+
+    /**
+     * То же, но привод курса крутит шестерню у кольца через вал, а привод наклона - большую шестерню по диагонали от
+     * кольца (как на видео игрока): привод должен узнать кольцо подшипника и за этими блоками.
+     */
+    @GameTest(template = ARENA, batch = "turret_bearing_mount2", timeoutTicks = 900)
+    public static void gunBearingTurretThroughShaftAndLargeCog(GameTestHelper h) {
+        bearingMountTurret(h, true);
+    }
+
+    private static void bearingMountTurret(GameTestHelper h, boolean chain) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(),
+                yawDrive = chain ? yawCog.below(2) : yawCog.below(), pitch = new BlockPos(10, 6, 30),
+                pitchCog = chain ? pitch.east().above() : pitch.east(), pitchDrive = pitchCog.south(), mount = pitch.north(2);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+        h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
+                .setValue(GunDriveBlock.PITCH, false));
+        if (chain) h.setBlock(yawCog.below(), FcsGameTests.block("create:shaft").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        h.setBlock(yaw.above(), casing);
+        h.setBlock(yaw.above(2), casing);
+        h.setBlock(pitch, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
+        h.setBlock(pitchCog, FcsGameTests.block(chain ? "create:large_cogwheel" : "create:cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
+        h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH)
+                .setValue(GunDriveBlock.PITCH, true));
+        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 64);
+        // перед подшипником наклона - корпус, за ним станок, ствол на восток: наклон поворачивает его вверх-вниз
+        // (станок вплотную к подшипнику сцепился бы входом наклона с валом насквозь)
+        h.setBlock(pitch.north(), casing);
+        FcsGameTests.autocannonBare(h, mount, Direction.EAST, 3, 512);
+        for (BlockPos p : List.of(yawDrive, yaw, pitch, pitchDrive, mount)) FcsGameTests.CREATED.add(h.absolutePos(p));
+        UUID gun = UUID.randomUUID();
+        gunLink(h, mount, Direction.WEST, gun);
+        gunLink(h, yawDrive, Direction.EAST, gun);
+        gunLink(h, pitchDrive, Direction.UP, gun);
+        FireControlBlockEntity be = fcsBare(h, fcsPos);
+        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        link(h, yawDrive, Direction.SOUTH, fcsPos);
+        // клей раздельно: площадка курса (подшипник наклона, его шестерня, привод, мотор) и часть наклона (станок, пушка, линк)
+        BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(mount.west());
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 5, a.getZ() + 3)));
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(b.getX(), b.getY(), b.getZ(), b.getX() + 6, b.getY() + 3, b.getZ() + 2)));
+        var husk = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(32.5, 11, 40.5), 0, 0));
+        husk.setInvulnerable(true);
+        husk.setNoGravity(true);
+        Vec3 center = h.absoluteVec(new Vec3(10.5, 8, 30.5));
+        double[] jumps = {30, 150, 270, 90};
+        double[] ang = {30};
+        int[] onTarget = {0}, samples = {0};
+        double[] lastYaw = {Double.NaN};
+        double[] travel = {0}, worst = {0};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            // цель летает: облёт вокруг орудия 0.6°/тик, каждые 200 тиков - прыжок на другую сторону
+            if (t % 200 == 0) ang[0] = jumps[(t / 200) % jumps.length];
+            else ang[0] += 0.6;
+            double rad = Math.toRadians(ang[0]);
+            husk.setPos(center.x + 22 * Math.cos(rad), center.y + 4 + 3 * Math.sin(t * 0.03), center.z + 22 * Math.sin(rad));
+            husk.setDeltaMovement(Vec3.ZERO);
+            if (t == 2) {
+                // сначала наклон, потом курс (кольцо курса от привода собрало бы его само раньше)
+                for (BlockPos r : List.of(pitch, yaw)) {
+                    if (h.getLevel().getBlockEntity(h.absolutePos(r)) instanceof dev.radarfcs.block.GunBearingBlockEntity g) {
+                        g.assembleNow();
+                        SableTestSupport.trackId(h.getLevel(), g.subLevel());
+                        if (!g.assembled()) throw new GameTestAssertException("gun bearing did not assemble at " + r);
+                    } else throw new GameTestAssertException("no gun bearing at " + r);
+                }
+                be.requestDiscover();
+                return;
+            }
+            if (t == 6) {
+                for (var e : h.getLevel().getEntitiesOfClass(com.simibubi.create.content.contraptions.glue.SuperGlueEntity.class,
+                        new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) e.discard();
+                return;
+            }
+            if (t < 20) return;
+            MountState m = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
+            if (m == null || m.turret == null) {
+                if (t > 300) throw new GameTestAssertException("turret not found: " + describe(be.mountStates()));
+                return;
+            }
+            double yawAngle = Double.NaN;
+            for (var gb : dev.radarfcs.block.GunBearingBlockEntity.active()) if (gb.facing() == Direction.UP) yawAngle = gb.angle();
+            if (!Double.isNaN(lastYaw[0]) && !Double.isNaN(yawAngle) && t >= 200) travel[0] += Math.abs(dev.radarfcs.core.Aim.wrap180(yawAngle - lastYaw[0]));
+            lastYaw[0] = yawAngle;
+            if (t % 20 == 0) {
+                StringBuilder sb = new StringBuilder();
+                for (var dr : m.turret.driveEntities(h.getLevel())) sb.append(String.format(java.util.Locale.ROOT, " [%s out %.3f rate %.3f flips %d]",
+                        dr.pitch() ? "P" : "Y", dr.output(), dr.rate(), dr.signFlips()));
+                for (var gb : dev.radarfcs.block.GunBearingBlockEntity.active()) sb.append(String.format(java.util.Locale.ROOT, " {%s ring %.2f a %.2f}",
+                        gb.facing(), gb.ringSpeed(), gb.angle()));
+                FcsMod.LOG.info("[radar_fcs test] bearing_mount{} t {} status {} target {} err {}{}", chain ? " (shaft, large cog)" : "", t, m.status, m.targetName,
+                        String.format(java.util.Locale.ROOT, "%.2f", m.aimError), sb);
+            }
+            // через 40 тиков после прыжка (доворот) - ведёт цель
+            if (t < 200 || t % 200 < 40) return;
+            samples[0]++;
+            if (m.aimError < 2) onTarget[0]++;
+            if (!Double.isNaN(m.aimError)) worst[0] = Math.max(worst[0], m.aimError);
+            if (t < 880) return;
+            // нужный ход курса с 200 тика: облёт 0.6°/тик и три прыжка по 120°/180° - около 700°; мотание - много больше
+            FcsMod.LOG.info("[radar_fcs test] bearing_mount{}: on target {} of {} ticks, worst err {}, yaw travel since t200 {} deg",
+                    chain ? " (shaft, large cog)" : "", onTarget[0], samples[0], String.format(java.util.Locale.ROOT, "%.1f", worst[0]),
+                    String.format(java.util.Locale.ROOT, "%.1f", travel[0]));
+            if (!husk.getUUID().toString().equals(m.targetId)) throw new GameTestAssertException("gun is not on the husk: " + m.targetName);
+            if (onTarget[0] < samples[0] * 0.8) throw new GameTestAssertException("turret not on target: " + onTarget[0] + " of "
+                    + samples[0] + " ticks within 2 deg, worst " + worst[0] + ", status " + m.status);
+            if (travel[0] > 1200) throw new GameTestAssertException("yaw swings: " + travel[0] + " deg since t200");
+            // частые поправки не должны сломать вал между приводом курса и шестернёй («мерцание» Create)
+            if (chain && !h.getLevel().getBlockState(h.absolutePos(yawCog.below())).is(FcsGameTests.block("create:shaft"))) {
+                throw new GameTestAssertException("shaft between the yaw drive and the cog is broken");
+            }
             h.succeed();
         });
     }

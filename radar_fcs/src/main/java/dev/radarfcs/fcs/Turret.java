@@ -155,7 +155,8 @@ public final class Turret {
             double lead = outOfArc ? 0 : dr.pitch() ? ffPitch : ffYaw;            // у предела сектора упреждение не толкает
             double rate = dr.rate();
             float out = 0;
-            double step = (Math.abs(need) > deadband ? need / DRIVE_TICKS : 0) + lead;
+            // привод с ограничением частоты смен держит выход несколько тиков: доводить на это время, а не за DRIVE_TICKS
+            double step = (Math.abs(need) > deadband ? need / Math.max(DRIVE_TICKS, dr.holdTicks()) : 0) + lead;
             if (Math.abs(need) > deadband || Math.abs(lead) > FF_MIN) {
                 if (Math.abs(rate) < 1e-6) noPower = true;
                 else out = (float) Math.max(-1, Math.min(1, step / rate));

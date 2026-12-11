@@ -170,10 +170,17 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         flicker = (int) Math.max(0, flicker - Math.max(0, now - flickerTick));
         flickerTick = now;
         if (!feedsBearing(now)) {
-            // мелкая поправка вскоре после прошлой - подождать
-            if (sameDir && step < BIG_STEP && now - lastChange < MIN_GAP) return;
-            // запас «мерцания» исчерпан: выход пока прежний (остановка - с меньшим запасом, она нужнее)
-            if (flicker + FLICKER_COST > (stop ? FLICKER_STOP_LIMIT : FLICKER_LIMIT)) return;
+            // мелкая поправка: не чаще раза в MIN_GAP тиков и только пока израсходовано меньше половины запаса
+            // «мерцания» - остальное бережётся для манёвров (цель перескочила - без запаса привод не развернётся)
+            if (sameDir && step < BIG_STEP && (now - lastChange < MIN_GAP || flicker + FLICKER_COST > FLICKER_LIMIT / 2)) return;
+            // запас исчерпан: выход пока прежний (остановка - с меньшим запасом, она нужнее). Но если нужно в обратную
+            // сторону или вдвое медленнее - остановиться: иначе привод так и крутит полным ходом мимо цели
+            // (подшипник за валом мотало туда-обратно на полной скорости)
+            if (flicker + FLICKER_COST > (stop ? FLICKER_STOP_LIMIT : FLICKER_LIMIT)) {
+                boolean overshoot = output != 0 && (!sameDir || Math.abs(q) < 0.5f * Math.abs(output));
+                if (stop || !overshoot || flicker + FLICKER_COST > FLICKER_STOP_LIMIT) return;
+                q = 0;
+            }
         }
         flicker += FLICKER_COST;
         lastChange = now;
@@ -183,22 +190,58 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         sendData();
     }
 
-    /** Выход привода крутит кольцо подшипника (орудия или Aeronautics) - прямо или через шестерню рядом с ним. */
+    /**
+     * Выход привода крутит кольцо подшипника (орудия или Aeronautics) - прямо, через шестерню у кольца (малую вплотную
+     * сбоку или большую по диагонали) или через прямые валы до неё. Create ломает блок за частыми поправками, только когда
+     * вращение приходит в него, а он уже крутится от другого источника (станок CBC на двух приводах); в такой цепочке
+     * источник один - вал и шестерня целы и при «мерцании» в тысячу (тест `gunBearingTurretThroughShaftAndLargeCog`).
+     */
     private boolean feedsBearing(long now) {
         if (now - bearingCheck < 40 || level == null) return feedsBearing;
         bearingCheck = now;
         BlockPos out = worldPosition.relative(facing());
+        // прямые валы вдоль выхода
+        for (int i = 0; i < 8 && level.isLoaded(out) && isShaft(level.getBlockState(out)); i++) out = out.relative(facing());
         boolean f = isBearing(out);
-        if (!f && level.isLoaded(out) && com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isSmallCog(level.getBlockState(out))) {
-            for (Direction d : Direction.values()) {
-                if (isBearing(out.relative(d))) {
-                    f = true;
-                    break;
+        if (!f && level.isLoaded(out)) {
+            BlockState st = level.getBlockState(out);
+            if (com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isSmallCog(st)) {
+                for (Direction d : Direction.values()) {
+                    if (isBearing(out.relative(d))) {
+                        f = true;
+                        break;
+                    }
+                }
+            } else if (com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isLargeCog(st)) {
+                // по диагонали в плоскости шестерни
+                for (int dx = -1; dx <= 1 && !f; dx++) for (int dy = -1; dy <= 1 && !f; dy++) for (int dz = -1; dz <= 1 && !f; dz++) {
+                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 2 && isBearing(out.offset(dx, dy, dz))) f = true;
                 }
             }
         }
         feedsBearing = f;
         return f;
+    }
+
+    /**
+     * Сколько тиков, скорее всего, продержится следующий выход: в кольцо подшипника - тик (поправки сразу), иначе -
+     * не меньше {@link #MIN_GAP} и сколько нужно, чтобы запас «мерцания» снова позволил смену. Турель рассчитывает
+     * команду на это время: выход, рассчитанный на тик и простоявший 10, - перелёт в разы.
+     */
+    public int holdTicks() {
+        if (level == null) return 1;
+        long now = level.getGameTime();
+        if (feedsBearing(now)) return 1;
+        int f = (int) Math.max(0, flicker - Math.max(0, now - flickerTick)) + FLICKER_COST;
+        return Math.max(MIN_GAP, f + FLICKER_COST - FLICKER_LIMIT);
+    }
+
+    /** Простой вал (открытый или в корпусе); шестерня - тоже наследник вала в Create, но она не вал. */
+    private boolean isShaft(BlockState st) {
+        if (com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isSmallCog(st)
+                || com.simibubi.create.content.kinetics.simpleRelays.ICogWheel.isLargeCog(st)) return false;
+        return st.getBlock() instanceof com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock
+                || st.getBlock() instanceof com.simibubi.create.content.kinetics.base.AbstractEncasedShaftBlock;
     }
 
     private boolean isBearing(BlockPos p) {
