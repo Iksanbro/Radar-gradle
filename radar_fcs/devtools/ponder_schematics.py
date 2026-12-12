@@ -195,23 +195,22 @@ def computer():
 
 def swivel_turret():
     """Своё орудие на подшипниках орудия (с Create Aeronautics): курс - подшипник выходом вверх, наклон - подшипник
-    выходом на север на его поворотной части; приводы через шестерни, ствол из блоков и прицел."""
+    выходом на север на его поворотной части; приводы вплотную к кольцам (выходная шестерня привода в зацеплении с
+    кольцом, вал питания насквозь), ствол из блоков и прицел."""
     s = Schematic(7, 7, 7).plate()
-    motor(s, 1, 0, 3, 'up')
-    s.set(1, 1, 3, FCS + 'gun_drive', facing='up', pitch='false')
-    link(s, 0, 1, 3, 'west', gun=True)
-    link(s, 1, 1, 2, 'north')
-    s.set(1, 2, 3, 'create:cogwheel', axis='y')
-    s.set(2, 2, 3, 'create:cogwheel', axis='y')
+    motor(s, 2, 0, 3, 'up')
+    s.set(2, 1, 3, 'create:shaft', axis='y')
+    s.set(2, 2, 3, FCS + 'gun_drive', facing='up', pitch='false')
+    link(s, 1, 2, 3, 'west', gun=True)
+    link(s, 2, 2, 2, 'north')
     s.set(3, 2, 3, FCS + 'gun_bearing', facing='up', assembled='false', powered='false')
     for x, z in ((3, 3), (2, 3), (2, 4), (3, 4)):
         s.set(x, 3, z, 'create:andesite_casing')
     s.set(3, 4, 3, 'create:andesite_casing')
     s.set(3, 4, 2, FCS + 'gun_bearing', facing='north', assembled='false', powered='false')
-    s.set(2, 4, 2, 'create:cogwheel', axis='z')
-    s.set(2, 4, 3, FCS + 'gun_drive', facing='north', pitch='true')
-    motor(s, 2, 4, 4, 'north')
-    link(s, 2, 5, 3, 'up', gun=True)
+    s.set(2, 4, 2, FCS + 'gun_drive', facing='north', pitch='true')
+    motor(s, 2, 4, 3, 'north')
+    link(s, 2, 5, 2, 'up', gun=True)
     s.set(3, 4, 1, 'create:andesite_casing')
     for x in (4, 5, 6):
         s.set(x, 4, 1, 'createbigcannons:cast_iron_autocannon_barrel', facing='east')
@@ -292,6 +291,24 @@ def gun_drive():
     s.save('gun_drive')
 
 
+def gun_drive_cog():
+    """Привод орудия с Create Aeronautics: вал питания насквозь, выход - шестерня. Шестерни на валах станка (курс снизу,
+    наклон сбоку), приводы рядом с ними с запада (их видно с камеры Ponder), моторы - за приводами."""
+    s = Schematic(7, 5, 6).plate()
+    mount(s, 3, 2, 2)
+    s.set(3, 1, 2, 'create:cogwheel', axis='y')
+    motor(s, 2, 0, 2, 'up')
+    s.set(2, 1, 2, FCS + 'gun_drive', facing='up', pitch='false')
+    s.set(3, 2, 3, 'create:cogwheel', axis='z')
+    s.set(2, 2, 3, FCS + 'gun_drive', facing='north', pitch='true')
+    motor(s, 2, 2, 4, 'north')
+    autocannon(s, (3, 4, 2), 'east', 3)
+    link(s, 3, 2, 1, 'north', gun=True)
+    link(s, 1, 1, 2, 'west', gun=True)
+    link(s, 1, 2, 3, 'west', gun=True)
+    s.save('gun_drive_cog')
+
+
 def flight_bridge():
     """Мост автопилота на палубе корабля Create: Flight Control: индикатор направления (нос на север), компьютер
     управления полётом, радарный линк; радарный монитор той же сети на земле."""
@@ -326,7 +343,7 @@ def rocket_noses():
 
 
 if __name__ == '__main__':
-    for f in (battery, computer, aim_controllers, network, radar_monitor, transponder, camera, swivel_turret, gun_drive,
+    for f in (battery, computer, aim_controllers, network, radar_monitor, transponder, camera, swivel_turret, gun_drive, gun_drive_cog,
               flight_bridge, gun_bearing, docking, orbit_beacon, designator, rocket_noses):
         f()
     sys.exit(0)

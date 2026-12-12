@@ -332,13 +332,17 @@ public final class DevScreenshots {
         if (tick == 1106) server.execute(() -> look(server, base.offset(-8, 4, 24).getCenter(),
                 new Vec3(base.getX() - 8.5, base.getY() + 8.5, base.getZ() + 34.5)));
         if (tick == 1110) server.execute(() -> assembleSwivel(server));
-        if (tick == 1130) server.execute(() -> placeLink(server.overworld(), base.offset(-12, 1, 24), Direction.SOUTH, base));
+        if (tick == 1130) server.execute(() -> placeLink(server.overworld(), base.offset(-10, 2, 24), Direction.SOUTH, base));
         if (Boolean.getBoolean("radar_fcs.screenshot.camgun") && tick >= 1150 && tick < 1450) {
             final int t = tick;
             server.execute(() -> camGun(server, t));
         }
         if (tick >= 1140 && tick <= 1500 && tick % 10 == 0) server.execute(() -> logTurret(server));
         if (tick == 1400) shot(mc, "swivel_aim");
+        // крупно: приводы с выходными шестернями (курс - у шестерни подшипника, наклон - у шестерни на валу станка)
+        if (tick == 1405) server.execute(() -> look(server, base.offset(-10, 2, 24).getCenter(),
+                new Vec3(base.getX() - 13.5, base.getY() + 5.2, base.getZ() + 27.8)));
+        if (tick == 1415) shot(mc, "swivel_drives");
         if (tick == 1502) mc.stop();
     }
 
@@ -563,15 +567,11 @@ public final class DevScreenshots {
         for (int dx = -14; dx <= -2; dx++) for (int dy = 0; dy <= 8; dy++) for (int dz = 19; dz <= 29; dz++) level.setBlock(base.offset(dx, dy, dz), air, 3);
         BlockPos b = base.offset(-9, 2, 24);                          // подшипник-шарнир, выход вверх
         level.setBlock(b, block("simulated:swivel_bearing").defaultBlockState().trySetValue(BlockStateProperties.FACING, Direction.UP), 3);
-        // шестерня рядом с шестернёй подшипника, под ней привод курса и мотор
-        BlockPos cog = b.west(3);
-        level.setBlock(b.west(), block("create:cogwheel").defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.Y), 3);
-        level.setBlock(b.west(2), block("create:cogwheel").defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.Y), 3);
-        level.setBlock(cog, block("create:cogwheel").defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.Y), 3);
-        BlockPos yawDrive = cog.below();
+        // привод курса вплотную к подшипнику (выходная шестерня в зацеплении с шестернёй подшипника), мотор под ним - вал насквозь
+        BlockPos yawDrive = b.west();
         level.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState()
                 .setValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING, Direction.UP), 3);
-        motor(level, yawDrive.below(), Direction.UP, 64);
+        motor(level, yawDrive.below(), Direction.UP, 256);
         // станок с автопушкой на подшипнике, привод наклона сбоку (вал станка), мотор за ним
         BlockPos m = b.above();
         Direction dir = Direction.EAST;
@@ -594,13 +594,15 @@ public final class DevScreenshots {
             var round = BuiltInRegistries.ITEM.get(ResourceLocation.parse("createbigcannons:machine_gun_round"));
             for (int i = 0; i < 200; i++) br.getInputBuffer().add(new ItemStack(round));
         }
-        BlockPos pitchDrive = m.south();
+        // наклон: шестерня на валу станка, привод рядом (его шестерня в зацеплении с ней), мотор за приводом
+        level.setBlock(m.south(), block("create:cogwheel").defaultBlockState().trySetValue(BlockStateProperties.AXIS, Direction.Axis.Z), 3);
+        BlockPos pitchDrive = m.south().west();
         level.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState()
                 .setValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING, Direction.NORTH)
                 .setValue(dev.radarfcs.block.GunDriveBlock.PITCH, true), 3);
         motor(level, pitchDrive.south(), Direction.NORTH, 64);
         swivelLink(level, m, Direction.NORTH);
-        swivelLink(level, pitchDrive, Direction.EAST);
+        swivelLink(level, pitchDrive, Direction.UP);
         swivelLink(level, yawDrive, Direction.WEST);
         // клей: всё над подшипником (станок, пушка, привод наклона с мотором и линками)
         level.addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(level,
@@ -1087,7 +1089,7 @@ public final class DevScreenshots {
             {"fire_control_computer", "battery", "0"}, {"fire_control_computer", "computer_settings", "1"},
             {"yaw_controller", "aim_controllers", "0"}, {"radar_link", "network", "0"},
             {"radar_monitor", "radar_monitor", "0"}, {"iff_transponder", "transponder", "0"}, {"camera", "camera", "0"},
-            {"sight", "swivel_turret", "0"}, {"gun_rotator", "gun_rotator", "1"}, {"gun_drive", "gun_drive", "1"},
+            {"sight", "swivel_turret", "0"}, {"gun_bearing", "gun_bearing", "0"}, {"gun_drive", "gun_drive", "1"},
             {"flight_bridge", "flight_bridge", "0"}};
 
     private static void ponderTour(Minecraft mc) {

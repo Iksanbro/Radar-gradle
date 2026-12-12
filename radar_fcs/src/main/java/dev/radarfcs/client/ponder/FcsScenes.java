@@ -260,10 +260,9 @@ final class FcsScenes {
         s.idle(10);
         show(s, u.select().position(3, 2, 3), Direction.DOWN, 10);
         sayAt(s, 100, face(u, 3, 2, 3, Direction.WEST), true);                                    // 1 подшипник курса
-        show(s, u.select().fromTo(1, 1, 3, 1, 2, 3), Direction.DOWN, 3);
-        show(s, u.select().position(2, 2, 3), Direction.DOWN, 10);
-        Selection yawKin = u.select().position(1, 0, 3).add(u.select().fromTo(1, 1, 3, 1, 2, 3)).add(u.select().position(2, 2, 3));
-        sayAt(s, 110, face(u, 1, 1, 3, Direction.WEST), true);                                    // 2 привод курса через шестерню
+        show(s, u.select().fromTo(2, 1, 3, 2, 2, 3), Direction.DOWN, 10);
+        Selection yawKin = u.select().fromTo(2, 0, 3, 2, 2, 3);
+        sayAt(s, 120, face(u, 2, 2, 3, Direction.WEST), true);                                    // 2 привод курса вплотную к кольцу
         ElementLink<WorldSectionElement> top = s.world().showIndependentSection(
                 u.select().fromTo(2, 3, 3, 3, 3, 4).add(u.select().position(3, 4, 3)), Direction.DOWN);
         s.idle(10);
@@ -272,22 +271,22 @@ final class FcsScenes {
         s.world().showSectionAndMerge(u.select().position(3, 4, 2), Direction.SOUTH, top);
         s.idle(10);
         sayAt(s, 110, face(u, 3, 4, 2, Direction.NORTH), true);                                   // 4 подшипник наклона
-        s.world().showSectionAndMerge(u.select().fromTo(2, 4, 2, 2, 4, 4), Direction.DOWN, top);
+        s.world().showSectionAndMerge(u.select().fromTo(2, 4, 2, 2, 4, 3), Direction.DOWN, top);
         s.idle(10);
-        s.overlay().showControls(face(u, 2, 4, 3, Direction.WEST), Pointing.LEFT, 50).rightClick().whileSneaking();
-        sayAt(s, 120, face(u, 2, 4, 3, Direction.WEST), true);                                    // 5 привод наклона
+        s.overlay().showControls(face(u, 2, 4, 2, Direction.WEST), Pointing.LEFT, 50).rightClick().whileSneaking();
+        sayAt(s, 120, face(u, 2, 4, 2, Direction.WEST), true);                                    // 5 привод наклона
         ElementLink<WorldSectionElement> barrel = s.world().showIndependentSection(u.select().fromTo(3, 4, 1, 6, 4, 1), Direction.SOUTH);
         s.idle(10);
         s.world().showSectionAndMerge(u.select().position(4, 5, 1), Direction.DOWN, barrel);
         s.idle(10);
         sayAt(s, 120, face(u, 4, 5, 1, Direction.NORTH), true);                                   // 6 ствол и прицел
-        show(s, u.select().position(0, 1, 3), Direction.EAST, 3);
-        s.world().showSectionAndMerge(u.select().position(2, 5, 3), Direction.DOWN, top);
+        show(s, u.select().position(1, 2, 3), Direction.EAST, 3);
+        s.world().showSectionAndMerge(u.select().position(2, 5, 2), Direction.DOWN, top);
         s.world().showSectionAndMerge(u.select().position(4, 6, 1), Direction.DOWN, barrel);
         s.idle(10);
         sayAt(s, 110, u.vector().topOf(4, 6, 1), true);                                           // 7 орудийные линки
-        show(s, u.select().position(1, 1, 2), Direction.SOUTH, 10);
-        sayAt(s, 100, face(u, 1, 1, 2, Direction.UP), true);                                      // 8 радарный линк
+        show(s, u.select().position(2, 2, 2), Direction.SOUTH, 10);
+        sayAt(s, 100, face(u, 2, 2, 2, Direction.UP), true);                                      // 8 радарный линк
         s.world().setKineticSpeed(yawKin, 32);
         s.world().configureCenterOfRotation(top, u.vector().centerOf(3, 3, 3));
         s.world().configureCenterOfRotation(barrel, u.vector().centerOf(3, 4, 3));
@@ -333,6 +332,47 @@ final class FcsScenes {
         show(s, u.select().position(2, 1, 2), Direction.EAST, 3);
         show(s, u.select().position(4, 2, 3), Direction.WEST, 10);
         Vec3 link = face(u, 2, 2, 2, Direction.UP);
+        sayAt(s, 100, link, true);                                                                // 5 орудийные линки
+        s.overlay().showControls(link, Pointing.DOWN, 50).rightClick().whileSneaking();
+        sayAt(s, 110, link, true);                                                                // 6 настройки: имя
+        sayAt(s, 150, link, false);                                                               // 7 тип
+        sayAt(s, 120, link, false);                                                               // 8 автоприцеливание и стрельба
+        sayAt(s, 120, link, false);                                                               // 9 основная пушка
+        sayAt(s, 100, face(u, 3, 2, 2, Direction.WEST), true);                                    // 10 огонь станком, радарный линк
+        s.markAsFinished();
+    }
+
+    // ------------------------------------------------------------------ привод орудия с выходной шестернёй (Aeronautics)
+    static void gunDriveCog(SceneBuilder builder, SceneBuildingUtil u) {
+        CreateSceneBuilder s = new CreateSceneBuilder(builder);
+        s.title("gun_drive_cog", "");
+        s.configureBasePlate(0, 0, 7);
+        s.showBasePlate();
+        s.idle(10);
+        show(s, u.select().position(3, 2, 2), Direction.DOWN, 5);
+        show(s, u.select().fromTo(2, 4, 2, 6, 4, 2), Direction.DOWN, 10);
+        show(s, u.select().position(3, 1, 2), Direction.EAST, 5);
+        show(s, u.select().position(2, 1, 2), Direction.EAST, 10);
+        sayAt(s, 140, face(u, 2, 1, 2, Direction.WEST), true);                                    // 1 привод: вал насквозь, шестерня
+        show(s, u.select().fromTo(2, 2, 3, 3, 2, 4), Direction.NORTH, 10);
+        s.overlay().showControls(face(u, 2, 2, 3, Direction.UP), Pointing.DOWN, 50).rightClick().whileSneaking();
+        sayAt(s, 100, face(u, 2, 2, 3, Direction.WEST), true);                                    // 2 курс/наклон
+        Selection yaw = u.select().position(2, 0, 2).add(u.select().fromTo(2, 1, 2, 3, 1, 2));
+        Selection pitch = u.select().fromTo(2, 2, 3, 3, 2, 4);
+        s.world().setKineticSpeed(yaw, 64);
+        s.world().setKineticSpeed(pitch, 64);
+        ElementLink<WorldSectionElement> cannon = s.world().makeSectionIndependent(u.select().fromTo(2, 4, 2, 6, 4, 2));
+        s.world().configureCenterOfRotation(cannon, u.vector().centerOf(3, 4, 2));
+        s.world().rotateSection(cannon, 0, 30, 0, 30);
+        sayAt(s, 140, u.vector().topOf(4, 4, 2), true);                                           // 3 шестерни, обучение
+        s.overlay().showControls(face(u, 2, 1, 2, Direction.NORTH), Pointing.LEFT, 60).rightClick();
+        sayAt(s, 130, face(u, 2, 1, 2, Direction.NORTH), true);                                   // 4 пределы поворота
+        s.world().setKineticSpeed(yaw, 0);
+        s.world().setKineticSpeed(pitch, 0);
+        show(s, u.select().position(3, 2, 1), Direction.SOUTH, 3);
+        show(s, u.select().position(1, 1, 2), Direction.EAST, 3);
+        show(s, u.select().position(1, 2, 3), Direction.EAST, 10);
+        Vec3 link = face(u, 3, 2, 1, Direction.UP);
         sayAt(s, 100, link, true);                                                                // 5 орудийные линки
         s.overlay().showControls(link, Pointing.DOWN, 50).rightClick().whileSneaking();
         sayAt(s, 110, link, true);                                                                // 6 настройки: имя

@@ -31,7 +31,11 @@ public class GunDriveRenderer extends SafeBlockEntityRenderer<GunDriveBlockEntit
                         CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, be.getBlockState(), d), be, axis, shaft, light)
                         .renderInto(ms, solid);
             }
-            float cogAngle = KineticBlockEntityRenderer.getAngleForBe(cog, be.getBlockPos(), axis);
+            // в сценах Ponder выход привода никто не задаёт: шестерня крутится, как при полном выходе (навстречу валу)
+            float cogSpeed = cog.getSpeed();
+            if (cogSpeed == 0 && be.getLevel() != null && be.getLevel().getClass().getName().startsWith("net.createmod.ponder")) cogSpeed = -be.getSpeed();
+            float cogAngle = ((AnimationTickHolder.getRenderTime(be.getLevel()) * cogSpeed * 3f / 10
+                    + KineticBlockEntityRenderer.getRotationOffsetForPosition(cog, be.getBlockPos(), axis)) % 360) / 180 * (float) Math.PI;
             KineticBlockEntityRenderer.kineticRotationTransform(
                     CachedBuffers.partialFacingVertical(AllPartialModels.SHAFTLESS_COGWHEEL, be.getBlockState(), be.facing()), cog, axis, cogAngle, light)
                     .renderInto(ms, solid);

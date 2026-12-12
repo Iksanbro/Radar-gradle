@@ -384,10 +384,12 @@ _set('swivel_turret', 1,
      'A custom Sable gun is built on Gun Bearings (available with Create Aeronautics; Aeronautics Swivel Bearings work too). '
      'Yaw: a bearing facing up')
 _set('swivel_turret', 2,
-     'Подшипник крутит его встроенное кольцо-шестерня. Вращение подаёт привод орудия в режиме «курс» — через шестерню рядом. '
-     'Скорость и направление выхода привода задаёт вычислитель',
-     'The bearing is turned by its built-in cog ring. A Gun Drive in yaw mode feeds it through a cogwheel next to it; the '
-     'computer sets the drive output speed and direction')
+     'Подшипник крутит его встроенное кольцо-шестерня. Привод орудия в режиме «курс» ставится вплотную: его выходная '
+     'шестерня в зацеплении с кольцом, а вал питания проходит сквозь привод насквозь. Скорость и направление выхода задаёт '
+     'вычислитель',
+     'The bearing is turned by its built-in cog ring. Put a Gun Drive in yaw mode right next to it: the drive\'s output cog '
+     'meshes with the ring, and the power shaft passes straight through the drive. The computer sets the output speed and '
+     'direction')
 _set('swivel_turret', 3,
      'Поворотную часть выделите суперклеем. ПКМ пустой рукой по подшипнику собирает её на пластину подшипника (или он '
      'соберётся сам, когда закрутится кольцо)',
@@ -412,12 +414,12 @@ SCENES['gun_bearing'] = (('Подшипник орудия', 'Gun Bearing'), [
      'перелетает угол и не раскачивается. Есть только с Create Aeronautics',
      'The Gun Bearing works like the Create Aeronautics Swivel Bearing but damps inertia: the turning part does not '
      'overshoot or sway. Available only with Create Aeronautics'),
-    ('Его поворачивает встроенное кольцо-шестерня: малая шестерня вплотную сбоку или большая по диагонали (обычно её '
-     'крутит привод орудия). Закрутилось у несобранного подшипника — он соберётся сам; разобранный вручную — только '
-     'ПКМ',
-     'Its built-in cog ring turns it: a small cogwheel right beside it or a large one diagonally (usually driven by a Gun '
-     'Drive). If the ring starts turning before assembly, the bearing assembles itself; once disassembled by hand, only '
-     'right-click assembles it'),
+    ('Его поворачивает встроенное кольцо-шестерня: малая шестерня вплотную сбоку (или сам привод орудия — его выходная '
+     'шестерня) либо большая по диагонали. Закрутилось у несобранного подшипника — он соберётся сам; разобранный '
+     'вручную — только ПКМ',
+     'Its built-in cog ring turns it: a small cogwheel right beside it (or a Gun Drive itself — its output cog) or a large '
+     'one diagonally. If the ring starts turning before assembly, the bearing assembles itself; once disassembled by hand, '
+     'only right-click assembles it'),
     ('ПКМ пустой рукой — собрать постройку перед подшипником (правила клея) на его пластину; повторно или ПКМ по '
      'пластине — разобрать обратно в блоки. Перед подшипником пусто — одна пластина, на ней можно строить. Сломали '
      'пластину — ломается и подшипник',
@@ -540,6 +542,21 @@ SCENES['designator'] = (('Лазерный целеуказатель', 'Laser D
     ('Цель должна быть видна радарам сети монитора, иначе назначить её нельзя',
      'The target must be seen by the radars of the monitor network, otherwise it cannot be designated'),
 ])
+
+# ---------------------------------------------------------------- 1.5-beta: привод с выходной шестернёй (Aeronautics)
+_gd = SCENES['gun_drive'][1]
+SCENES['gun_drive_cog'] = (SCENES['gun_drive'][0], [
+    ('Привод орудия — как коробка передач: вал питания проходит сквозь него насквозь (дальше можно питать другие '
+     'механизмы), а выходная шестерня посередине крутится от −100 % до 100 % скорости вала. Выход задаёт вычислитель',
+     'The Gun Drive works like a gearbox: the power shaft passes straight through it (and can power other machines '
+     'further on), while the output cog in the middle turns at -100% to 100% of the shaft speed. The computer sets the output'),
+    _gd[1],
+    ('Шестерня привода крутит шестерню на валу станка, кольцо подшипника орудия или любые шестерни — вплотную или через '
+     'другие шестерни. Передаточное число и направление вычислитель выучивает сам',
+     'The drive cog turns a cogwheel on a mount shaft, a Gun Bearing ring or any gears — directly or through other '
+     'gears. The computer learns the ratio and direction by itself'),
+] + _gd[3:])
+
 
 def say_counts():
     src = open(SCENES_JAVA, encoding='utf-8').read()

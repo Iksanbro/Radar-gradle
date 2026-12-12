@@ -54,7 +54,9 @@ public final class FcsPonderPlugin implements PonderPlugin {
                 .addStoryBoard("camera", FcsScenes::camera, TAG);
         var gun = helper.forComponents(id(FcsRegistry.SIGHT.get()), id(FcsRegistry.GUN_LINK_ITEM.get()), id(FcsRegistry.GUN_DRIVE.get()));
         if (swivel) gun.addStoryBoard("swivel_turret", FcsScenes::swivelTurret, TAG);
-        gun.addStoryBoard("gun_drive", FcsScenes::gunDrive, TAG);
+        // с Aeronautics выход привода - шестерня (вал питания насквозь), без него - вал спереди
+        if (swivel) gun.addStoryBoard("gun_drive_cog", FcsScenes::gunDriveCog, TAG);
+        else gun.addStoryBoard("gun_drive", FcsScenes::gunDrive, TAG);
         if (swivel) {
             helper.forComponents(id(dev.radarfcs.block.GunBearings.ITEM.get()))
                     .addStoryBoard("gun_bearing", FcsScenes::gunBearing, TAG)
