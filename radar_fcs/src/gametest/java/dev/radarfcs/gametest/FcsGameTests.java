@@ -199,6 +199,35 @@ public class FcsGameTests {
         motor(h, mount.relative(side, 2), side.getOpposite(), rpm);
     }
 
+    /**
+     * Привод орудия, крутящий блок d+f (как раньше «привод в d выходом f»). Без Simulated - так и ставится (вход сзади,
+     * мотор в d-f остаётся). С Simulated выход привода - шестерня, вал проходит насквозь: в d - шестерня (ось f, её вал
+     * идёт в d+f), привод - рядом в d+side той же осью (шестерни в зацеплении), мотор rpm - за приводом; блок в d-f
+     * (старый мотор) убирается - иначе он крутил бы шестерню напрямую.
+     *
+     * @return где стоит привод
+     */
+    static BlockPos gunDrive(GameTestHelper h, BlockPos d, Direction f, boolean pitch, Direction side, int rpm) {
+        BlockState drive = FcsRegistry.GUN_DRIVE.get().defaultBlockState()
+                .setValue(com.simibubi.create.content.kinetics.base.DirectionalKineticBlock.FACING, f)
+                .setValue(dev.radarfcs.block.GunDriveBlock.PITCH, pitch);
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.setBlock(d, drive);
+            return d;
+        }
+        h.setBlock(d.relative(f.getOpposite()), Blocks.AIR.defaultBlockState());
+        h.setBlock(d, block("create:cogwheel").defaultBlockState().setValue(BlockStateProperties.AXIS, f.getAxis()));
+        BlockPos p = d.relative(side);
+        motor(h, p.relative(f.getOpposite()), f, rpm);
+        h.setBlock(p, drive);
+        return p;
+    }
+
+    /** Грань привода для линка: без Simulated - fallback (как раньше), с Simulated - грань, свободная от шестерни. */
+    static Direction driveLinkFace(Direction fallback, Direction side) {
+        return dev.radarfcs.compat.Mods.SIMULATED ? side : fallback;
+    }
+
     static void motor(GameTestHelper h, BlockPos rel, Direction facing, int rpm) {
         h.setBlock(rel, block("create:creative_motor").defaultBlockState().setValue(BlockStateProperties.FACING, facing));
         if (h.getLevel().getBlockEntity(h.absolutePos(rel))

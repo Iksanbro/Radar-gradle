@@ -50,6 +50,8 @@ public class TurretGameTests {
     @BeforeBatch(batch = "turret_parts") public static void b2(ServerLevel l) { FcsGameTests.direct(l); }
     @BeforeBatch(batch = "turret_bearing") public static void b3(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing") public static void a3(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "drive_cog") public static void bDc(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "drive_cog") public static void aDc(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_mount") public static void b9(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "turret_bearing_mount") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "turret_bearing_mount2") public static void b10(ServerLevel l) { FcsGameTests.direct(l); }
@@ -167,14 +169,12 @@ public class TurretGameTests {
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, mount, Direction.EAST, 4, 64);
         // контроллеры наводки -> приводы орудия (моторы на тех же валах остаются)
-        h.setBlock(mount.below(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.UP).setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(mount.south(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+        BlockPos yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos pitchDrive = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
         UUID gun = UUID.randomUUID();
         gunLink(h, mount, Direction.NORTH, gun);
-        gunLink(h, mount.below(), Direction.WEST, gun);
-        gunLink(h, mount.south(), Direction.EAST, gun);
+        gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         // цель сбоку и выше: нужен и поворот, и подъём ствола
@@ -212,14 +212,12 @@ public class TurretGameTests {
         floor(h);
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, mount, Direction.EAST, 4, 64);
-        h.setBlock(mount.below(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.UP).setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(mount.south(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+        BlockPos yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos pitchDrive = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
         UUID gun = UUID.randomUUID();
         GunLinkBlockEntity l1 = gunLink(h, mount, Direction.NORTH, gun);
-        GunLinkBlockEntity l2 = gunLink(h, mount.below(), Direction.WEST, gun);
-        gunLink(h, mount.south(), Direction.EAST, gun);
+        GunLinkBlockEntity l2 = gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         var target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 40.5), 0, 0));
@@ -291,15 +289,13 @@ public class TurretGameTests {
         BlockPos other = new BlockPos(10, 1, 24), mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, other, Direction.EAST, 4, 64);
         autocannon(h, mount, Direction.EAST, 4, 64);
-        h.setBlock(mount.below(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.UP).setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(mount.south(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+        BlockPos yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos pitchDrive = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
         UUID gun = UUID.randomUUID();
         gunLink(h, other, Direction.NORTH, gun);
         GunLinkBlockEntity onMain = gunLink(h, mount, Direction.NORTH, gun);
-        gunLink(h, mount.below(), Direction.WEST, gun);
-        gunLink(h, mount.south(), Direction.EAST, gun);
+        gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         onMain.saveSettings(new dev.radarfcs.fcs.GunSettings(dev.radarfcs.fcs.GunSettings.Type.AUTOCANNON, true, true, "", 0, h.absolutePos(mount)));
@@ -433,27 +429,23 @@ public class TurretGameTests {
             return;
         }
         floor(h);
-        BlockPos fcsPos = new BlockPos(6, 1, 22), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(), yawDrive = yawCog.below(),
-                pitchDrive = new BlockPos(10, 5, 28);
-        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+        // привод курса - вплотную к подшипнику: его выходная шестерня в зацеплении с кольцом
+        BlockPos fcsPos = new BlockPos(6, 1, 22), yaw = new BlockPos(10, 3, 30), yawDrive = yaw.east();
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 256);
         h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
         h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
         var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
         for (int x = 8; x <= 12; x++) for (int z = 27; z <= 32; z++) h.setBlock(new BlockPos(x, 4, z), casing);
-        // три станка в ряд: вал наклона проходит станки насквозь - один привод наклона на все
+        // три станка в ряд: вал наклона проходит станки насквозь - один привод наклона на все (шестерня на валу станков)
         List<BlockPos> mounts = List.of(new BlockPos(10, 5, 29), new BlockPos(10, 5, 30), new BlockPos(10, 5, 31));
         for (BlockPos mp : mounts) FcsGameTests.autocannonBare(h, mp, Direction.EAST, 3, 512);
-        h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH)
-                .setValue(GunDriveBlock.PITCH, true));
-        FcsGameTests.motor(h, pitchDrive.north(), Direction.SOUTH, 64);
+        BlockPos pitchDrive = FcsGameTests.gunDrive(h, new BlockPos(10, 5, 28), Direction.SOUTH, true, Direction.EAST, 64);
         for (BlockPos p : List.of(yawDrive, yaw, pitchDrive)) FcsGameTests.CREATED.add(h.absolutePos(p));
         for (BlockPos p : mounts) FcsGameTests.CREATED.add(h.absolutePos(p));
         UUID gun = UUID.randomUUID();
         for (BlockPos mp : mounts) gunLink(h, mp, Direction.WEST, gun);
-        gunLink(h, pitchDrive, Direction.WEST, gun);
+        gunLink(h, pitchDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         gunLink(h, yawDrive, Direction.EAST, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
@@ -970,23 +962,20 @@ public class TurretGameTests {
             return;
         }
         floor(h);
-        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(), yawDrive = yawCog.below(),
-                pitch = new BlockPos(10, 6, 30), pitchCog = pitch.east(), pitchDrive = pitchCog.south(), sight = new BlockPos(11, 7, 29);
-        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+        // приводы - вплотную к подшипникам: выходная шестерня привода в зацеплении с кольцом; моторы 256 об/мин (полный ход)
+        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawDrive = yaw.east(),
+                pitch = new BlockPos(10, 6, 30), pitchDrive = pitch.east(), sight = new BlockPos(11, 7, 29);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 256);
         h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
         h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
         var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
         h.setBlock(yaw.above(), casing);
         h.setBlock(yaw.above(2), casing);
         h.setBlock(pitch, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
-        h.setBlock(pitchCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
         h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH)
                 .setValue(GunDriveBlock.PITCH, true));
-        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 64);
+        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 256);
         for (int i = 0; i < 8; i++) h.setBlock(pitch.north().east(i), Blocks.STONE.defaultBlockState());
         h.setBlock(sight, FcsRegistry.SIGHT.get().defaultBlockState().setValue(SightBlock.FACING, Direction.EAST));
         for (BlockPos p : List.of(yawDrive, yaw, pitch, pitchDrive, sight)) FcsGameTests.CREATED.add(h.absolutePos(p));
@@ -997,7 +986,7 @@ public class TurretGameTests {
         FireControlBlockEntity be = fcsBare(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         link(h, yawDrive, Direction.SOUTH, fcsPos);
-        // клей: площадка с подшипником наклона, его шестернёй, приводом и мотором; ствол с прицелом и линком
+        // клей: площадка с подшипником наклона, его приводом и мотором; ствол с прицелом и линком
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(pitch.north());
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
                 new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 4, a.getZ() + 3)));
@@ -1071,11 +1060,11 @@ public class TurretGameTests {
     }
 
     /**
-     * То же, но привод курса крутит шестерню у кольца через вал, а привод наклона - большую шестерню по диагонали от
-     * кольца (как на видео игрока): привод должен узнать кольцо подшипника и за этими блоками.
+     * То же, но привод курса крутит кольцо через промежуточную шестерню, а привод наклона - большую шестерню по
+     * диагонали от кольца (как на видео игрока): привод должен узнать кольцо подшипника и за этими шестернями.
      */
     @GameTest(template = ARENA, batch = "turret_bearing_mount2", timeoutTicks = 900)
-    public static void gunBearingTurretThroughShaftAndLargeCog(GameTestHelper h) {
+    public static void gunBearingTurretThroughIdlerAndLargeCog(GameTestHelper h) {
         bearingMountTurret(h, true);
     }
 
@@ -1085,26 +1074,26 @@ public class TurretGameTests {
             return;
         }
         floor(h);
+        // прямо: выходные шестерни приводов в зацеплении с кольцами подшипников. Цепочкой (как на видео игрока): курс -
+        // через промежуточную шестерню, наклон - большой шестернёй по диагонали между кольцом и шестерней привода
         BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(),
-                yawDrive = chain ? yawCog.below(2) : yawCog.below(), pitch = new BlockPos(10, 6, 30),
-                pitchCog = chain ? pitch.east().above() : pitch.east(), pitchDrive = pitchCog.south(), mount = pitch.north(2);
-        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+                yawDrive = chain ? yaw.east(2) : yaw.east(), pitch = new BlockPos(10, 6, 30),
+                pitchCog = pitch.east().above(), pitchDrive = chain ? pitch.east(2) : pitch.east(), mount = pitch.north(2);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 256);
         h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
-        if (chain) h.setBlock(yawCog.below(), FcsGameTests.block("create:shaft").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
-        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
+        if (chain) h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
                 .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
         h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
         var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
         h.setBlock(yaw.above(), casing);
         h.setBlock(yaw.above(2), casing);
         h.setBlock(pitch, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
-        h.setBlock(pitchCog, FcsGameTests.block(chain ? "create:large_cogwheel" : "create:cogwheel").defaultBlockState()
+        if (chain) h.setBlock(pitchCog, FcsGameTests.block("create:large_cogwheel").defaultBlockState()
                 .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
         h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH)
                 .setValue(GunDriveBlock.PITCH, true));
-        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 64);
+        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 256);
         // перед подшипником наклона - корпус, за ним станок, ствол на восток: наклон поворачивает его вверх-вниз
         // (станок вплотную к подшипнику сцепился бы входом наклона с валом насквозь)
         h.setBlock(pitch.north(), casing);
@@ -1117,10 +1106,10 @@ public class TurretGameTests {
         FireControlBlockEntity be = fcsBare(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         link(h, yawDrive, Direction.SOUTH, fcsPos);
-        // клей раздельно: площадка курса (подшипник наклона, его шестерня, привод, мотор) и часть наклона (станок, пушка, линк)
+        // клей раздельно: площадка курса (подшипник наклона, шестерни, привод, мотор) и часть наклона (станок, пушка, линк)
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(mount.west());
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
-                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 5, a.getZ() + 3)));
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 3, a.getY() + 5, a.getZ() + 3)));
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
                 new net.minecraft.world.phys.AABB(b.getX(), b.getY(), b.getZ(), b.getX() + 6, b.getY() + 3, b.getZ() + 2)));
         var husk = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(32.5, 11, 40.5), 0, 0));
@@ -1173,7 +1162,7 @@ public class TurretGameTests {
                         dr.pitch() ? "P" : "Y", dr.output(), dr.rate(), dr.signFlips()));
                 for (var gb : dev.radarfcs.block.GunBearingBlockEntity.active()) sb.append(String.format(java.util.Locale.ROOT, " {%s ring %.2f a %.2f}",
                         gb.facing(), gb.ringSpeed(), gb.angle()));
-                FcsMod.LOG.info("[radar_fcs test] bearing_mount{} t {} status {} target {} err {}{}", chain ? " (shaft, large cog)" : "", t, m.status, m.targetName,
+                FcsMod.LOG.info("[radar_fcs test] bearing_mount{} t {} status {} target {} err {}{}", chain ? " (idler cog, large cog)" : "", t, m.status, m.targetName,
                         String.format(java.util.Locale.ROOT, "%.2f", m.aimError), sb);
             }
             // через 40 тиков после прыжка (доворот) - ведёт цель
@@ -1184,17 +1173,219 @@ public class TurretGameTests {
             if (t < 880) return;
             // нужный ход курса с 200 тика: облёт 0.6°/тик и три прыжка по 120°/180° - около 700°; мотание - много больше
             FcsMod.LOG.info("[radar_fcs test] bearing_mount{}: on target {} of {} ticks, worst err {}, yaw travel since t200 {} deg",
-                    chain ? " (shaft, large cog)" : "", onTarget[0], samples[0], String.format(java.util.Locale.ROOT, "%.1f", worst[0]),
+                    chain ? " (idler cog, large cog)" : "", onTarget[0], samples[0], String.format(java.util.Locale.ROOT, "%.1f", worst[0]),
                     String.format(java.util.Locale.ROOT, "%.1f", travel[0]));
             if (!husk.getUUID().toString().equals(m.targetId)) throw new GameTestAssertException("gun is not on the husk: " + m.targetName);
             if (onTarget[0] < samples[0] * 0.8) throw new GameTestAssertException("turret not on target: " + onTarget[0] + " of "
                     + samples[0] + " ticks within 2 deg, worst " + worst[0] + ", status " + m.status);
             if (travel[0] > 1200) throw new GameTestAssertException("yaw swings: " + travel[0] + " deg since t200");
-            // частые поправки не должны сломать вал между приводом курса и шестернёй («мерцание» Create)
-            if (chain && !h.getLevel().getBlockState(h.absolutePos(yawCog.below())).is(FcsGameTests.block("create:shaft"))) {
-                throw new GameTestAssertException("shaft between the yaw drive and the cog is broken");
+            // частые поправки не должны сломать промежуточную шестерню курса («мерцание» Create; шестерня наклона - на
+            // площадке курса, в плоте: наклон без неё и не навёлся бы)
+            if (chain && !h.getLevel().getBlockState(h.absolutePos(yawCog)).is(FcsGameTests.block("create:cogwheel"))) {
+                throw new GameTestAssertException("the idler cog between the yaw drive and the bearing ring is broken");
             }
             h.succeed();
+        });
+    }
+
+    // ---- замер предельной устойчивой скорости орудия на подшипниках (только явно: -PfcsTests=speedsweep) ----
+
+    private static double sweepDefault = Double.NaN;
+
+    /** Предел скорости подшипника для пакета замера (v < 0 - вернуть прежний). */
+    private static void sweepSpeed(double v) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) return;
+        if (Double.isNaN(sweepDefault)) sweepDefault = dev.radarfcs.block.GunBearingBlockEntity.maxDegPerTick;
+        dev.radarfcs.block.GunBearingBlockEntity.maxDegPerTick = v < 0 ? sweepDefault : v;
+    }
+
+    @BeforeBatch(batch = "speed_sweep_10") public static void sweepB10(ServerLevel l) { FcsGameTests.direct(l); sweepSpeed(10); }
+    @AfterBatch(batch = "speed_sweep_10") public static void sweepA10(ServerLevel l) { FcsGameTests.cleanup(l); sweepSpeed(-1); }
+    @GameTest(template = ARENA, batch = "speed_sweep_10", timeoutTicks = 1100)
+    public static void bearingSpeedSweep10(GameTestHelper h) { speedSweep(h, 10); }
+    @BeforeBatch(batch = "speed_sweep_15") public static void sweepB15(ServerLevel l) { FcsGameTests.direct(l); sweepSpeed(15); }
+    @AfterBatch(batch = "speed_sweep_15") public static void sweepA15(ServerLevel l) { FcsGameTests.cleanup(l); sweepSpeed(-1); }
+    @GameTest(template = ARENA, batch = "speed_sweep_15", timeoutTicks = 1100)
+    public static void bearingSpeedSweep15(GameTestHelper h) { speedSweep(h, 15); }
+    @BeforeBatch(batch = "speed_sweep_20") public static void sweepB20(ServerLevel l) { FcsGameTests.direct(l); sweepSpeed(20); }
+    @AfterBatch(batch = "speed_sweep_20") public static void sweepA20(ServerLevel l) { FcsGameTests.cleanup(l); sweepSpeed(-1); }
+    @GameTest(template = ARENA, batch = "speed_sweep_20", timeoutTicks = 1100)
+    public static void bearingSpeedSweep20(GameTestHelper h) { speedSweep(h, 20); }
+    @BeforeBatch(batch = "speed_sweep_30") public static void sweepB30(ServerLevel l) { FcsGameTests.direct(l); sweepSpeed(30); }
+    @AfterBatch(batch = "speed_sweep_30") public static void sweepA30(ServerLevel l) { FcsGameTests.cleanup(l); sweepSpeed(-1); }
+    @GameTest(template = ARENA, batch = "speed_sweep_30", timeoutTicks = 1100)
+    public static void bearingSpeedSweep30(GameTestHelper h) { speedSweep(h, 30); }
+
+    /**
+     * Замер: турель (подшипник курса, на нём подшипник наклона со станком CBC), моторы приводов 256 об/мин - полный
+     * выход привода = предельная скорость подшипника v. Цель облетает орудие 1.5°/тик и прыгает на другую сторону
+     * каждые 150 тиков. Пишет в журнал: время доворота после прыжков, перелёт, долю тиков слежения в пределах 1°,
+     * наибольшую скорость курса, смены направления курса на доворотах. Падает только если орудие не держит цель.
+     */
+    private static void speedSweep(GameTestHelper h, double v) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED || !System.getProperty("radar_fcs.tests", "").toLowerCase(java.util.Locale.ROOT).contains("speedsweep")) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawDrive = yaw.east(),
+                pitch = new BlockPos(10, 6, 30), pitchDrive = pitch.east(), mount = pitch.north(2);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 256);
+        h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
+                .setValue(GunDriveBlock.PITCH, false));
+        h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
+        h.setBlock(yaw.above(), casing);
+        h.setBlock(yaw.above(2), casing);
+        h.setBlock(pitch, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
+        h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH)
+                .setValue(GunDriveBlock.PITCH, true));
+        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 256);
+        h.setBlock(pitch.north(), casing);
+        FcsGameTests.autocannonBare(h, mount, Direction.EAST, 3, 512);
+        for (BlockPos p : List.of(yawDrive, yaw, pitch, pitchDrive, mount)) FcsGameTests.CREATED.add(h.absolutePos(p));
+        UUID gun = UUID.randomUUID();
+        gunLink(h, mount, Direction.WEST, gun);
+        gunLink(h, yawDrive, Direction.EAST, gun);
+        gunLink(h, pitchDrive, Direction.UP, gun);
+        FireControlBlockEntity be = fcsBare(h, fcsPos);
+        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        link(h, yawDrive, Direction.SOUTH, fcsPos);
+        BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(mount.west());
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 5, a.getZ() + 3)));
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(b.getX(), b.getY(), b.getZ(), b.getX() + 6, b.getY() + 3, b.getZ() + 2)));
+        var husk = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(32.5, 11, 40.5), 0, 0));
+        husk.setInvulnerable(true);
+        husk.setNoGravity(true);
+        Vec3 center = h.absoluteVec(new Vec3(10.5, 8, 30.5));
+        double[] jumps = {30, 190, 340, 120, 260, 60};
+        double[] ang = {30};
+        double[] lastYaw = {Double.NaN}, lastRate = {0}, maxRate = {0};
+        // по прыжку: время доворота (до 1° на 10 тиков), перелёт (наибольшая ошибка после первого входа в 1°), смены направления курса
+        java.util.List<String> jumpsLog = new java.util.ArrayList<>();
+        int[] settle = {-1}, inside = {0}, reversals = {0}, track = {0}, trackOk = {0}, trackOk2 = {0}, start = {-1};
+        double[] overshoot = {0};
+        boolean[] entered = {false};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            boolean jump = t >= 200 && (t - 200) % 150 == 0;
+            if (jump) ang[0] = jumps[((t - 200) / 150) % jumps.length];
+            else if (t > 200) ang[0] += 1.5;
+            double rad = Math.toRadians(ang[0]);
+            husk.setPos(center.x + 22 * Math.cos(rad), center.y + 4 + 3 * Math.sin(t * 0.03), center.z + 22 * Math.sin(rad));
+            husk.setDeltaMovement(Vec3.ZERO);
+            if (t == 2) {
+                for (BlockPos r : List.of(pitch, yaw)) {
+                    if (h.getLevel().getBlockEntity(h.absolutePos(r)) instanceof dev.radarfcs.block.GunBearingBlockEntity g) {
+                        g.assembleNow();
+                        SableTestSupport.trackId(h.getLevel(), g.subLevel());
+                    }
+                }
+                be.requestDiscover();
+                return;
+            }
+            if (t == 6) {
+                for (var e : h.getLevel().getEntitiesOfClass(com.simibubi.create.content.contraptions.glue.SuperGlueEntity.class,
+                        new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) e.discard();
+                return;
+            }
+            if (t < 20) return;
+            MountState m = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
+            if (m == null || m.turret == null) return;
+            double yawAngle = Double.NaN;
+            if (h.getLevel().getBlockEntity(h.absolutePos(yaw)) instanceof dev.radarfcs.block.GunBearingBlockEntity g) yawAngle = g.angle();
+            if (!Double.isNaN(lastYaw[0]) && !Double.isNaN(yawAngle)) {
+                double rate = dev.radarfcs.core.Aim.wrap180(yawAngle - lastYaw[0]);
+                if (t >= 200) maxRate[0] = Math.max(maxRate[0], Math.abs(rate));
+                if (t >= 200 && start[0] < 0 && Math.abs(rate) > 0.5) start[0] = (t - 200) % 150;
+                if (t >= 200 && Math.abs(rate) > 0.3 && Math.abs(lastRate[0]) > 0.3 && Math.signum(rate) != Math.signum(lastRate[0]) && settle[0] < 0) reversals[0]++;
+                if (Math.abs(rate) > 0.3) lastRate[0] = rate;
+            }
+            lastYaw[0] = yawAngle;
+            if (t < 200) return;
+            int since = (t - 200) % 150;
+            double err = m.aimError;
+            if (since == 0) {
+                settle[0] = -1;
+                inside[0] = 0;
+                overshoot[0] = 0;
+                entered[0] = false;
+                reversals[0] = 0;
+                start[0] = -1;
+            }
+            if (!Double.isNaN(err)) {
+                if (err < 1 && since >= 5) {
+                    entered[0] = true;
+                    if (++inside[0] >= 10 && settle[0] < 0) settle[0] = since - 9;
+                } else if (err >= 1) {
+                    inside[0] = 0;
+                    if (entered[0] && settle[0] < 0) overshoot[0] = Math.max(overshoot[0], err);
+                }
+                if (since >= 60) {
+                    track[0]++;
+                    if (err < 1) trackOk[0]++;
+                    if (err < 2) trackOk2[0]++;
+                }
+            }
+            if (since == 149) jumpsLog.add(String.format(java.util.Locale.ROOT, "[start %d, settle %d, overshoot %.1f, reversals %d]",
+                    start[0], settle[0], overshoot[0], reversals[0]));
+            if (t < 1048) return;
+            FcsMod.LOG.info("[radar_fcs test] speed_sweep v {} deg/tick: jumps {}; tracking within 1 deg {} of {}, within 2 deg {}; max yaw rate {} deg/tick; status {}",
+                    v, jumpsLog, trackOk[0], track[0], trackOk2[0], String.format(java.util.Locale.ROOT, "%.2f", maxRate[0]), m.status);
+            h.succeed();
+        });
+    }
+
+    /**
+     * Привод с выходной шестернёй (при Simulated): мотор 256 об/мин -> привод (вал вверх насквозь) -> вал выше крутится
+     * со скоростью входа; шестерня рядом с приводом - вход x выход (с обратным знаком, как у шестерён). Выход меняется
+     * каждый тик - вал насквозь при этом не проходит через ноль («мерцание» Create у него 0), шестерня - да.
+     */
+    @GameTest(template = ARENA, batch = "drive_cog", timeoutTicks = 200)
+    public static void gunDriveShaftPassesThroughCogOutputs(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        floor(h);
+        BlockPos drive = new BlockPos(5, 2, 5);
+        FcsGameTests.motor(h, drive.below(), Direction.UP, 256);
+        h.setBlock(drive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
+                .setValue(GunDriveBlock.PITCH, false));
+        h.setBlock(drive.above(), FcsGameTests.block("create:shaft").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        h.setBlock(drive.above(2), FcsGameTests.block("create:shaft").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        h.setBlock(drive.east(), FcsGameTests.block("create:cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
+        float[] outs = {0.5f, -0.25f, 1f, 0.1f, 0f, -1f, 0.75f};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            var level = h.getLevel();
+            if (!(level.getBlockEntity(h.absolutePos(drive)) instanceof dev.radarfcs.block.GunDriveBlockEntity d)
+                    || !(level.getBlockEntity(h.absolutePos(drive.above(2))) instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity shaft)
+                    || !(level.getBlockEntity(h.absolutePos(drive.east())) instanceof com.simibubi.create.content.kinetics.base.KineticBlockEntity cog)) {
+                throw new GameTestAssertException("blocks missing at t" + t);
+            }
+            if (t < 10) return;
+            if (d.outputCog() == null) throw new GameTestAssertException("drive has no output cog");
+            // выход меняется каждый тик (команда держится 2 тика)
+            float out = t < 160 ? outs[(t / 4) % outs.length] * (t % 2 == 0 ? 1 : 0.9f) : 0.5f;
+            d.command(out);
+            if (t % 20 == 0) FcsMod.LOG.info("[radar_fcs test] drive_cog t {}: out {} shaft {} rpm (flicker {}), cog {} rpm, drive input {}",
+                    t, d.output(), shaft.getSpeed(), shaft.getFlickerScore(), cog.getSpeed(), d.inputRpm());
+            if (Math.abs(Math.abs(shaft.getSpeed()) - 256) > 0.01) throw new GameTestAssertException("shaft beyond the drive turns at "
+                    + shaft.getSpeed() + " rpm instead of 256 (t" + t + ", out " + d.output() + ")");
+            if (shaft.getFlickerScore() > 0) throw new GameTestAssertException("shaft beyond the drive passed through zero: flicker "
+                    + shaft.getFlickerScore() + " at t" + t);
+            if (t >= 170) {
+                float want = 256 * 0.5f;
+                if (Math.abs(Math.abs(cog.getSpeed()) - want) > 0.5) throw new GameTestAssertException("cog next to the drive turns at "
+                        + cog.getSpeed() + " rpm, want " + want);
+                h.succeed();
+            }
         });
     }
 
@@ -1205,23 +1396,20 @@ public class TurretGameTests {
             return;
         }
         floor(h);
-        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawCog = yaw.east(), yawDrive = yawCog.below(),
-                pitch = new BlockPos(10, 6, 30), pitchCog = pitch.east(), pitchDrive = pitchCog.south(), sight = new BlockPos(11, 7, 29);
-        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 64);
+        // приводы - вплотную к подшипникам: выходная шестерня привода в зацеплении с кольцом; моторы 256 об/мин (полный ход)
+        BlockPos fcsPos = new BlockPos(6, 1, 26), yaw = new BlockPos(10, 3, 30), yawDrive = yaw.east(),
+                pitch = new BlockPos(10, 6, 30), pitchDrive = pitch.east(), sight = new BlockPos(11, 7, 29);
+        FcsGameTests.motor(h, yawDrive.below(), Direction.UP, 256);
         h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(yawCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Y));
         h.setBlock(yaw, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
         var casing = FcsGameTests.block("create:andesite_casing").defaultBlockState();
         h.setBlock(yaw.above(), casing);
         h.setBlock(yaw.above(2), casing);
         h.setBlock(pitch, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
-        h.setBlock(pitchCog, FcsGameTests.block("create:cogwheel").defaultBlockState()
-                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z));
         h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH)
                 .setValue(GunDriveBlock.PITCH, true));
-        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 64);
+        FcsGameTests.motor(h, pitchDrive.south(), Direction.NORTH, 256);
         for (int i = 0; i < 8; i++) h.setBlock(pitch.north().east(i), Blocks.STONE.defaultBlockState());
         h.setBlock(sight, FcsRegistry.SIGHT.get().defaultBlockState().setValue(SightBlock.FACING, Direction.EAST));
         for (BlockPos p : List.of(yawDrive, yaw, pitch, pitchDrive, sight)) FcsGameTests.CREATED.add(h.absolutePos(p));
@@ -1232,7 +1420,7 @@ public class TurretGameTests {
         FireControlBlockEntity be = fcsBare(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
         link(h, yawDrive, Direction.SOUTH, fcsPos);
-        // клей: площадка с подшипником наклона, его шестернёй, приводом и мотором; ствол с прицелом и линком
+        // клей: площадка с подшипником наклона, его приводом и мотором; ствол с прицелом и линком
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(pitch.north());
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
                 new net.minecraft.world.phys.AABB(a.getX(), a.getY(), a.getZ(), a.getX() + 2, a.getY() + 4, a.getZ() + 3)));
@@ -1279,7 +1467,7 @@ public class TurretGameTests {
                     return;
                 }
                 // разобрано: блоки курса в мире на своих местах, ствол на подшипнике наклона (он теперь в мире)
-                for (BlockPos r : List.of(yaw.above(), yaw.above(2), pitchCog, pitchDrive)) {
+                for (BlockPos r : List.of(yaw.above(), yaw.above(2), pitchDrive)) {
                     if (level.getBlockState(h.absolutePos(r)).isAir()) throw new GameTestAssertException("block lost on disassembly at " + r);
                 }
                 if (!(level.getBlockEntity(h.absolutePos(pitch)) instanceof dev.radarfcs.block.GunBearingBlockEntity pg) || !pg.assembled()

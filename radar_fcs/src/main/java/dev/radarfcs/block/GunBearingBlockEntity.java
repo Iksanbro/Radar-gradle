@@ -42,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Подшипник орудия - поворотный подшипник Create Aeronautics, но сервопривод гасит инерцию. Как у Aeronautics:
  * встроенное кольцо-шестерня (вторая кинетика блока через ExtraKinetics Simulated: зацепляется с шестернями рядом, без
- * нагрузки), угол накручивается от скорости кольца (convertToAngular, не быстрее предела подшипника Aeronautics),
+ * нагрузки), угол накручивается от скорости кольца: 256 об/мин - предельная устойчивая скорость {@link #maxDegPerTick}
+ * (меньше - пропорционально; не быстрее предела подшипника Aeronautics),
  * секвенсорный редуктор поворачивает на заданный угол; кольцо закрутилось у несобранного - сборка; ПКМ - собрать или
  * разобрать; режимы блокировки (всегда / без сигнала / с сигналом / никогда) - без блокировки поворотная часть
  * свободна (только трение); при включении блокировки угол берётся текущий. Поворотная часть - на шарнире Sable, мотор
@@ -59,6 +60,15 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     static final double FRICTION = 0.3;
     /** Насколько угол может уйти вперёд фактического, градусов: дальше - часть упёрлась, кольцо проскальзывает. */
     private static final double MAX_LEAD = 10;
+    /** Скорость кольца, которой соответствует предельная скорость поворота, об/мин (предел Create). */
+    public static final double FULL_RPM = 256;
+    /**
+     * Скорость поворота при {@link #FULL_RPM} на кольце, градусов/тик (15 - 300°/с) - наибольшая, при которой орудие на
+     * подшипниках держит цель без потери точности (замер `bearingSpeedSweep*`, турель со станком CBC, летающая цель с
+     * прыжками: 12-15°/тик - 99-100% тиков в пределах 1°, 16-17 - 93-97%, 20 - 90%, 30 - 56-68% и довороты до 100 тиков);
+     * меньше - пропорционально. Поле, а не константа - только для замера в игровых тестах.
+     */
+    public static double maxDegPerTick = 15;
 
     /** Режим блокировки (панель сбоку): заблокирован - сервопривод держит угол, нет - часть крутится свободно. */
     public enum LockMode implements INamedIconOptions {
@@ -263,7 +273,9 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     /** Поворот за тик, градусов вокруг FACING: от кольца (не быстрее предела), с пределом секвенсорного редуктора. */
     public double degPerTick() {
         float max = maxSpeed();
-        double d = convertToAngular(Math.max(-max, Math.min(max, cog.getSpeed())));
+        float rpm = Math.max(-max, Math.min(max, cog.getSpeed()));
+        // секвенсорный редуктор отмеряет угол вала - на его команду подшипник поворачивается как кольцо (90° - на 90°)
+        double d = sequencedAngleLimit >= 0 ? convertToAngular(rpm) : rpm / FULL_RPM * maxDegPerTick;
         if (facing().getAxisDirection() == Direction.AxisDirection.NEGATIVE) d = -d;
         if (sequencedAngleLimit >= 0) d = Math.max(-sequencedAngleLimit, Math.min(sequencedAngleLimit, d));
         return d;

@@ -159,17 +159,15 @@ public class LimitGameTests {
         floor(h);
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, mount, Direction.EAST, 4, 64);
-        h.setBlock(mount.below(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.UP).setValue(GunDriveBlock.PITCH, false));
-        h.setBlock(mount.south(), FcsRegistry.GUN_DRIVE.get().defaultBlockState()
-                .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+        BlockPos yawDrivePos = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos pitchDrivePos = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
         UUID gun = UUID.randomUUID();
         TurretGameTests.gunLink(h, mount, Direction.NORTH, gun);
-        TurretGameTests.gunLink(h, mount.below(), Direction.WEST, gun);
-        TurretGameTests.gunLink(h, mount.south(), Direction.EAST, gun);
+        TurretGameTests.gunLink(h, yawDrivePos, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        TurretGameTests.gunLink(h, pitchDrivePos, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.dropStatic = false);
-        if (!(h.getLevel().getBlockEntity(h.absolutePos(mount.below())) instanceof GunDriveBlockEntity yawDrive))
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(yawDrivePos)) instanceof GunDriveBlockEntity yawDrive))
             throw new GameTestAssertException("no yaw drive");
         yawDrive.limits.set(30, 20);                                             // ряд 0 - влево, 1 - вправо
         var target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 46.5), 0, 0));

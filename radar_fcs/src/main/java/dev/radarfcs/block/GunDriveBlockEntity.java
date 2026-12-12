@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveGoggleInformation {
     public static final int HOLD_TICKS = 2;
-    private float output;
+    protected float output;
     private long commandUntil = Long.MIN_VALUE / 2;
     /** Выученный отклик орудия на выход привода (знак и величина передаточного числа). */
     private final dev.radarfcs.core.DriveResponse response = new dev.radarfcs.core.DriveResponse();
@@ -184,21 +184,38 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         }
         flicker += FLICKER_COST;
         lastChange = now;
+        changeOutput(q);
+    }
+
+    /** Сменить выход и перестроить кинетику за приводом (здесь - вал выхода спереди: отсоединить и подсоединить заново). */
+    protected void changeOutput(float q) {
         detachKinetics();
         output = q;
         attachKinetics();
         sendData();
     }
 
+    /** Встроенная выходная шестерня (привод с Simulated) или null - выход валом спереди. */
+    @org.jetbrains.annotations.Nullable
+    public com.simibubi.create.content.kinetics.base.KineticBlockEntity outputCog() {
+        return null;
+    }
+
     /**
      * Выход привода крутит кольцо подшипника (орудия или Aeronautics) - прямо, через шестерню у кольца (малую вплотную
      * сбоку или большую по диагонали) или через прямые валы до неё. Create ломает блок за частыми поправками, только когда
      * вращение приходит в него, а он уже крутится от другого источника (станок CBC на двух приводах); в такой цепочке
-     * источник один - вал и шестерня целы и при «мерцании» в тысячу (тест `gunBearingTurretThroughShaftAndLargeCog`).
+     * источник один - вал и шестерня целы и при «мерцании» в тысячу (тест `gunBearingTurretThroughIdlerAndLargeCog`; с Aeronautics выход - шестерня привода, см. `GunDriveCogBlockEntity`).
      */
     private boolean feedsBearing(long now) {
         if (now - bearingCheck < 40 || level == null) return feedsBearing;
         bearingCheck = now;
+        feedsBearing = outputFeedsBearing();
+        return feedsBearing;
+    }
+
+    /** Выход крутит кольцо подшипника (см. {@link #feedsBearing}); переопределяет привод с выходной шестернёй. */
+    protected boolean outputFeedsBearing() {
         BlockPos out = worldPosition.relative(facing());
         // прямые валы вдоль выхода
         for (int i = 0; i < 8 && level.isLoaded(out) && isShaft(level.getBlockState(out)); i++) out = out.relative(facing());
@@ -219,7 +236,6 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
                 }
             }
         }
-        feedsBearing = f;
         return f;
     }
 
@@ -244,7 +260,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
                 || st.getBlock() instanceof com.simibubi.create.content.kinetics.base.AbstractEncasedShaftBlock;
     }
 
-    private boolean isBearing(BlockPos p) {
+    protected boolean isBearing(BlockPos p) {
         if (level == null || !level.isLoaded(p)) return false;
         var be = level.getBlockEntity(p);
         // по имени класса: класс подшипника орудия без Simulated не загружается

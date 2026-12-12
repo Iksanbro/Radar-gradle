@@ -91,8 +91,11 @@ public final class FcsRegistry {
     public static final DeferredBlock<dev.radarfcs.block.GunLinkBlock> GUN_LINK = BLOCKS.register("gun_link",
             () -> new dev.radarfcs.block.GunLinkBlock(metal(MapColor.COLOR_ORANGE, 1.5f).noOcclusion().lightLevel(s -> 4)));
 
+    /** Привод орудия: при Simulated - вал насквозь и выходная шестерня, иначе - вход сзади, выход валом спереди. */
     public static final DeferredBlock<dev.radarfcs.block.GunDriveBlock> GUN_DRIVE = BLOCKS.register("gun_drive",
-            () -> new dev.radarfcs.block.GunDriveBlock(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion()));
+            () -> dev.radarfcs.compat.Mods.SIMULATED
+                    ? dev.radarfcs.compat.sim.SimGunDrives.block(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion())
+                    : new dev.radarfcs.block.GunDriveBlock(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion()));
 
     public static final DeferredItem<BlockItem> FIRE_CONTROL_ITEM = ITEMS.registerSimpleBlockItem(FIRE_CONTROL);
     public static final DeferredItem<dev.radarfcs.item.CameraItem> CAMERA_ITEM = ITEMS.register("camera",
@@ -147,7 +150,9 @@ public final class FcsRegistry {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.GunDriveBlockEntity>> GUN_DRIVE_BE =
             BLOCK_ENTITIES.register("gun_drive", () -> BlockEntityType.Builder.of(
-                    (pos, state) -> new dev.radarfcs.block.GunDriveBlockEntity(FcsRegistry.GUN_DRIVE_BE.get(), pos, state),
+                    (pos, state) -> dev.radarfcs.compat.Mods.SIMULATED
+                            ? dev.radarfcs.compat.sim.SimGunDrives.blockEntity(FcsRegistry.GUN_DRIVE_BE.get(), pos, state)
+                            : new dev.radarfcs.block.GunDriveBlockEntity(FcsRegistry.GUN_DRIVE_BE.get(), pos, state),
                     GUN_DRIVE.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.SightBlockEntity>> SIGHT_BE =
             BLOCK_ENTITIES.register("sight",

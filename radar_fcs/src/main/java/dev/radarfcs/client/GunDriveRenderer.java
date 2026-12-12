@@ -12,13 +12,31 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 
-/** Валы привода орудия: каждый полувал крутится со своей скоростью (выход = вход x выход привода). */
+/**
+ * Привод орудия: с выходной шестернёй (Simulated) - вал насквозь со скоростью входа и шестерня со скоростью выхода;
+ * без неё - два полувала, каждый со своей скоростью (выход = вход x выход привода).
+ */
 public class GunDriveRenderer extends SafeBlockEntityRenderer<GunDriveBlockEntity> {
     public GunDriveRenderer(BlockEntityRendererProvider.Context ctx) {}
 
     @Override
     protected void renderSafe(GunDriveBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
         Direction.Axis axis = be.facing().getAxis();
+        com.simibubi.create.content.kinetics.base.KineticBlockEntity cog = be.outputCog();
+        if (cog != null) {
+            var solid = buffer.getBuffer(RenderType.solid());
+            float shaft = KineticBlockEntityRenderer.getAngleForBe(be, be.getBlockPos(), axis);
+            for (Direction d : new Direction[]{be.facing(), be.facing().getOpposite()}) {
+                KineticBlockEntityRenderer.kineticRotationTransform(
+                        CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, be.getBlockState(), d), be, axis, shaft, light)
+                        .renderInto(ms, solid);
+            }
+            float cogAngle = KineticBlockEntityRenderer.getAngleForBe(cog, be.getBlockPos(), axis);
+            KineticBlockEntityRenderer.kineticRotationTransform(
+                    CachedBuffers.partialFacingVertical(AllPartialModels.SHAFTLESS_COGWHEEL, be.getBlockState(), be.facing()), cog, axis, cogAngle, light)
+                    .renderInto(ms, solid);
+            return;
+        }
         float time = AnimationTickHolder.getRenderTime(be.getLevel());
         float offset = KineticBlockEntityRenderer.getRotationOffsetForPosition(be, be.getBlockPos(), axis);
         for (Direction d : new Direction[]{be.facing(), be.facing().getOpposite()}) {
