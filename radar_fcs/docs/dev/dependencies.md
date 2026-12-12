@@ -132,6 +132,15 @@
   `RotationPropagatorMixin` её не видят как шестерню); уровень, состояние, сохранение, синхронизацию ведёт их
   `KineticBlockEntityMixin`, тик - сам блок. `SimAssemblyHelper.assembleFromSingleBlock(level, подшипник, перед ним,
   false, false)` / `disassembleSubLevel(level, под-уровень, пластина, подшипник, Rotation.NONE, true)`.
+  С `shouldConnectExtraKinetics()` = true основная кинетика и вторая - соседи друг другу; передаточное число между
+  ними - из их `propagateRotationTo` (в обе стороны согласованно: r и 1/r, иначе Create перезапишет скорость или
+  сломает блок). `ExtraBlockPos` не переопределяет `equals` - он равен позиции блока: `detachKinetics` второй кинетики
+  сбрасывает и сеть основной (соседи с `source` = позиция блока). Сбросить только сторону второй кинетики - её
+  `removeSource()` + `attachKinetics()` и `RotationPropagator.propagateMissingSource` (private, рефлексией) для её
+  соседей из `getConnectedNeighbours` с источником в блоке (привод орудия с выходной шестернёй, п. 101 `features.md`).
+- **Create «мерцание»** (`flickerTally`, +5 за переход скорости через ноль, -1/тик): блок ломается при > 128 только в
+  `propagateNewSource`, когда вращение приходит в блок, уже крутящийся от другого источника; в цепочке с одним
+  источником (привод -> вал -> шестерня) не ломается и при 1100.
 - **Sable переписывает `BlockGetter.clip`** (`mixin.clip_overwrite.BlockGetterMixin`, `@Overwrite` - действует на
   любой `BlockGetter`). Для `Level`: начало и конец луча переводятся в мир **по отдельности** (каждый - только если
   лежит в плоте), ванильный обход по миру, затем клип по каждой постройке на пути в координатах её плота; точка

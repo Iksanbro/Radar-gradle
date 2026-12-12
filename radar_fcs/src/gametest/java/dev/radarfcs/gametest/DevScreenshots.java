@@ -529,14 +529,15 @@ public final class DevScreenshots {
             public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
                 g.fill(0, 0, width, height, 0xFF3A4450);
                 var items = new net.minecraft.world.item.ItemStack[]{new net.minecraft.world.item.ItemStack(FcsRegistry.CAMERA_ITEM.get()),
-                        new net.minecraft.world.item.ItemStack(FcsRegistry.DESIGNATOR_CAMERA_ITEM.get())};
+                        new net.minecraft.world.item.ItemStack(FcsRegistry.DESIGNATOR_CAMERA_ITEM.get()),
+                        new net.minecraft.world.item.ItemStack(FcsRegistry.GUN_DRIVE.get())};
                 for (int i = 0; i < items.length; i++) {
                     g.pose().pushPose();
-                    g.pose().translate(width / 2f - 150 + i * 170, height / 2f - 70, 0);
+                    g.pose().translate(width / 2f - 235 + i * 170, height / 2f - 70, 0);
                     g.pose().scale(8, 8, 8);
                     g.renderItem(items[i], 0, 0);
                     g.pose().popPose();
-                    g.drawCenteredString(font, items[i].getHoverName(), (int) (width / 2f - 86 + i * 170), height / 2 + 70, 0xFFFFFF);
+                    g.drawCenteredString(font, items[i].getHoverName(), (int) (width / 2f - 171 + i * 170), height / 2 + 70, 0xFFFFFF);
                 }
             }
         });

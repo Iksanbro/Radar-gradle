@@ -227,8 +227,9 @@ public class SettingsGameTests {
             husk.setPos(start.x, start.y, start.z + off);
             husk.setDeltaMovement(Vec3.ZERO);
             MountState m = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
-            if (t % 20 == 0 && m != null) FcsMod.LOG.info("[radar_fcs test] stopped_target t {} status {} target {} rounds {}", t, m.status,
-                    m.targetName, rounds);
+            if (t % 20 == 0 && m != null) FcsMod.LOG.info("[radar_fcs test] stopped_target t {} status {} target {} err {} miss {} tol {} rounds {}", t, m.status,
+                    m.targetName, String.format(java.util.Locale.ROOT, "%.3f", m.aimError), String.format(java.util.Locale.ROOT, "%.6f", m.predictedMiss),
+                    String.format(java.util.Locale.ROOT, "%.3f", m.tolerance) + " hold " + m.holdReason, rounds);
             if (t == 110) {                                      // хаск стоит 60 тиков; пушка заряжается
                 FcsGameTests.loadBigCannon(h, MOUNT, dir, 2);
                 loadedAt[0] = t;

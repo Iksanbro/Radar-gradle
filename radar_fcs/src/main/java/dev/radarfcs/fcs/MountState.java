@@ -55,6 +55,8 @@ public final class MountState implements ShotObserver.Listener {
     @Nullable public String targetName;
     public double hintPitch = Double.NaN;
     public double aimError = Double.NaN, tolerance = Double.NaN, distance = Double.NaN, flightTicks = Double.NaN;
+    /** Почему наводка не считается законченной (промах, молодой трек, манёвр) - для отчёта и тестов; null - на цели. */
+    public String holdReason;
     /** Расчётный промах выстрела из фактического положения ствола, блоков; tolerance - допустимый промах. */
     public double predictedMiss = Double.NaN;
     /** Тик (с долей) сближения в расчёте промаха: доля близко к 0 или 1 - встреча на границе тика. */

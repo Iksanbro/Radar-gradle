@@ -25,7 +25,7 @@ CBC Enchanced Shells (тепловая головка и программиру�
 - `docs/dev/features.md` — все требования пользователя и история функций по версиям (≈560 строк);
 - `docs/dev/dependencies.md` — проверенные особенности API CBC, CBC-AT, Neo Warfare, Create Radars, Sable;
 - `docs/dev/test-status.md` — что покрыто игровыми тестами и какие комбинации модов проверены;
-- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96; 1.4, вылет подшипника при переносе пластины - п. 97; 1.5-beta, отзыв игрока - п. 98; подшипник на собранной постройке - п. 99; турель на подшипниках с валом и большой шестернёй - п. 100).
+- `docs/dev/task-docking.md` — задача стыковочного контроллера (сделано в 1.1-Test/1.2-Test, вошло в 1.1, итог — `features.md` п. 43-72; носы ракет и версия 1.2 - п. 73-87; 1.3.1 - п. 88; 1.3.2 - п. 89; 1.3.3 - п. 90; 1.3.4 - п. 91; 1.3.5 - п. 92; выпуск 1.3.1 (ES 1.5.1+) - п. 93, поверхность удара вместо правила 80° - п. 94, вкладки и камера-целеуказатель - п. 95; 1.4, оптимизация - п. 96; 1.4, вылет подшипника при переносе пластины - п. 97; 1.5-beta, отзыв игрока - п. 98; подшипник на собранной постройке - п. 99; турель на подшипниках с валом и большой шестернёй - п. 100; привод с выходной шестернёй, скорость подшипника, чёрная камера, целеуказатель без блоков - п. 101).
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.
 
@@ -156,12 +156,24 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   источником (привод -> вал -> шестерня -> кольцо) вал цел и при 1100. `GunDriveBlockEntity.apply`: выход не в кольцо
   подшипника (`feedsBearing` - по имени класса, без загрузки класса подшипника; кольцо - сам подшипник, малая шестерня
   вплотную, большая по диагонали, в том числе за прямыми валами `isShaft`, шестерня в Create - тоже наследник вала) -
-  мелкие поправки не чаще раза в 5 тиков и пока израсходовано меньше половины запаса «мерцания» 100 (остановка - 120);
+  мелкие поправки (в ту же сторону, с места, разворот на малом ходу; остановка - сразу) не чаще раза в 5 тиков и пока израсходовано меньше половины запаса «мерцания» 100 (остановка - 120);
   запас кончился, а нужно назад или вдвое медленнее - остановка (иначе привод оставался на полном ходу и орудие мотало);
   `holdTicks` - сколько продержится выход, `Turret.drive` рассчитывает команду на это время. В кольцо подшипника -
   поправки сразу (подшипнику нужны частые поправки). Тесты `gunBearingTurretWithCbcMount`,
-  `gunBearingTurretThroughShaftAndLargeCog` (видео игрока: станок CBC на подшипнике наклона, курс через вал, наклон
-  большой шестернёй, летающая цель; до правки - 7500° хода курса и ошибка до 177°).
+  `gunBearingTurretThroughIdlerAndLargeCog` (видео игрока: станок CBC на подшипнике наклона, курс через промежуточную
+  шестерню, наклон большой шестернёй, летающая цель; до правки - 7500° хода курса и ошибка до 177°).
+  С Aeronautics привод - `compat/sim/GunDriveCogBlock(Entity)` (регистрация - `SimGunDrives`, выбор в `FcsRegistry`):
+  вал питания насквозь (`getRotationSpeedModifier` = 1), выход - шестерня `OutputCog` (`ExtraKinetics`, `ExtraBlockPos`,
+  ось - FACING; `propagateRotationTo` = выход и 1/выход); смена выхода (`changeOutput`) перестраивает только сторону
+  шестерни: `ExtraBlockPos` равен позиции привода (`equals` не переопределён), поэтому `detachKinetics` шестерни
+  сбросил бы и вал - сброс соседей шестерни рефлексией `RotationPropagator.getConnectedNeighbours`/`propagateMissingSource`
+  (`resetCogSide`). Станок CBC за приводом - обход сети от шестерни (`outputFeedsBearing`). Без Aeronautics - прежний
+  `GunDriveBlockEntity` (вход сзади, выход спереди). Рендер - `GunDriveRenderer` (вал насквозь + `SHAFTLESS_COGWHEEL`;
+  в Ponder шестерня крутится как при полном выходе), модели `gun_drive_{yaw,pitch}` - плиты сверху/снизу и 4 стойки,
+  середина открыта. Тесты: `gunDriveShaftPassesThroughCogOutputs`, хелпер `FcsGameTests.gunDrive` (шестерня на месте
+  старого привода, привод рядом), Ponder `gun_drive_cog`. Скорость подшипника орудия: `GunBearingBlockEntity.degPerTick` =
+  об/мин / 256 x `maxDegPerTick` (15°/тик - замер `bearingSpeedSweep*`, только `-PfcsTests=speedsweep`); секвенсорный
+  редуктор - по `convertToAngular`.
   Подшипник орудия (только с Aeronautics,
   регистрация `block/GunBearings`) - повтор поворотного подшипника Aeronautics через API Simulated (`compileOnly`):
   `block/GunBearingBlock(Entity)` (кольцо `ExtraKinetics` с `ExtraBlockPos`, блокировка `LockMode`, ПКМ - собрать/разобрать;
@@ -183,11 +195,8 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   `targetable`: без клея, рамок, предметов; по кораблю - точка: `Aim.shipPoint` (блок плота) -> `RadarMonitorBlockEntity.localPoint`/
   `localDesignationPoint` -> `FireControlBlockEntity.designationPoint` -> `TargetSensor.aimAt` (трек корабля по точке:
   `SableCompat.pointToWorld` + `pointVelocity`), ракеты - `NetworkTargets.Target.shipPoint` -> `NoseData.lockPoint` ->
-  `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). По обычному блоку - точка на земле: `Aim.ground` (грань +
-  0.05, не барьер) -> `RadarMonitorBlockEntity.designatePoint` (`localGround`, `localDesignationId`) -> id
-  `TargetSensor.pointId` («point:x,y,z») -> `FireControlBlockEntity.designation`, `NetworkTargets` (ракеты); сенсор ведёт
-  её неподвижным треком `observePoint` (EXTERNAL, имя - блок и координаты), фильтр своих целей пушки её не отсеивает;
-  тесты `laserDesignatorDesignatesBlock`, `networkNoseFliesToDesignatedBlock`. Камера: курсор в воздухе - наводка по
+  `RocketGuidance.resolve`; тесты `DesignatorShipGameTests`). ЛКМ по обычному блоку или в небо - снять назначение
+  (назначение блока было в 1.5-beta и убрано по просьбе автора). Камера: курсор в воздухе - наводка по
   направлению взгляда (`FcsControl.aimsAtAir`). Камера-целеуказатель - `block/DesignatorCameraBlock` (наследник
   `CameraBlock`, тот же `CameraBlockEntity`/`CAMERA_BE`, `designator()`): `manualAim` = null, огня нет;
   `CameraPayloads.Designate` (ЛКМ / колесо из `CameraClient.designatorClicks`) -> `CameraBlockEntity.designate` - луч

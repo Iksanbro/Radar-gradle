@@ -426,12 +426,13 @@ public final class FcsControl {
         boolean onTarget = missDist <= allowed || (!big && m.triggerOn && missDist <= allowed + 0.5 * margin);
         // молодой трек или резкий манёвр: оценка движения ненадёжна - наводимся, но не стреляем.
         // Снаряд-цель с точной физикой ведётся с первого замера; ракете - пара тиков на оценку разгона.
+        m.holdReason = onTarget ? null : "miss";
         if (target.path != null) {
             boolean exactPath = target.munition == ProjectileType.SHELL;
-            if (target.observedSpan() < (exactPath ? 1 : 3)) onTarget = false;
+            if (target.observedSpan() < (exactPath ? 1 : 3)) { onTarget = false; m.holdReason = "young track"; }
         } else {
-            if (target.observedSpan() < FcsConfig.FIRE_MIN_TRACK.get()) onTarget = false;
-            if (target.residual > Math.max(Track.MANEUVER_RESIDUAL, target.hitRadius * 0.25)) onTarget = false;
+            if (target.observedSpan() < FcsConfig.FIRE_MIN_TRACK.get()) { onTarget = false; m.holdReason = "young track"; }
+            if (target.residual > Math.max(Track.MANEUVER_RESIDUAL, target.hitRadius * 0.25)) { onTarget = false; m.holdReason = "maneuver"; }
         }
         // без вращения на нужном валу станок не довернуть: не стреляем, даже если цель случайно на линии огня
         boolean aligned = onTarget && !outOfArc && !noPower;

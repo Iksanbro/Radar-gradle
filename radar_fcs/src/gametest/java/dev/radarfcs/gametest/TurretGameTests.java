@@ -503,8 +503,8 @@ public class TurretGameTests {
             for (var dr : drives) flips += dr.signFlips();
             if (t % 20 == 0) {
                 StringBuilder sb = new StringBuilder();
-                for (var dr : drives) sb.append(String.format(java.util.Locale.ROOT, " [%s out %.2f gain %.4f flips %d]",
-                        dr.pitch() ? "P" : "Y", dr.output(), dr.gain(), dr.signFlips()));
+                for (var dr : drives) sb.append(String.format(java.util.Locale.ROOT, " [%s out %.2f gain %.4f flips %d hold %d blk %s%s]",
+                        dr.pitch() ? "P" : "Y", dr.output(), dr.gain(), dr.signFlips(), dr.holdTicks(), dr.blocked(1) ? "+" : "", dr.blocked(-1) ? "-" : ""));
                 for (var gb : dev.radarfcs.block.GunBearingBlockEntity.active()) sb.append(String.format(java.util.Locale.ROOT,
                         " {angle %.1f target %.1f}", gb.angle(), gb.target()));
                 FcsMod.LOG.info("[radar_fcs test] three_mounts t {} status {} target {} pitch {} mounts {} err {}{}", t, m.status,
