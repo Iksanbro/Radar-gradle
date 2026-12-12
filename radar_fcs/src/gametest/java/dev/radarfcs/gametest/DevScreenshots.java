@@ -411,7 +411,7 @@ public final class DevScreenshots {
         cam(level, w.offset(3, 2, 1), Direction.SOUTH, -40f, 25f);
         cam(level, w.offset(5, 3, 1).below(), Direction.DOWN, 30f, 35f);
         cam(level, w.offset(5, 0, 2), Direction.UP, -20f, -20f);
-        // камеры-целеуказатели (оливковые, зелёная линза)
+        // камеры-целеуказатели (чёрные, зелёная линза)
         cam(level, w.offset(1, 0, 1), Direction.SOUTH, Float.NaN, 0, FcsRegistry.DESIGNATOR_CAMERA.get());
         cam(level, w.offset(3, 0, 1), Direction.SOUTH, 35f, 20f, FcsRegistry.DESIGNATOR_CAMERA.get());
     }

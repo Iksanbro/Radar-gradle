@@ -529,17 +529,16 @@ SCENES['designator'] = (('Лазерный целеуказатель', 'Laser D
      'the reticle'),
     ('ЛКМ при прицеливании — цель под перекрестием (моб, снаряд, корабль Sable) назначается на этом мониторе, как ПКМ по '
      'её отметке на экране: вычислители сети ведут её вне очереди. По кораблю пушки и ракеты бьют в блок, в который '
-     'ткнули; обычный блок — точка на земле, по которой бьют пушки. Луч на миг краснеет',
+     'ткнули. Луч на миг краснеет',
      'Left-click while aiming designates the target under the reticle (mob, projectile, Sable ship) on that monitor, like '
      'right-clicking its blip: the network computers engage it first. On a ship, guns and rockets aim at the block you '
-     'pointed at; an ordinary block becomes a ground point they fire at. The beam flashes red'),
-    ('ЛКМ в небо (или Shift+ПКМ в воздух) — снять назначение. Нажатие колеса мыши — исключить цель под перекрестием '
-     'из огня вычислителей сети (повторно — вернуть)',
-     'Left-click the sky (or Shift+right-click the air) to clear the designation. Press the mouse wheel to exclude the '
-     'target under the reticle from the network computers\' fire (again to return it)'),
-    ('Цель должна быть видна радарам сети монитора, иначе назначить её нельзя (точке на земле радар не нужен)',
-     'A target must be seen by the radars of the monitor network, otherwise it cannot be designated (a ground point needs '
-     'no radar)'),
+     'pointed at. The beam flashes red'),
+    ('ЛКМ по твёрдому блоку или в воздух (или Shift+ПКМ в воздух) — снять назначение. Нажатие колеса мыши — исключить '
+     'цель под перекрестием из огня вычислителей сети (повторно — вернуть)',
+     'Left-click a solid block or the air (or Shift+right-click the air) to clear the designation. Press the mouse wheel '
+     'to exclude the target under the reticle from the network computers\' fire (again to return it)'),
+    ('Цель должна быть видна радарам сети монитора, иначе назначить её нельзя',
+     'The target must be seen by the radars of the monitor network, otherwise it cannot be designated'),
 ])
 
 def say_counts():

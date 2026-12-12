@@ -208,9 +208,7 @@ public final class FcsControl {
             EngageSettings all = fcs.effectiveSettings();
             EngageSettings ms = all.forMount(m.pos.asLong());
             boolean ownTargets = all.mountTargets.containsKey(m.pos.asLong());
-            // назначенная точка на земле - не тип цели, а приказ: её бьют все пушки
-            pool.removeIf(t -> !(t.id.equals(designated) && TargetSensor.isPoint(t.id))
-                    && (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
+            pool.removeIf(t -> (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
                     && !ms.enabled(EngageSettings.Category.of(t)));
             cands = TargetPicker.order(pool, pivot, ms, m.pick, now, FcsConfig.TARGET_SWITCH_RATIO.get(), designated);
         }

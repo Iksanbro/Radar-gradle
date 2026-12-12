@@ -255,9 +255,6 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
                     designationPoint = m.localDesignationPoint(now);
                     return d.toString();
                 }
-                // точка на земле (целеуказатель по блоку) - цель-точка
-                String g = m.localDesignationId(now);
-                if (g != null) return g;
             }
         }
         for (BlockPos p : crMonitors) {
