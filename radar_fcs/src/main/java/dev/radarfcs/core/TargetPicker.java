@@ -21,6 +21,23 @@ public final class TargetPicker {
         public int shotsAtCurrent;
         /** Цели, от которых ушли по правилу переключения: id -> тик ухода. */
         final Map<String, Long> left = new HashMap<>();
+        /**
+         * Цели, по которым орудие сделало «сброс после N выстрелов»: id -> тик. Цель остаётся целью, но в своей группе
+         * приоритета (уровень типа) - последней; понижённые раньше - первыми из понижённых (по кругу).
+         */
+        final Map<String, Long> demoted = new HashMap<>();
+
+        /** Орудие отстреляло свои N выстрелов по цели: уйти с неё, она - последняя в своей группе. */
+        public void demote(String id, long now) {
+            demoted.remove(id);
+            demoted.put(id, now);
+            if (id.equals(currentId)) {
+                currentId = null;
+                shotsAtCurrent = 0;
+            }
+        }
+
+        public boolean isDemoted(String id) { return demoted.containsKey(id); }
 
         /** Цель сменилась: счётчики правила заново. */
         public void acquire(String id, long now) {
@@ -35,11 +52,18 @@ public final class TargetPicker {
             shotsAtCurrent = 0;
         }
 
+        /** Забыть понижения (сохранение настроек вычислителя). */
+        public void clearDemoted() {
+            demoted.clear();
+        }
+
         public boolean wasLeft(String id) { return left.containsKey(id); }
     }
 
     /** Сколько помнить цели, от которых ушли по правилу, тиков. */
     static final long LEFT_MEMORY = 600;
+    /** Сколько помнить понижение цели после «сброса после N выстрелов», тиков (дальше - снова наравне). */
+    static final long DEMOTE_MEMORY = 1200;
 
     private TargetPicker() {}
 
@@ -52,8 +76,10 @@ public final class TargetPicker {
     public static List<Track> order(List<Track> cands, Vec pivot, EngageSettings s, State st, long now,
                                     double switchRatio, String designated) {
         st.left.values().removeIf(t -> now - t > LEFT_MEMORY);
+        st.demoted.values().removeIf(t -> now - t > DEMOTE_MEMORY || t > now);
         Track cur = null;
         for (Track t : cands) if (t.id.equals(st.currentId)) cur = t;
+        if (cur != null && st.demoted.containsKey(cur.id)) cur = null;          // понижённую не удерживать
 
         // правило переключения: уйти с текущей, если есть другая цель
         if (cur != null && cands.size() > 1 && switchDue(cur, s, st, now)) {
@@ -82,6 +108,9 @@ public final class TargetPicker {
                 out.add(0, cur);
             }
         }
+        // сброс после N выстрелов: понижённые - последними в своей группе приоритета (после остальных целей того же
+        // уровня, но выше целей более низкого уровня); среди понижённых - понижённые раньше первыми
+        if (!st.demoted.isEmpty()) out = demote(out, s, st);
         // назначенная с монитора - вне очереди
         if (designated != null) {
             for (int i = 0; i < out.size(); i++) {
@@ -92,6 +121,27 @@ public final class TargetPicker {
             }
         }
         return out;
+    }
+
+    static List<Track> demote(List<Track> out, EngageSettings s, State st) {
+        List<Track> dem = new ArrayList<>();
+        for (Track t : out) if (st.demoted.containsKey(t.id)) dem.add(t);
+        if (dem.isEmpty()) return out;
+        dem.sort(Comparator.comparingLong(t -> st.demoted.get(t.id)));
+        List<Track> res = new ArrayList<>(out);
+        res.removeAll(dem);
+        for (Track d : dem) {
+            // перед первой целью более низкого уровня (оставленные по правилу переключения - в хвосте - не в счёт)
+            int lvl = s.level(d), at = res.size();
+            for (int i = 0; i < res.size(); i++) {
+                if (s.level(res.get(i)) < lvl && !st.left.containsKey(res.get(i).id)) {
+                    at = i;
+                    break;
+                }
+            }
+            res.add(at, d);
+        }
+        return res;
     }
 
     /** Сработало ли правило переключения по текущей цели. */

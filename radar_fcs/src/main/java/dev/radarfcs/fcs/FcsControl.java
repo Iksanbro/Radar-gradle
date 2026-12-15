@@ -204,7 +204,7 @@ public final class FcsControl {
             cands = List.of(pt);
         } else {
             List<Track> pool = new ArrayList<>(active);
-            pool.removeIf(t -> fcs.isDropped(t.id) || gunDropped(fcs, m, t.id) || onOwnShip(t, m.ownShips));
+            pool.removeIf(t -> onOwnShip(t, m.ownShips));
             // свои цели пушки: разрешённые типы и уровни. Белый список - в обход типов. Назначенная вручную (монитор,
             // целеуказатель) - в обход общих типов вычислителя, но пушке со своими целями - только разрешённого ей типа
             EngageSettings all = fcs.effectiveSettings();
@@ -626,7 +626,7 @@ public final class FcsControl {
                     ? fcs.mountState(m.turret.leader) : m;
             if (gun != m && gun.lastSharedShot == now) return;      // залп станков орудия в одном тике - один выстрел
             gun.lastSharedShot = now;
-            fcs.onShotAt(gun, m.targetId);
+            fcs.onShotAt(gun, m.targetId, now);
         }
     }
 
@@ -755,12 +755,6 @@ public final class FcsControl {
             }
         }
         return false;
-    }
-
-    /** Орудие уже сделало по цели N выстрелов (сброс после N выстрелов). */
-    private static boolean gunDropped(FireControlBlockEntity fcs, MountState m, String id) {
-        MountState gun = m.turret != null && m.turret.leader != null ? fcs.mountState(m.turret.leader) : m;
-        return (gun != null ? gun : m).dropped.contains(id);
     }
 
     /** id цели ручного наведения с камеры. */

@@ -282,6 +282,12 @@ public class SolverTest {
         if (!ok) { failures++; System.out.println("  FAIL"); }
     }
 
+    private static String ids(List<Track> l) {
+        StringBuilder b = new StringBuilder();
+        for (Track t : l) b.append(t.id);
+        return b.toString();
+    }
+
     /** Выбор цели по настройкам вычислителя: уровни типов, режимы приоритета, удержание, переключение. */
     static void targetPicker() {
         int before = failures;
@@ -365,6 +371,27 @@ public class SolverTest {
         a.lastMovingTick = a.lastTick - s.staticTicks;
         expect("on stop: stopped", first(all, pivot, s, st, 100), "B");
         s.switchMode = EngageSettings.SwitchMode.NONE;
+
+        // сброс после N выстрелов: цель не исчезает, а становится последней в своей группе приоритета (уровень типа);
+        // цели более низкого уровня ниже неё; понижённые - по кругу (понижённая раньше - первой)
+        s.level[EngageSettings.Category.MOBS.ordinal()] = 3;
+        s.level[EngageSettings.Category.SHIPS.ordinal()] = 1;
+        st = new TargetPicker.State();
+        st.acquire("A", 0);
+        st.demote("A", 10);
+        expect("demoted: next in its group", ids(TargetPicker.order(all, pivot, s, st, 20, 0.85, null)), "BAC");
+        st.acquire("B", 20);
+        st.demote("B", 30);
+        expect("both demoted: round robin above lower group", ids(TargetPicker.order(all, pivot, s, st, 40, 0.85, null)), "ABC");
+        st.demote("A", 50);
+        expect("demoted again: goes behind", ids(TargetPicker.order(all, pivot, s, st, 60, 0.85, null)), "BAC");
+        st = new TargetPicker.State();
+        st.acquire("A", 0);
+        st.demote("A", 10);
+        expect("single target: back to it", first(List.of(a), pivot, s, st, 20), "A");
+        st.clearDemoted();
+        expect("settings saved: demotion forgotten", ids(TargetPicker.order(all, pivot, s, st, 30, 0.85, null)), "ABC");
+        s.level[EngageSettings.Category.MOBS.ordinal()] = 1;
 
         // назначенная с монитора - вне очереди
         if (!"C".equals(TargetPicker.order(all, pivot, s, new TargetPicker.State(), 100, 0.85, "C").get(0).id)) {

@@ -86,7 +86,6 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     private boolean assembleWanted = true;
     /** Выстрелы всех пушек по каждой цели и цели, сброшенные после заданного числа выстрелов. */
     private final Map<String, Integer> shotsAt = new java.util.HashMap<>();
-    private final Set<String> dropped = new HashSet<>();
     /** Мониторы сети: с них назначение цели, на них - отметки целей под огнём; мониторы Create Radars - выбор цели. */
     private final List<BlockPos> linkedMonitors = new ArrayList<>();
     private final List<BlockPos> crMonitors = new ArrayList<>();
@@ -233,16 +232,12 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
                     if (m.targetId != null && (m.status == Status.FIRE || m.status == Status.AIMING || m.status == Status.NO_AMMO
                             || m.status == Status.PAUSE)) engaged.add(m.targetId);
                 }
-                sensor.sense(level, live, context(level), now, sensorSettings(), t -> dropped.contains(t.id) || excl.contains(t.id), des,
+                sensor.sense(level, live, context(level), now, sensorSettings(), t -> excl.contains(t.id), des,
                         engaged);
-                // цели, которых больше нет, - из учёта выстрелов и сброса
+                // цели, которых больше нет, - из учёта выстрелов
                 if (now % 100 == 0) {
                     shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
-                    dropped.removeIf(id -> sensor.get(id) == null);
-                    for (MountState m : mounts.values()) {
-                        m.shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
-                        m.dropped.removeIf(id -> sensor.get(id) == null);
-                    }
+                    for (MountState m : mounts.values()) m.shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
                 }
             }
             List<MountState> order = new ArrayList<>(mounts.size());
@@ -680,8 +675,10 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         }
         settings = next;
         effective = null;
-        dropped.clear();
-        for (MountState m : mounts.values()) m.dropped.clear();
+        for (MountState m : mounts.values()) {                           // понижения «сброса после N выстрелов» - заново
+            m.pick.clearDemoted();
+            m.shotsAt.clear();
+        }
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.msg.settings_saved").withStyle(ChatFormatting.GREEN), true);
@@ -728,24 +725,17 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     }
 
     /**
-     * Выстрел орудия этого вычислителя по цели: учёт для сброса после N выстрелов. Счёт у каждого орудия свой: орудие
-     * после N своих выстрелов цель больше не берёт; цель сброшена для вычислителя, когда её сбросили все орудия.
-     * Раньше счёт был общий - при нескольких пушках каждая успевала выстрелить один раз.
+     * Выстрел орудия этого вычислителя по цели: учёт для «сброса после N выстрелов». Счёт у каждого орудия свой: сделав
+     * свои N выстрелов, орудие уходит на следующую цель, а эта остаётся целью, но у орудия - последней в своей группе
+     * приоритета (уровень типа цели: снаряды, мобы, корабли...); счёт по ней - заново. Других целей нет - орудие
+     * возвращается к ней.
      */
-    public void onShotAt(MountState gun, String targetId) {
+    public void onShotAt(MountState gun, String targetId, long now) {
         shotsAt.merge(targetId, 1, Integer::sum);
         int n = gun.shotsAt.merge(targetId, 1, Integer::sum);
         if (settings.dropAfterShots <= 0 || n < settings.dropAfterShots) return;
-        gun.dropped.add(targetId);
-        for (MountState m : mounts.values()) {
-            if (m.turret != null && m.turret.leader != null && !m.pos.equals(m.turret.leader)) continue;   // станки орудия - за ведущего
-            if (!m.dropped.contains(targetId)) return;
-        }
-        dropped.add(targetId);
-    }
-
-    public boolean isDropped(String targetId) {
-        return dropped.contains(targetId);
+        gun.shotsAt.remove(targetId);
+        gun.pick.demote(targetId, now);
     }
 
     // ---------------------------------------------------------------- сводка

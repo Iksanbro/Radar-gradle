@@ -7,6 +7,7 @@
 - Mouse wheel over the map in the Radar Monitor window zooms in (only in the window).
 
 **Changed**
+- Drop after N shots: a gun fires its N shots and moves to the next target; the target is not dropped any more — it becomes the last in its priority group (type) for that gun, and the gun comes back to it when nothing else is left.
 - With Create Aeronautics the Gun Drive's power shaft passes straight through it, and its output is a cogwheel in the middle — place the drive right next to a Gun Bearing ring, a Swivel Bearing or a cogwheel on a cannon mount shaft. Builds where a drive touched a cannon mount with its shaft need a cogwheel on the mount shaft and the drive beside it.
 - Gun Bearing speed: 256 RPM on the ring = 15°/tick (300°/s), the fastest speed at which a turret still holds its target; slower speeds scale down.
 - The Gun Drive's physical hitbox is one pixel smaller on each side, so a turning structure next to it no longer rubs against it.
@@ -28,6 +29,7 @@
 - Колесо мыши над картой в окне радарного монитора — приближение (только в окне).
 
 **Изменено**
+- Сброс после N выстрелов: пушка делает свои N выстрелов и переходит на следующую цель; цель больше не выкидывается — у этой пушки она становится последней в своей группе приоритета (по типу), а когда других целей нет, пушка возвращается к ней.
 - С Create Aeronautics вал питания проходит сквозь привод орудия насквозь, а выход — шестерня посередине: ставьте привод вплотную к кольцу подшипника орудия, подшипнику-шарниру или шестерне на валу станка CBC. Постройки, где привод касался станка валом, нужно перестроить: шестерня на валу станка, привод рядом с ней.
 - Скорость подшипника орудия: 256 об/мин на кольце = 15°/тик (300°/с) — наибольшая скорость, при которой турель держит цель; меньше — пропорционально.
 - Физический хитбокс привода орудия на пиксель меньше с каждой стороны: поворотная постройка рядом больше не трётся о него.

@@ -48,6 +48,8 @@ public class SettingsGameTests {
     private static final BlockPos MOUNT = new BlockPos(10, 1, 32);
     private static final BlockPos FCS = new BlockPos(6, 1, 28);
 
+    @BeforeBatch(batch = "set_drop3") public static void bD3(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_drop3") public static void aD3(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_drop_moving") public static void bDm(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_drop_moving") public static void aDm(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_net_priority") public static void bNp(ServerLevel l) { FcsGameTests.direct(l); }
@@ -523,31 +525,51 @@ public class SettingsGameTests {
         });
     }
 
-    /** Сброс после 5 выстрелов: ровно 5 выстрелов по цели, потом цель не берётся. */
+    /**
+     * «Сброс после N выстрелов» (N = 3): пушка отстреливает 3 выстрела по цели и уходит на следующую; прежняя цель
+     * не сбрасывается, а становится последней в своей группе - пушка ходит по кругу между двумя хасками.
+     */
     @GameTest(template = ARENA, batch = "set_drop", timeoutTicks = 400)
-    public static void targetDroppedAfterShots(GameTestHelper h) {
+    public static void targetDemotedAfterShots(GameTestHelper h) {
         floor(h);
-        autocannon(h, MOUNT, Direction.EAST, 4, 64);
+        autocannon(h, MOUNT, Direction.EAST, 4, 128);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> s.dropAfterShots = 5);
-        Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 24.5), 0.15, 16));
+        configure(be, s -> s.dropAfterShots = 3);
+        Mob a = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 22.5), 0.15, 8));
+        Mob b = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0.15, 8));
+        AtomicInteger hitsA = countHits(h, a), hitsB = countHits(h, b), switches = new AtomicInteger();
         List<Long> rounds = roundTicks(h, MOUNT);
+        String[] last = {null};
+        List<Integer> stint = new ArrayList<>();                         // выстрелов по цели между сменами
+        int[] roundsAtSwitch = {0};
+        h.onEachTick(() -> {
+            for (MountState m : be.mountStates()) {
+                if (m.targetId != null && !m.targetId.equals(last[0])) {
+                    if (last[0] != null) {
+                        switches.incrementAndGet();
+                        stint.add(rounds.size() - roundsAtSwitch[0]);
+                    }
+                    roundsAtSwitch[0] = rounds.size();
+                    last[0] = m.targetId;
+                }
+            }
+        });
         logEvery(h, be, "set_drop", 40);
-        h.runAtTickTime(360, () -> {
-            FcsMod.LOG.info("[radar_fcs test] set_drop: rounds at {}", rounds);
-            if (rounds.size() != 5) h.fail("expected exactly 5 rounds, got " + rounds.size() + ": " + rounds);
-            if (!be.isDropped(husk.getUUID().toString())) h.fail("target is not dropped");
-            if (!be.sensor().active().isEmpty()) h.fail("dropped target is still active");
+        h.runAtTickTime(380, () -> {
+            boolean bothActive = be.sensor().active().stream().filter(t -> t.id.equals(a.getUUID().toString()) || t.id.equals(b.getUUID().toString())).count() == 2;
+            FcsMod.LOG.info("[radar_fcs test] set_drop: switches {}, rounds per stint {}, hits {}/{}, both still targets {}", switches.get(), stint,
+                    hitsA.get(), hitsB.get(), bothActive);
+            if (switches.get() < 4) h.fail("gun did not alternate targets after 3 shots: " + switches.get() + " switches, stints " + stint);
+            for (int n : stint.subList(Math.min(1, stint.size()), stint.size())) if (n > 4) h.fail("more than 3 shots before switching: " + stint);
+            if (hitsA.get() == 0 || hitsB.get() == 0) h.fail("hits " + hitsA.get() + "/" + hitsB.get());
+            if (!bothActive) h.fail("a target shot at was dropped (it must stay a target)");
             h.succeed();
         });
     }
 
-    @BeforeBatch(batch = "set_drop2") public static void b5x(ServerLevel l) { FcsGameTests.direct(l); }
-    @AfterBatch(batch = "set_drop2") public static void a5x(ServerLevel l) { FcsGameTests.cleanup(l); }
-
     /**
-     * Сброс после 5 выстрелов при двух пушках: у каждой свой счёт - каждая делает свои 5 выстрелов, потом цель сброшена.
-     * Раньше счёт был общий, и при нескольких пушках каждая успевала выстрелить 1-2 раза.
+     * «Сброс после N выстрелов» по единственной цели, две пушки: каждая, отстреляв свои 5, возвращается к цели (других
+     * нет) - цель не сбрасывается, огонь продолжается.
      */
     @GameTest(template = ARENA, batch = "set_drop2", timeoutTicks = 400)
     public static void dropAfterShotsPerGun(GameTestHelper h) {
@@ -564,10 +586,55 @@ public class SettingsGameTests {
         });
         logEvery(h, be, "set_drop2", 40);
         h.runAtTickTime(360, () -> {
-            FcsMod.LOG.info("[radar_fcs test] set_drop2: shots per gun {}, dropped {}", shots.values(), be.isDropped(husk.getUUID().toString()));
+            boolean active = be.sensor().get(husk.getUUID().toString()) != null
+                    && be.sensor().active().stream().anyMatch(t -> t.id.equals(husk.getUUID().toString()));
+            FcsMod.LOG.info("[radar_fcs test] set_drop2: shots per gun {}, still a target {}", shots.values(), active);
             if (shots.size() != 2) h.fail("expected 2 guns, got " + shots);
-            for (int n : shots.values()) if (n != 5) h.fail("each gun must fire exactly 5 rounds: " + shots.values());
-            if (!be.isDropped(husk.getUUID().toString())) h.fail("target is not dropped");
+            for (int n : shots.values()) if (n <= 5) h.fail("each gun must come back to the only target after 5 shots: " + shots.values());
+            if (!active) h.fail("the only target was dropped");
+            h.succeed();
+        });
+    }
+
+    /**
+     * Понижённая цель остаётся выше целей более низкого уровня: два хаска (мобы, уровень 4) и лодка (сущности,
+     * уровень 1), сброс после 3 выстрелов - пушка ходит между хасками, лодку не берёт.
+     */
+    @GameTest(template = ARENA, batch = "set_drop3", timeoutTicks = 400)
+    public static void demotedTargetStaysAboveLowerGroups(GameTestHelper h) {
+        floor(h);
+        autocannon(h, MOUNT, Direction.EAST, 4, 128);
+        FireControlBlockEntity be = fcs(h, FCS);
+        int mobs = EngageSettings.Category.MOBS.ordinal(), ent = EngageSettings.Category.ENTITIES.ordinal();
+        configure(be, s -> {
+            s.dropAfterShots = 3;
+            s.enabled[ent] = true;
+            s.level[ent] = 1;
+            s.level[mobs] = 4;
+            s.dropStatic = false;
+        });
+        Mob a = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 22.5), 0.15, 8));
+        Mob b = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0.15, 8));
+        net.minecraft.world.entity.vehicle.Boat boat = new net.minecraft.world.entity.vehicle.Boat(EntityType.BOAT, h.getLevel());
+        boat.setPos(h.absoluteVec(new Vec3(30.5, 1, 32.5)));
+        h.getLevel().addFreshEntity(boat);
+        String boatId = boat.getUUID().toString();
+        Set<String> engaged = new HashSet<>();
+        AtomicInteger onBoat = new AtomicInteger();
+        h.onEachTick(() -> {
+            for (MountState m : be.mountStates()) {
+                if (m.targetId == null) continue;
+                engaged.add(m.targetId);
+                if (m.targetId.equals(boatId)) onBoat.incrementAndGet();
+            }
+        });
+        logEvery(h, be, "set_drop3", 40);
+        h.runAtTickTime(360, () -> {
+            boolean boatTracked = be.sensor().active().stream().anyMatch(t -> t.id.equals(boatId));
+            FcsMod.LOG.info("[radar_fcs test] set_drop3: engaged {} targets, ticks on the boat {}, boat tracked {}", engaged.size(), onBoat.get(), boatTracked);
+            if (!engaged.contains(a.getUUID().toString()) || !engaged.contains(b.getUUID().toString())) h.fail("gun did not alternate between the husks");
+            if (!boatTracked) h.fail("setup: the boat must be a target (lower level)");
+            if (onBoat.get() > 0) h.fail("demoted husks fell below the lower-level boat: " + onBoat.get() + " ticks on it");
             h.succeed();
         });
     }

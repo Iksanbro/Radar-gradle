@@ -140,7 +140,7 @@ public final class NetworkTargets {
             EngageSettings s = f.effectiveSettings().forRockets();
             List<Track> pool = new ArrayList<>();
             for (Track t : f.sensor().active()) {
-                if (t.pos == null || f.isDropped(t.id) || !EngageSettings.Category.of(t).rocketTarget()) continue;
+                if (t.pos == null || !EngageSettings.Category.of(t).rocketTarget()) continue;
                 if (!TargetLists.matches(s.whitelist, t) && !s.enabled(EngageSettings.Category.of(t))) continue;
                 pool.add(t);
             }
