@@ -87,7 +87,7 @@
   "radar_fcs.gui.drop_static": "Drop static targets (except ships)",
   "radar_fcs.gui.drop_moving": "Drop moving targets",
   "radar_fcs.gui.drop_after": "Drop after shots",
-  "radar_fcs.gui.drop_hint": "A dropped target is no longer engaged. Static means slower than the server's minSpeed for longer than the standing time (a short stop such as a turn does not count; a target that has never moved is static at once). Drop after N shots counts per gun: after its own N shots a gun moves to the next target, and this one stays a target but becomes the last in its priority group (type) for that gun; with no other targets the gun comes back to it. Saving the settings resets this. Shells and rockets are never dropped by the static/moving options — the Intercept tab decides what to shoot down.",
+  "radar_fcs.gui.drop_hint": "A dropped target is no longer engaged. Static means slower than the server's minSpeed for longer than the standing time (a short stop such as a turn does not count; a target that has never moved is static at once). Drop after N shots: once a gun has fired N shots at a target, all guns of the computer move to the next target; this one stays a target but becomes the last in its priority group (type) — priorities are shared by all guns; with no other targets the guns come back to it. Saving the settings resets this. Shells and rockets are never dropped by the static/moving options — the Intercept tab decides what to shoot down.",
   "radar_fcs.gui.priority": "Target priority",
   "radar_fcs.gui.priority.nearest": "Nearest",
   "radar_fcs.gui.priority.earliest": "First detected",

@@ -86,6 +86,8 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     private boolean assembleWanted = true;
     /** Выстрелы всех пушек по каждой цели и цели, сброшенные после заданного числа выстрелов. */
     private final Map<String, Integer> shotsAt = new java.util.HashMap<>();
+    /** Понижения «сброса после N выстрелов» - общие для всех пушек вычислителя: id цели -> тик понижения. */
+    private final Map<String, Long> demoted = new java.util.HashMap<>();
     /** Мониторы сети: с них назначение цели, на них - отметки целей под огнём; мониторы Create Radars - выбор цели. */
     private final List<BlockPos> linkedMonitors = new ArrayList<>();
     private final List<BlockPos> crMonitors = new ArrayList<>();
@@ -237,6 +239,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
                 // цели, которых больше нет, - из учёта выстрелов
                 if (now % 100 == 0) {
                     shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
+                    demoted.keySet().removeIf(id -> sensor.get(id) == null);
                     for (MountState m : mounts.values()) m.shotsAt.keySet().removeIf(id -> sensor.get(id) == null);
                 }
             }
@@ -245,6 +248,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
             for (MountState m : mounts.values()) if (m.turret != null && !m.pos.equals(m.turret.leader)) order.add(m);
             boolean docked = dev.radarfcs.dock.DockHold.any(level, now);
             for (MountState m : order) {
+                m.pick.shareDemoted(demoted);                                  // приоритеты целей - общие для всех пушек
                 // пушка на пристыкованном корабле неактивна
                 if (docked && dev.radarfcs.dock.DockHold.held(level, SableCompat.containingId(level, m.pos), now)) {
                     FcsControl.cease(level, m, Status.DOCKED);
@@ -675,10 +679,8 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         }
         settings = next;
         effective = null;
-        for (MountState m : mounts.values()) {                           // понижения «сброса после N выстрелов» - заново
-            m.pick.clearDemoted();
-            m.shotsAt.clear();
-        }
+        demoted.clear();                                                    // понижения «сброса после N выстрелов» - заново
+        for (MountState m : mounts.values()) m.shotsAt.clear();
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.msg.settings_saved").withStyle(ChatFormatting.GREEN), true);
@@ -725,16 +727,17 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     }
 
     /**
-     * Выстрел орудия этого вычислителя по цели: учёт для «сброса после N выстрелов». Счёт у каждого орудия свой: сделав
-     * свои N выстрелов, орудие уходит на следующую цель, а эта остаётся целью, но у орудия - последней в своей группе
-     * приоритета (уровень типа цели: снаряды, мобы, корабли...); счёт по ней - заново. Других целей нет - орудие
-     * возвращается к ней.
+     * Выстрел орудия этого вычислителя по цели: учёт для «сброса после N выстрелов». Считает каждое орудие: сделав свои
+     * N выстрелов, оно понижает цель для всех пушек вычислителя (приоритеты общие) - все уходят на следующую цель, а эта
+     * остаётся целью, но последней в своей группе приоритета (уровень типа цели: снаряды, мобы, корабли...); счёт по
+     * ней у всех - заново. Других целей нет - пушки возвращаются к ней.
      */
     public void onShotAt(MountState gun, String targetId, long now) {
         shotsAt.merge(targetId, 1, Integer::sum);
         int n = gun.shotsAt.merge(targetId, 1, Integer::sum);
         if (settings.dropAfterShots <= 0 || n < settings.dropAfterShots) return;
-        gun.shotsAt.remove(targetId);
+        for (MountState m : mounts.values()) m.shotsAt.remove(targetId);
+        gun.pick.shareDemoted(demoted);
         gun.pick.demote(targetId, now);
     }
 

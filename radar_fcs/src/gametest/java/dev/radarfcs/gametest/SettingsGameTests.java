@@ -48,6 +48,8 @@ public class SettingsGameTests {
     private static final BlockPos MOUNT = new BlockPos(10, 1, 32);
     private static final BlockPos FCS = new BlockPos(6, 1, 28);
 
+    @BeforeBatch(batch = "set_drop4") public static void bD4(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_drop4") public static void aD4(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_drop3") public static void bD3(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_drop3") public static void aD3(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_drop_moving") public static void bDm(ServerLevel l) { FcsGameTests.direct(l); }
@@ -568,8 +570,8 @@ public class SettingsGameTests {
     }
 
     /**
-     * «Сброс после N выстрелов» по единственной цели, две пушки: каждая, отстреляв свои 5, возвращается к цели (других
-     * нет) - цель не сбрасывается, огонь продолжается.
+     * «Сброс после N выстрелов» по единственной цели, две пушки: цель понижается для обеих, но других целей нет - обе
+     * возвращаются к ней; цель не сбрасывается, огонь продолжается.
      */
     @GameTest(template = ARENA, batch = "set_drop2", timeoutTicks = 400)
     public static void dropAfterShotsPerGun(GameTestHelper h) {
@@ -592,6 +594,48 @@ public class SettingsGameTests {
             if (shots.size() != 2) h.fail("expected 2 guns, got " + shots);
             for (int n : shots.values()) if (n <= 5) h.fail("each gun must come back to the only target after 5 shots: " + shots.values());
             if (!active) h.fail("the only target was dropped");
+            h.succeed();
+        });
+    }
+
+    /**
+     * Приоритеты общие для всех пушек: две пушки, два хаска, сброс после 3 выстрелов. Отстреляв 3 выстрела, любая
+     * пушка понижает цель для всех - обе уходят на другую цель вместе (а не каждая по своему счёту).
+     */
+    @GameTest(template = ARENA, batch = "set_drop4", timeoutTicks = 400)
+    public static void demotionSharedByAllGuns(GameTestHelper h) {
+        floor(h);
+        BlockPos m2 = new BlockPos(10, 1, 40);
+        autocannon(h, MOUNT, Direction.EAST, 4, 128);
+        FireControlBlockEntity be = fcs(h, FCS);
+        configure(be, s -> s.dropAfterShots = 3);
+        // вторая пушка подключается позже: при своём счёте у каждой она меняла бы цели не в такт с первой
+        h.runAtTickTime(57, () -> {
+            autocannon(h, m2, Direction.EAST, 4, 128);
+            FcsGameTests.linkMount(h, m2, FCS);
+        });
+        Mob a = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 26.5), 0.15, 8));
+        Mob b = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 44.5), 0.15, 8));
+        AtomicInteger both = new AtomicInteger(), together = new AtomicInteger(), switches = new AtomicInteger();
+        String[] last = {null};
+        h.onEachTick(() -> {
+            List<MountState> ms = be.mountStates();
+            if (ms.size() < 2 || ms.get(0).targetId == null || ms.get(1).targetId == null) return;
+            both.incrementAndGet();
+            if (ms.get(0).targetId.equals(ms.get(1).targetId)) together.incrementAndGet();
+            if (!ms.get(0).targetId.equals(last[0])) {
+                if (last[0] != null) switches.incrementAndGet();
+                last[0] = ms.get(0).targetId;
+            }
+        });
+        logEvery(h, be, "set_drop4", 40);
+        h.runAtTickTime(380, () -> {
+            boolean bothActive = be.sensor().active().stream().filter(t -> t.id.equals(a.getUUID().toString()) || t.id.equals(b.getUUID().toString())).count() == 2;
+            FcsMod.LOG.info("[radar_fcs test] set_drop4: ticks with both guns on targets {}, on the same target {}, switches {}, both still targets {}",
+                    both.get(), together.get(), switches.get(), bothActive);
+            if (switches.get() < 4) h.fail("guns did not move on after 3 shots: " + switches.get() + " switches");
+            if (together.get() < both.get() * 0.8) h.fail("priorities are not shared: same target in only " + together.get() + " of " + both.get() + " ticks");
+            if (!bothActive) h.fail("a target shot at was dropped");
             h.succeed();
         });
     }
