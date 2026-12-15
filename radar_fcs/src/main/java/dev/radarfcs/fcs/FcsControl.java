@@ -44,6 +44,8 @@ import org.joml.Vector3f;
 /** Наведение и огонь одной пушки. */
 public final class FcsControl {
     private static final DustParticleOptions MARK_TRACKED = new DustParticleOptions(new Vector3f(1.0f, 0.65f, 0.1f), 1.2f);
+    /** Запас на округление при сравнении промаха с допуском, блоков. */
+    private static final double MISS_EPS = 1e-4;
     private static final DustParticleOptions MARK_ENGAGED = new DustParticleOptions(new Vector3f(1.0f, 0.05f, 0.05f), 1.8f);
     private static final int SAFETY_CACHE_TICKS = 3;
     /** Смещение точки встречи, после которого проверка линии огня повторяется сразу, блоков. */
@@ -426,7 +428,9 @@ public final class FcsControl {
         m.tolerance = allowed;
         // Промах считается для каждого следующего выстрела автопушки, поэтому очередь держим, пока он мал;
         // небольшой запас на продолжение очереди убирает дребезг сигнала на границе порога
-        boolean onTarget = missDist <= allowed || (!big && m.triggerOn && missDist <= allowed + 0.5 * margin);
+        // запас 1e-4 блока на округление: у большой пушки допуск 0 (габарит цели уже сжат), и путь снаряда точно по
+        // краю сжатого габарита давал промах 1e-9 - пушка вечно «наводилась», а станок не доворачивал (зона нечувствительности)
+        boolean onTarget = missDist <= allowed + MISS_EPS || (!big && m.triggerOn && missDist <= allowed + 0.5 * margin);
         // молодой трек или резкий манёвр: оценка движения ненадёжна - наводимся, но не стреляем.
         // Снаряд-цель с точной физикой ведётся с первого замера; ракете - пара тиков на оценку разгона.
         m.holdReason = onTarget ? null : "miss";
