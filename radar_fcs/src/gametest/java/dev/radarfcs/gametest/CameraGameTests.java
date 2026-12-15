@@ -52,7 +52,7 @@ public class CameraGameTests {
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28), camPos = new BlockPos(8, 3, 30);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcs(h, fcsPos);
-        SettingsGameTests.configure(be, s -> s.dropStatic = false);
+        SettingsGameTests.configure(be, s -> s.setDropStatic(false));
         h.setBlock(camPos, FcsRegistry.CAMERA.get().defaultBlockState().setValue(CameraBlock.FACING, Direction.EAST));
         FcsGameTests.CREATED.add(h.absolutePos(camPos));
         link(h, camPos, Direction.UP, fcsPos);
@@ -509,7 +509,7 @@ public class CameraGameTests {
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28), camPos = new BlockPos(8, 3, 30);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcs(h, fcsPos);
-        SettingsGameTests.configure(be, s -> s.dropStatic = false);
+        SettingsGameTests.configure(be, s -> s.setDropStatic(false));
         h.setBlock(camPos, FcsRegistry.CAMERA.get().defaultBlockState().setValue(CameraBlock.FACING, Direction.EAST));
         FcsGameTests.CREATED.add(h.absolutePos(camPos));
         link(h, camPos, Direction.UP, fcsPos);

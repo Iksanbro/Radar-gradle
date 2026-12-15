@@ -55,7 +55,7 @@ public class InfraGameTests {
         BlockPos probe = h.absolutePos(new BlockPos(30, 2, 32));
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcs(h, new BlockPos(6, 1, 28));
-        SettingsGameTests.configure(be, s -> s.dropStatic = false);
+        SettingsGameTests.configure(be, s -> s.setDropStatic(false));
         Mob husk = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 32.5), 0, 0));
         AtomicInteger[] holder = {countHits(h, husk)};
         // сервер тестов грузит чанки площадки принудительно - уже после RPL

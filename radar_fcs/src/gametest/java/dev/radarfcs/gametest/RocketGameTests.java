@@ -575,7 +575,7 @@ public class RocketGameTests {
         BlockPos fcsPos = new BlockPos(6, 1, 50), mount = new BlockPos(10, 1, 50);
         FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity fcs = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(fcs, st -> st.dropStatic = false);          // моб в тесте неподвижен
+        SettingsGameTests.configure(fcs, st -> st.setDropStatic(false));          // моб в тесте неподвижен
         UUID net = FcsGameTests.networkAt(h, fcsPos);
         Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(100.5, 14, 30.5), 0, 0));
         BlockPos nose = rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.NET.get());
@@ -656,7 +656,7 @@ public class RocketGameTests {
         FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));   // ракеты летят за площадку
         BlockPos fcsPos = new BlockPos(6, 1, 50), mount = new BlockPos(10, 1, 50);
         FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 64);
-        SettingsGameTests.configure(FcsGameTests.fcs(h, fcsPos), st -> st.dropStatic = false);
+        SettingsGameTests.configure(FcsGameTests.fcs(h, fcsPos), st -> st.setDropStatic(false));
         UUID net = FcsGameTests.networkAt(h, fcsPos);
         Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(100.5, 14, 30.5), 0, 0));
         BlockPos nose = rocket(h, new BlockPos(6, 16, 20), Direction.EAST, RocketNoses.NET.get());
@@ -710,7 +710,7 @@ public class RocketGameTests {
         BlockPos fcsPos = new BlockPos(6, 1, 50), mount = new BlockPos(10, 1, 50);
         FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity fcs = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(fcs, st -> st.dropStatic = false);
+        SettingsGameTests.configure(fcs, st -> st.setDropStatic(false));
         UUID net = FcsGameTests.networkAt(h, fcsPos);
         // монитор радара (стена 2x2) в той же сети
         BlockState mon = dev.radarfcs.registry.FcsRegistry.RADAR_MONITOR.get().defaultBlockState()
@@ -803,7 +803,7 @@ public class RocketGameTests {
         FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity fcs = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(fcs, st -> {
-            st.dropStatic = false;
+            st.setDropStatic(false);
             cfg.accept(st);
         });
         UUID net = FcsGameTests.networkAt(h, fcsPos);

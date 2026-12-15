@@ -63,7 +63,7 @@ public class LimitGameTests {
         BlockPos mount = new BlockPos(10, 1, 32);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = FcsGameTests.fcs(h, new BlockPos(6, 1, 28));
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         AimControllerBlockEntity yc = AimControllerBlockEntity.find(h.getLevel(), h.absolutePos(mount), false);
         if (yc == null) throw new GameTestAssertException("no yaw controller");
         yc.limits.set(30, 30);
@@ -126,7 +126,7 @@ public class LimitGameTests {
         BlockPos mount = new BlockPos(10, 1, 32);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = FcsGameTests.fcs(h, new BlockPos(6, 1, 28));
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         AimControllerBlockEntity pc = AimControllerBlockEntity.find(h.getLevel(), h.absolutePos(mount), true);
         if (pc == null) throw new GameTestAssertException("no pitch controller");
         pc.limits.set(5, AngleLimit.FREE);
@@ -166,7 +166,7 @@ public class LimitGameTests {
         TurretGameTests.gunLink(h, yawDrivePos, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         TurretGameTests.gunLink(h, pitchDrivePos, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         if (!(h.getLevel().getBlockEntity(h.absolutePos(yawDrivePos)) instanceof GunDriveBlockEntity yawDrive))
             throw new GameTestAssertException("no yaw drive");
         yawDrive.limits.set(30, 20);                                             // ряд 0 - влево, 1 - вправо

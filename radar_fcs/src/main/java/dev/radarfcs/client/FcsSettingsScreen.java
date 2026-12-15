@@ -448,15 +448,27 @@ public final class FcsSettingsScreen extends Screen {
                 v -> v <= 0 ? Component.literal("—") : Component.literal(Integer.toString(v)));
     }
 
+    /** Столбцы таблицы сброса: сброс стоящих, время стояния, сброс движущихся, после выстрелов. */
+    private static final int DROP_STATIC = 100, DROP_TIME = 176, DROP_MOVING = 292, DROP_SHOTS = 376, DROP_TOGGLE_W = 64;
+
+    /** Сброс - у каждого типа цели свой: строка на тип (снарядам и ракетам - только «после выстрелов»). */
     private void dropTab(int y) {
-        cycle(left + 8, y, W - 16, () -> check(s.dropStatic, "radar_fcs.gui.drop_static"), () -> s.dropStatic = !s.dropStatic);
-        y += ROW;
-        seconds(left + 240, y, () -> s.staticTicks, v -> s.staticTicks = v, 60, true, null);
-        y += ROW;
-        cycle(left + 8, y, W - 16, () -> check(s.dropMoving, "radar_fcs.gui.drop_moving"), () -> s.dropMoving = !s.dropMoving);
-        y += ROW;
-        intNumber(left + 240, y, () -> s.dropAfterShots, v -> s.dropAfterShots = v, 0, 10000,
-                v -> v == 0 ? Component.translatable("radar_fcs.gui.off") : Component.literal(Integer.toString(v)));
+        y += HEADER;
+        for (Category c : Category.values()) {
+            int i = c.ordinal();
+            if (!c.intercept()) {
+                cycle(left + DROP_STATIC, y, DROP_TOGGLE_W, () -> Component.literal(s.dropStatic[i] ? "☑" : "☐"),
+                        () -> s.dropStatic[i] = !s.dropStatic[i])
+                        .setTooltip(Tooltip.create(Component.translatable("radar_fcs.gui.drop_static_tip")));
+                seconds(left + DROP_TIME, y, () -> s.staticTicks[i], v -> s.staticTicks[i] = v, 60, true, null);
+                cycle(left + DROP_MOVING, y, DROP_TOGGLE_W, () -> Component.literal(s.dropMoving[i] ? "☑" : "☐"),
+                        () -> s.dropMoving[i] = !s.dropMoving[i])
+                        .setTooltip(Tooltip.create(Component.translatable("radar_fcs.gui.drop_moving_tip")));
+            }
+            intNumber(left + DROP_SHOTS, y, () -> s.dropAfterShots[i], v -> s.dropAfterShots[i] = v, 0, 10000,
+                    v -> v == 0 ? Component.translatable("radar_fcs.gui.off") : Component.literal(Integer.toString(v)));
+            y += ROW;
+        }
     }
 
     /** Что из типа целей запрещено конфигом сервера (null - ничего или конфиг ещё не загружен - экран без мира). */
@@ -602,12 +614,25 @@ public final class FcsSettingsScreen extends Screen {
                 hint(g, s.mountTargets.containsKey(key) ? "radar_fcs.gui.mounts_hint_own" : "radar_fcs.gui.mounts_hint_common", ry);
             }
             case DROP -> {
-                y += ROW;
-                label(g, "radar_fcs.gui.static_time", y);
-                y += 2 * ROW;
-                label(g, "radar_fcs.gui.drop_after", y);
-                y += ROW;
-                hint(g, "radar_fcs.gui.drop_hint", y + 2);
+                int hy = top + 32;
+                g.drawString(font, Component.translatable("radar_fcs.gui.col_type"), left + 8, hy, 0xA0A0A0, false);
+                g.drawCenteredString(font, Component.translatable("radar_fcs.gui.col_drop_static"), left + DROP_STATIC + DROP_TOGGLE_W / 2, hy, 0xA0A0A0);
+                g.drawCenteredString(font, Component.translatable("radar_fcs.gui.col_static_time"), left + DROP_TIME + 48, hy, 0xA0A0A0);
+                g.drawCenteredString(font, Component.translatable("radar_fcs.gui.col_drop_moving"), left + DROP_MOVING + DROP_TOGGLE_W / 2, hy, 0xA0A0A0);
+                g.drawCenteredString(font, Component.translatable("radar_fcs.gui.col_drop_after"), left + DROP_SHOTS + 48, hy, 0xA0A0A0);
+                int ry = top + 30 + HEADER;
+                for (Category c : Category.values()) {
+                    String name = c == Category.SHELLS ? "radar_fcs.gui.type_short.shells"
+                            : "radar_fcs.gui.type." + c.name().toLowerCase(Locale.ROOT);
+                    g.drawString(font, Component.translatable(name), left + 8, ry + 6, 0xE0E0E0, false);
+                    if (c.intercept()) {
+                        for (int cx : new int[]{DROP_STATIC + DROP_TOGGLE_W / 2, DROP_TIME + 48, DROP_MOVING + DROP_TOGGLE_W / 2}) {
+                            g.drawCenteredString(font, "—", left + cx, ry + 6, 0x707070);
+                        }
+                    }
+                    ry += ROW;
+                }
+                hint(g, "radar_fcs.gui.drop_hint", ry + 4);
             }
             case PICK -> {
                 label(g, "radar_fcs.gui.priority", y);

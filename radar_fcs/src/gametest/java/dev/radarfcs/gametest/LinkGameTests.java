@@ -366,7 +366,7 @@ public class LinkGameTests {
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28), radar = new BlockPos(8, 1, 40);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         linkMount(h, mount, fcsPos);
         h.setBlock(radar, block("create_radar:plane_radar").defaultBlockState()
                 .trySetValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));

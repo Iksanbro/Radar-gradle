@@ -146,17 +146,47 @@ public final class EngageSettings {
     public final double[] speedMin = new double[CATEGORIES], speedMax = new double[CATEGORIES];
     public static final double MAX_SPEED = 1000;
 
-    /** Сбрасывать (не брать) цели, которые стоят. */
-    public boolean dropStatic = true;
+    /**
+     * Сброс целей - у каждого типа цели свой (индекс - {@link Category#ordinal()}): сбрасывать (не брать) стоящие;
+     * корабли по умолчанию - нет (висящий или стоящий корабль - такая же цель). Снарядов и ракет сброс по движению не
+     * касается (летят всегда).
+     */
+    public final boolean[] dropStatic = {false, true, true, true, false, false};
     /**
      * Сколько цель, которая двигалась, должна простоять на месте, чтобы считаться статичной (сброс, переключение
-     * «при остановке»), тиков. Короткая остановка (разворот) - ещё не статичная. Не двигавшаяся ни разу - статичная сразу.
+     * «при остановке»), тиков - у каждого типа своё. Короткая остановка (разворот) - ещё не статичная. Не двигавшаяся ни
+     * разу - статичная сразу.
      */
-    public int staticTicks = 20;
-    /** Сбрасывать цели, которые движутся. */
-    public boolean dropMoving = false;
-    /** Сбросить цель после стольких выстрелов по ней (0 - нет). */
-    public int dropAfterShots = 0;
+    public final int[] staticTicks = {20, 20, 20, 20, 20, 20};
+    /** Сбрасывать цели, которые движутся (у каждого типа своё). */
+    public final boolean[] dropMoving = new boolean[CATEGORIES];
+    /** После скольких выстрелов цель уходит в конец своей группы приоритета (0 - нет), у каждого типа своё. */
+    public final int[] dropAfterShots = new int[CATEGORIES];
+
+    /** Сбрасывать статичные - для всех типов целей, кроме кораблей (как одна общая настройка до 1.5). */
+    public void setDropStatic(boolean on) {
+        for (Category c : Category.values()) dropStatic[c.ordinal()] = on && c != Category.SHIPS && !c.intercept();
+    }
+
+    /** Сбрасывать движущиеся - для всех типов целей, кроме снарядов и ракет. */
+    public void setDropMoving(boolean on) {
+        for (Category c : Category.values()) dropMoving[c.ordinal()] = on && !c.intercept();
+    }
+
+    /** Сброс после N выстрелов - для всех типов. */
+    public void setDropAfterShots(int n) {
+        java.util.Arrays.fill(dropAfterShots, n);
+    }
+
+    /** Время стояния до статичности - для всех типов. */
+    public void setStaticTicks(int ticks) {
+        java.util.Arrays.fill(staticTicks, ticks);
+    }
+
+    /** Сброс после N выстрелов для цели (по её типу; 0 - нет). */
+    public int dropAfterShots(Track t) {
+        return dropAfterShots[Category.of(t).ordinal()];
+    }
 
     public Priority priority = Priority.NEAREST;
     /** Переключаться на цель с более высоким приоритетом, как только она появилась. */
@@ -211,22 +241,22 @@ public final class EngageSettings {
         return !(hi > 0 && metersPerSecond > hi);
     }
 
-    /** Цель статична: стоит на месте не меньше staticTicks (или не двигалась ни разу). */
+    /** Цель статична: стоит на месте не меньше времени стояния её типа (или не двигалась ни разу). */
     public boolean isStatic(Track t) {
         if (t.moving) return false;
-        return t.lastMovingTick == Long.MIN_VALUE || t.lastTick - t.lastMovingTick >= staticTicks;
+        return t.lastMovingTick == Long.MIN_VALUE || t.lastTick - t.lastMovingTick >= staticTicks[Category.of(t).ordinal()];
     }
 
     /**
-     * Подходит ли цель по движению: статичные и движущиеся можно сбрасывать отдельно. Корабль Sable статичным не
-     * сбрасывается: висящий или стоящий корабль - такая же цель (иначе корабли без хода не атакуют друг друга).
-     * Снаряды и ракеты летят всегда - сброс по движению их не касается (иначе «сбрасывать движущиеся» выключал
-     * перехват целиком); что перехватывать, задаёт вкладка «Перехват».
+     * Подходит ли цель по движению: статичные и движущиеся сбрасываются по настройкам её типа (корабли статичными по
+     * умолчанию не сбрасываются - висящий или стоящий корабль такая же цель). Снаряды и ракеты летят всегда - сброс по
+     * движению их не касается (иначе «сбрасывать движущиеся» выключал перехват целиком); что перехватывать, задаёт
+     * вкладка «Перехват».
      */
     public boolean motionAllowed(Track t) {
         if (t.kind == Track.Kind.PROJECTILE) return true;
-        if (t.kind == Track.Kind.SHIP && isStatic(t)) return true;
-        return isStatic(t) ? !dropStatic : !dropMoving;
+        int i = Category.of(t).ordinal();
+        return isStatic(t) ? !dropStatic[i] : !dropMoving[i];
     }
 
     /** Выстрелов подряд до паузы: 1 у одиночного, длина очереди у очереди, без ограничения у автоматического. */
@@ -251,8 +281,11 @@ public final class EngageSettings {
             speedMin[i] = cleanSpeed(speedMin[i]);
             speedMax[i] = cleanSpeed(speedMax[i]);
         }
-        dropAfterShots = clamp(dropAfterShots, 0, 10000);
-        staticTicks = clamp(staticTicks, 0, 1200);
+        for (int i = 0; i < CATEGORIES; i++) {
+            dropAfterShots[i] = clamp(dropAfterShots[i], 0, 10000);
+            staticTicks[i] = clamp(staticTicks[i], 0, 1200);
+            if (Category.values()[i].intercept()) dropStatic[i] = dropMoving[i] = false;     // снаряды летят всегда
+        }
         cleanList(whitelist);
         cleanList(blacklist);
         cleanCodes(iffCodes);
@@ -286,15 +319,15 @@ public final class EngageSettings {
         System.arraycopy(level, 0, s.level, 0, CATEGORIES);
         System.arraycopy(speedMin, 0, s.speedMin, 0, CATEGORIES);
         System.arraycopy(speedMax, 0, s.speedMax, 0, CATEGORIES);
-        s.dropStatic = dropStatic;
-        s.staticTicks = staticTicks;
+        System.arraycopy(dropStatic, 0, s.dropStatic, 0, CATEGORIES);
+        System.arraycopy(staticTicks, 0, s.staticTicks, 0, CATEGORIES);
         s.hostileOnly = hostileOnly;
         s.whitelist.addAll(whitelist);
         s.blacklist.addAll(blacklist);
         s.iffWhitelist = iffWhitelist;
         s.iffCodes.addAll(iffCodes);
-        s.dropMoving = dropMoving;
-        s.dropAfterShots = dropAfterShots;
+        System.arraycopy(dropMoving, 0, s.dropMoving, 0, CATEGORIES);
+        System.arraycopy(dropAfterShots, 0, s.dropAfterShots, 0, CATEGORIES);
         s.priority = priority;
         s.switchByPriority = switchByPriority;
         s.switchMode = switchMode;

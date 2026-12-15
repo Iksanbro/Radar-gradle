@@ -351,19 +351,19 @@ public class InterceptGameTests {
     /** Настройка вычислителя при перехвате: «Сбрасывать движущиеся цели» - снаряды летят всегда, их это не касается. */
     @GameTest(template = ARENA, batch = "intercept_set_dropmoving", timeoutTicks = 260)
     public static void interceptSettingDropMoving(GameTestHelper h) {
-        salvoWithSettings(h, "dropmoving", s -> { s.dropMoving = true; }, true);
+        salvoWithSettings(h, "dropmoving", s -> { s.setDropMoving(true); }, true);
     }
 
     /** Настройка вычислителя при перехвате: статичные не сбрасываются. */
     @GameTest(template = ARENA, batch = "intercept_set_dropstatic", timeoutTicks = 260)
     public static void interceptSettingDropStaticOff(GameTestHelper h) {
-        salvoWithSettings(h, "dropstatic", s -> { s.dropStatic = false; }, true);
+        salvoWithSettings(h, "dropstatic", s -> { s.setDropStatic(false); }, true);
     }
 
     /** Настройка вычислителя при перехвате: сброс после 3 выстрелов - следующий снаряд берётся. */
     @GameTest(template = ARENA, batch = "intercept_set_dropshots", timeoutTicks = 260)
     public static void interceptSettingDropAfterShots(GameTestHelper h) {
-        salvoWithSettings(h, "dropshots", s -> { s.dropAfterShots = 3; }, true);
+        salvoWithSettings(h, "dropshots", s -> { s.setDropAfterShots(3); }, true);
     }
 
     /** Настройка вычислителя при перехвате: переключение после 2 выстрелов. */

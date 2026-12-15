@@ -22,15 +22,15 @@ public final class SettingsNbt {
         t.putIntArray("Levels", s.level.clone());
         t.put("SpeedMins", doubles(s.speedMin));
         t.put("SpeedMaxs", doubles(s.speedMax));
-        t.putBoolean("DropStatic", s.dropStatic);
-        t.putInt("StaticTicks", s.staticTicks);
+        t.putByteArray("DropStaticT", bytes(s.dropStatic));
+        t.putIntArray("StaticTicksT", s.staticTicks.clone());
         t.putBoolean("HostileOnly", s.hostileOnly);
         t.put("Whitelist", list(s.whitelist));
         t.put("Blacklist", list(s.blacklist));
         t.putBoolean("IffWhitelist", s.iffWhitelist);
         t.put("IffCodes", list(s.iffCodes));
-        t.putBoolean("DropMoving", s.dropMoving);
-        t.putInt("DropShots", s.dropAfterShots);
+        t.putByteArray("DropMovingT", bytes(s.dropMoving));
+        t.putIntArray("DropShotsT", s.dropAfterShots.clone());
         t.putString("Priority", s.priority.name());
         t.putBoolean("SwitchByPriority", s.switchByPriority);
         t.putString("Switch", s.switchMode.name());
@@ -83,15 +83,20 @@ public final class SettingsNbt {
             java.util.Arrays.fill(s.speedMin, t.getDouble("SpeedMin"));
             java.util.Arrays.fill(s.speedMax, t.getDouble("SpeedMax"));
         }
-        if (t.contains("DropStatic")) s.dropStatic = t.getBoolean("DropStatic");
-        if (t.contains("StaticTicks")) s.staticTicks = t.getInt("StaticTicks");
+        // сброс у каждого типа свой с 1.5; раньше - одна настройка на все типы (корабли статичными не сбрасывались)
+        if (t.contains("DropStaticT")) readBools(t.getByteArray("DropStaticT"), s.dropStatic);
+        else if (t.contains("DropStatic")) s.setDropStatic(t.getBoolean("DropStatic"));
+        if (t.contains("StaticTicksT")) readInts(t.getIntArray("StaticTicksT"), s.staticTicks);
+        else if (t.contains("StaticTicks")) s.setStaticTicks(t.getInt("StaticTicks"));
         if (t.contains("HostileOnly")) s.hostileOnly = t.getBoolean("HostileOnly");
         read(t.getList("Whitelist", net.minecraft.nbt.Tag.TAG_STRING), s.whitelist);
         read(t.getList("Blacklist", net.minecraft.nbt.Tag.TAG_STRING), s.blacklist);
         s.iffWhitelist = t.getBoolean("IffWhitelist");
         read(t.getList("IffCodes", net.minecraft.nbt.Tag.TAG_STRING), s.iffCodes);
-        s.dropMoving = t.getBoolean("DropMoving");
-        s.dropAfterShots = t.getInt("DropShots");
+        if (t.contains("DropMovingT")) readBools(t.getByteArray("DropMovingT"), s.dropMoving);
+        else s.setDropMoving(t.getBoolean("DropMoving"));
+        if (t.contains("DropShotsT")) readInts(t.getIntArray("DropShotsT"), s.dropAfterShots);
+        else s.setDropAfterShots(t.getInt("DropShots"));
         s.priority = enumOr(EngageSettings.Priority.class, t.getString("Priority"), s.priority);
         if (t.contains("SwitchByPriority")) s.switchByPriority = t.getBoolean("SwitchByPriority");
         s.switchMode = enumOr(EngageSettings.SwitchMode.class, t.getString("Switch"), s.switchMode);
@@ -150,5 +155,19 @@ public final class SettingsNbt {
         } catch (IllegalArgumentException e) {
             return def;
         }
+    }
+
+    private static byte[] bytes(boolean[] v) {
+        byte[] b = new byte[v.length];
+        for (int i = 0; i < v.length; i++) b[i] = (byte) (v[i] ? 1 : 0);
+        return b;
+    }
+
+    private static void readBools(byte[] b, boolean[] out) {
+        for (int i = 0; i < Math.min(b.length, out.length); i++) out[i] = b[i] != 0;
+    }
+
+    private static void readInts(int[] v, int[] out) {
+        System.arraycopy(v, 0, out, 0, Math.min(v.length, out.length));
     }
 }

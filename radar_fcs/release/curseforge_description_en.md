@@ -5,7 +5,7 @@
 ## 🆕 New in 1.5
 - **Interception spreads over a salvo:** each gun takes its own incoming projectile.
 - **Computer priority in a network (1–99):** the main computer controls the network guns, target and rockets; the others are backups.
-- **Drop after N shots:** the guns move to the next target, and the old one goes to the end of its priority group.
+- **Drop settings per target type:** each type has its own drop static, drop moving and drop after N shots; after N shots the guns move to the next target, and the old one goes to the end of its priority group.
 - **Gun Drive with Create Aeronautics:** the shaft passes through, the output is a cogwheel. **Gun Bearing:** 256 RPM = 15°/tick, the barrel no longer lifts on fast swings.
 - Fixed: "drop moving targets" no longer turns interception off; turrets on Gun Drives no longer sway.
 

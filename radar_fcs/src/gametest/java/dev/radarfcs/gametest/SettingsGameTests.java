@@ -52,6 +52,10 @@ public class SettingsGameTests {
     @AfterBatch(batch = "set_drop4") public static void aD4(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_drop3") public static void bD3(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_drop3") public static void aD3(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "set_drop_type") public static void bDt1(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_drop_type") public static void aDt1(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "set_drop_type2") public static void bDt2(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_drop_type2") public static void aDt2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_drop_moving") public static void bDm(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_drop_moving") public static void aDm(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_net_priority") public static void bNp(ServerLevel l) { FcsGameTests.direct(l); }
@@ -224,10 +228,10 @@ public class SettingsGameTests {
         BlockPos bPos = new BlockPos(6, 1, 36);
         FireControlBlockEntity[] b = {null};
         tough(movingTarget(h, EntityType.HUSK, new Vec3(34.5, 1, 32.5), 0, 0));
-        SettingsGameTests.configure(a, st -> st.dropStatic = false);
+        SettingsGameTests.configure(a, st -> st.setDropStatic(false));
         h.runAtTickTime(30, () -> {                                        // второй вычислитель подключается позже
             b[0] = FcsGameTests.fcsBare(h, bPos);
-            SettingsGameTests.configure(b[0], st -> st.dropStatic = false);
+            SettingsGameTests.configure(b[0], st -> st.setDropStatic(false));
             FcsGameTests.link(h, bPos, Direction.UP, FCS);
         });
         h.runAtTickTime(110, () -> {
@@ -269,7 +273,7 @@ public class SettingsGameTests {
         Direction dir = Direction.EAST;
         FcsGameTests.bigCannon(h, MOUNT, dir, 2, 4, false);
         FireControlBlockEntity be = fcs(h, FCS);
-        if (!be.settings().dropStatic) throw new GameTestAssertException("setup: static targets must be dropped by default");
+        if (!be.settings().dropStatic[EngageSettings.Category.MOBS.ordinal()]) throw new GameTestAssertException("setup: static targets must be dropped by default");
         Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 30.5), 0, 0));
         Vec3 start = h.absoluteVec(new Vec3(40.5, 1, 30.5));
         List<Long> rounds = roundTicks(h, MOUNT);
@@ -492,7 +496,7 @@ public class SettingsGameTests {
         floor(h);
         autocannon(h, MOUNT, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> s.dropStatic = false);
+        configure(be, s -> s.setDropStatic(false));
         Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 32.5), 0, 0));
         AtomicInteger hits = countHits(h, husk);
         logEvery(h, be, "set_static", 40);
@@ -510,7 +514,7 @@ public class SettingsGameTests {
         floor(h);
         autocannon(h, MOUNT, Direction.EAST, 4, 128);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> { s.dropMoving = true; s.dropStatic = false; });
+        configure(be, s -> { s.setDropMoving(true); s.setDropStatic(false); });
         Mob walking = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 24.5), 0.15, 12));
         Mob standing = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0, 0));
         AtomicInteger hitsWalking = countHits(h, walking), hitsStanding = countHits(h, standing), onWalking = new AtomicInteger();
@@ -536,7 +540,7 @@ public class SettingsGameTests {
         floor(h);
         autocannon(h, MOUNT, Direction.EAST, 4, 128);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> s.dropAfterShots = 3);
+        configure(be, s -> s.setDropAfterShots(3));
         Mob a = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 22.5), 0.15, 8));
         Mob b = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0.15, 8));
         AtomicInteger hitsA = countHits(h, a), hitsB = countHits(h, b), switches = new AtomicInteger();
@@ -580,7 +584,7 @@ public class SettingsGameTests {
         autocannon(h, MOUNT, Direction.EAST, 4, 64);
         autocannon(h, m2, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> s.dropAfterShots = 5);
+        configure(be, s -> s.setDropAfterShots(5));
         Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 24.5), 0.15, 16));
         java.util.Map<BlockPos, Integer> shots = new java.util.HashMap<>();
         h.onEachTick(() -> {
@@ -608,7 +612,7 @@ public class SettingsGameTests {
         BlockPos m2 = new BlockPos(10, 1, 40);
         autocannon(h, MOUNT, Direction.EAST, 4, 128);
         FireControlBlockEntity be = fcs(h, FCS);
-        configure(be, s -> s.dropAfterShots = 3);
+        configure(be, s -> s.setDropAfterShots(3));
         // вторая пушка подключается позже: при своём счёте у каждой она меняла бы цели не в такт с первой
         h.runAtTickTime(57, () -> {
             autocannon(h, m2, Direction.EAST, 4, 128);
@@ -651,11 +655,11 @@ public class SettingsGameTests {
         FireControlBlockEntity be = fcs(h, FCS);
         int mobs = EngageSettings.Category.MOBS.ordinal(), ent = EngageSettings.Category.ENTITIES.ordinal();
         configure(be, s -> {
-            s.dropAfterShots = 3;
+            s.setDropAfterShots(3);
             s.enabled[ent] = true;
             s.level[ent] = 1;
             s.level[mobs] = 4;
-            s.dropStatic = false;
+            s.setDropStatic(false);
         });
         Mob a = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 22.5), 0.15, 8));
         Mob b = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0.15, 8));
@@ -681,6 +685,85 @@ public class SettingsGameTests {
             if (onBoat.get() > 0) h.fail("demoted husks fell below the lower-level boat: " + onBoat.get() + " ticks on it");
             h.succeed();
         });
+    }
+
+    /**
+     * Сброс у каждого типа свой: стоящие мобы сбрасываются, стоящие сущности (лодка) - нет; пушка берёт только лодку, а
+     * разбив её, стоящего хаска не трогает, хотя он остаётся единственной целью.
+     */
+    @GameTest(template = ARENA, batch = "set_drop_type", timeoutTicks = 300)
+    public static void dropStaticPerTypeKeepsEntities(GameTestHelper h) {
+        dropStaticPerType(h, true, "set_drop_type1");
+    }
+
+    /** То же наоборот: стоящие сущности сбрасываются, стоящие мобы - нет; пушка берёт только хаска. */
+    @GameTest(template = ARENA, batch = "set_drop_type2", timeoutTicks = 300)
+    public static void dropStaticPerTypeKeepsMobs(GameTestHelper h) {
+        dropStaticPerType(h, false, "set_drop_type2");
+    }
+
+    private static void dropStaticPerType(GameTestHelper h, boolean dropMobs, String tag) {
+        floor(h);
+        autocannon(h, MOUNT, Direction.EAST, 4, 128);
+        FireControlBlockEntity be = fcs(h, FCS);
+        int mobs = EngageSettings.Category.MOBS.ordinal(), ent = EngageSettings.Category.ENTITIES.ordinal();
+        configure(be, s -> {
+            s.enabled[ent] = true;
+            s.level[ent] = 1;
+            s.level[mobs] = 1;
+            s.dropStatic[mobs] = dropMobs;
+            s.dropStatic[ent] = !dropMobs;
+        });
+        Mob husk = tough(movingTarget(h, EntityType.HUSK, new Vec3(40.5, 1, 30.5), 0, 0));
+        net.minecraft.world.entity.vehicle.Boat boat = new net.minecraft.world.entity.vehicle.Boat(EntityType.BOAT, h.getLevel());
+        boat.setPos(h.absoluteVec(new Vec3(36.5, 1, 26.5)));
+        h.getLevel().addFreshEntity(boat);
+        String keep = dropMobs ? boat.getUUID().toString() : husk.getUUID().toString();
+        String drop = dropMobs ? husk.getUUID().toString() : boat.getUUID().toString();
+        AtomicInteger onKeep = new AtomicInteger(), onDrop = new AtomicInteger();
+        h.onEachTick(() -> {
+            for (MountState m : be.mountStates()) {
+                if (keep.equals(m.targetId)) onKeep.incrementAndGet();
+                if (drop.equals(m.targetId)) onDrop.incrementAndGet();
+            }
+        });
+        logEvery(h, be, tag, 40);
+        h.runAtTickTime(200, () -> {
+            boolean dropTracked = be.sensor().active().stream().anyMatch(t -> t.id.equals(drop));
+            FcsMod.LOG.info("[radar_fcs test] {}: ticks on the kept type {}, on the dropped type {}, dropped one active {}",
+                    tag, onKeep.get(), onDrop.get(), dropTracked);
+            // лодку разбивает первое же попадание - дальше стоящий хаск остаётся единственной целью и всё равно не берётся
+            if (onKeep.get() == 0) h.fail("gun did not engage the static target of the type that is not dropped");
+            if (onDrop.get() > 0 || dropTracked) h.fail("static target of the dropped type was engaged: " + onDrop.get() + " ticks");
+            h.succeed();
+        });
+    }
+
+    /** Старые настройки сброса (одна на все типы, до 1.5) переносятся на каждый тип; новые - сохраняются по типам. */
+    @GameTest(template = ARENA, batch = "set_drop_nbt", timeoutTicks = 20)
+    public static void dropSettingsNbtPerTypeAndMigration(GameTestHelper h) {
+        int ships = EngageSettings.Category.SHIPS.ordinal(), mobs = EngageSettings.Category.MOBS.ordinal(),
+                ent = EngageSettings.Category.ENTITIES.ordinal(), shells = EngageSettings.Category.SHELLS.ordinal();
+        net.minecraft.nbt.CompoundTag old = new net.minecraft.nbt.CompoundTag();
+        old.putBoolean("DropStatic", true);
+        old.putInt("StaticTicks", 40);
+        old.putBoolean("DropMoving", true);
+        old.putInt("DropShots", 4);
+        EngageSettings o = dev.radarfcs.fcs.SettingsNbt.read(old);
+        if (o.dropStatic[ships] || !o.dropStatic[mobs] || !o.dropStatic[ent] || o.dropStatic[shells])
+            h.fail("old drop-static not migrated: " + java.util.Arrays.toString(o.dropStatic));
+        if (!o.dropMoving[mobs] || o.dropMoving[shells] || o.staticTicks[ent] != 40 || o.dropAfterShots[shells] != 4)
+            h.fail("old drop settings not migrated");
+        EngageSettings n = new EngageSettings();
+        n.dropStatic[mobs] = false;
+        n.dropMoving[ent] = true;
+        n.staticTicks[mobs] = 60;
+        n.dropAfterShots[shells] = 2;
+        EngageSettings r = dev.radarfcs.fcs.SettingsNbt.read(dev.radarfcs.fcs.SettingsNbt.write(n));
+        if (r.dropStatic[mobs] || !r.dropStatic[ent] || !r.dropMoving[ent] || r.dropMoving[mobs]
+                || r.staticTicks[mobs] != 60 || r.staticTicks[ent] != 20 || r.dropAfterShots[shells] != 2 || r.dropAfterShots[mobs] != 0)
+            h.fail("per-type drop settings not saved");
+        h.succeed();
     }
 
     /** Приоритет «наиболее дальняя»: пушка держит дальнюю цель, ближнюю не трогает. */

@@ -368,7 +368,7 @@ public class SolverTest {
         a.moving = false;
         a.lastMovingTick = a.lastTick - 5;                     // только что остановилась (разворот) - ещё не стоит
         expect("on stop: brief stop", first(all, pivot, s, st, 100), "A");
-        a.lastMovingTick = a.lastTick - s.staticTicks;
+        a.lastMovingTick = a.lastTick - s.staticTicks[EngageSettings.Category.of(a).ordinal()];
         expect("on stop: stopped", first(all, pivot, s, st, 100), "B");
         s.switchMode = EngageSettings.SwitchMode.NONE;
 
@@ -408,22 +408,44 @@ public class SolverTest {
         Track brief = table.observe("S3", Track.Kind.MOB, "S3", new Vec(7, 64, 0), 0.5, 50, false, null, TrackTable.Settings.DEFAULT);
         Track parked = table.observe("S4", Track.Kind.MOB, "S4", new Vec(8, 64, 0), 0.5, 50, false, null, TrackTable.Settings.DEFAULT);
         mov.moving = true; brief.lastMovingTick = 45; parked.lastMovingTick = 20;
-        f.staticTicks = 20;
+        f.setStaticTicks(20);
         EngageSettings.Category M = EngageSettings.Category.MOBS;
         boolean ok = !f.speedAllowed(M, 5) && f.speedAllowed(M, 30) && !f.speedAllowed(M, 60)
                 && f.speedAllowed(EngageSettings.Category.SHELLS, 200) && !f.speedAllowed(EngageSettings.Category.SHELLS, 0.05)
                 && !f.motionAllowed(still) && f.motionAllowed(mov) && f.motionAllowed(brief) && !f.motionAllowed(parked);
-        f.dropStatic = false; f.dropMoving = true;
+        f.setDropStatic(false); f.setDropMoving(true);
         ok &= f.motionAllowed(still) && !f.motionAllowed(mov) && !f.motionAllowed(brief) && f.motionAllowed(parked);
         // снаряды и ракеты летят всегда: сброс по движению их не касается (иначе «сбрасывать движущиеся» выключал перехват)
         Track shell = table.observe("S5", Track.Kind.PROJECTILE, "S5", new Vec(9, 64, 0), 0.5, 50, false, null, TrackTable.Settings.DEFAULT);
         shell.moving = true;
         ok &= f.motionAllowed(shell);
-        f.dropStatic = true; f.dropMoving = true;
+        java.util.Arrays.fill(f.dropStatic, true); java.util.Arrays.fill(f.dropMoving, true);
         ok &= f.motionAllowed(shell);
-        f.dropStatic = false; f.dropMoving = true;
-        f.staticTicks = 0;
+        f.setDropStatic(false); f.setDropMoving(true);
+        f.setStaticTicks(0);
         ok &= f.motionAllowed(brief);
+        // сброс у каждого типа свой: мобов - движущихся, сущностей - стоящих (у сущностей своё время стояния)
+        EngageSettings g = new EngageSettings();
+        Track ent = table.observe("S6", Track.Kind.EXTERNAL, "S6", new Vec(10, 64, 0), 0.5, 50, false, null, TrackTable.Settings.DEFAULT);
+        ent.lastMovingTick = 45;                                      // стоит 5 тиков
+        int mi = M.ordinal(), ei = EngageSettings.Category.ENTITIES.ordinal();
+        g.dropStatic[mi] = false; g.dropMoving[mi] = true;
+        g.dropStatic[ei] = true; g.dropMoving[ei] = false;
+        g.staticTicks[ei] = 5;
+        ok &= g.motionAllowed(still) && !g.motionAllowed(mov) && !g.motionAllowed(ent);
+        g.staticTicks[ei] = 20;
+        ok &= g.motionAllowed(ent);                                   // 5 тиков стояния < 20 - ещё не стоящая
+        ok &= !g.dropStatic[EngageSettings.Category.SHIPS.ordinal()] && new EngageSettings().dropStatic[mi];
+        g.dropAfterShots[mi] = 4;
+        ok &= g.dropAfterShots(still) == 4 && g.dropAfterShots(ent) == 0;
+        g.setDropStatic(true);
+        ok &= !g.dropStatic[EngageSettings.Category.SHIPS.ordinal()] && !g.dropStatic[EngageSettings.Category.SHELLS.ordinal()];
+        EngageSettings gc = g.copy();
+        gc.dropAfterShots[mi] = 7;
+        ok &= g.dropAfterShots[mi] == 4;                              // копия - свои массивы
+        g.dropStatic[EngageSettings.Category.SHELLS.ordinal()] = true;
+        g.sanitize();
+        ok &= !g.dropStatic[EngageSettings.Category.SHELLS.ordinal()];
         f.fireMode = EngageSettings.FireMode.SINGLE;
         ok &= f.roundsPerSalvo() == 1;
         f.fireMode = EngageSettings.FireMode.BURST; f.burstLength = 7;

@@ -5,6 +5,7 @@
 - Interception spreads over a salvo: each gun takes its own incoming projectile. Computers of different networks never affect each other.
 - Computer priority in a radar network (1–99, set on the Status tab): the main computer controls the network guns, target and rockets; the others are backups.
 - Mouse wheel zoom in the Radar Monitor window.
+- Drop settings per target type: drop static, standing time, drop moving and drop after N shots — each type has its own (old settings carry over to every type).
 
 **Changed**
 - Drop after N shots: the guns move to the next target, and the old one stays a target but goes to the end of its priority group (shared by all guns).
@@ -25,6 +26,7 @@
 - Перехват распределяется по залпу: каждая пушка берёт свой летящий снаряд. Вычислители разных сетей друг на друга не влияют.
 - Приоритет вычислителей в радарной сети (1–99, вкладка «Состояние»): главный управляет пушками, целью и ракетами сети, остальные — запасные.
 - Приближение колесом в окне радарного монитора.
+- Настройки сброса у каждого типа цели свои: сброс стоящих, время стояния, сброс движущихся и сброс после N выстрелов (старые настройки переносятся на все типы).
 
 **Изменено**
 - Сброс после N выстрелов: пушки переходят на следующую цель, а прежняя остаётся целью, но уходит в конец своей группы приоритета (общей для всех пушек).

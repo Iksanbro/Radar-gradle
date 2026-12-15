@@ -735,7 +735,9 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     public void onShotAt(MountState gun, String targetId, long now) {
         shotsAt.merge(targetId, 1, Integer::sum);
         int n = gun.shotsAt.merge(targetId, 1, Integer::sum);
-        if (settings.dropAfterShots <= 0 || n < settings.dropAfterShots) return;
+        dev.radarfcs.core.Track t = sensor.get(targetId);          // у каждого типа цели свой счёт до понижения
+        int limit = t == null ? 0 : settings.dropAfterShots(t);
+        if (limit <= 0 || n < limit) return;
         for (MountState m : mounts.values()) m.shotsAt.remove(targetId);
         gun.pick.shareDemoted(demoted);
         gun.pick.demote(targetId, now);

@@ -137,7 +137,7 @@ public class FirepowerGameTests {
         CbcMount mount = CbcMount.of(h.getLevel().getBlockEntity(h.absolutePos(mountRel)));
         if (mount == null) throw new GameTestAssertException("compact mount is not recognized as a mount");
         FireControlBlockEntity be = fcs(h, new BlockPos(34, 1, 26));
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         dev.radarfcs.block.AimControllerBlockEntity yc = dev.radarfcs.block.AimControllerBlockEntity.find(h.getLevel(), h.absolutePos(mountRel), false);
         if (yc == null) throw new GameTestAssertException("no yaw controller");
         yc.limits.set(40, 40);

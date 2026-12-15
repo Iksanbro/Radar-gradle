@@ -89,7 +89,7 @@ public class TurretGameTests {
                 mount = new BlockPos(10, 1, 36);
         autocannon(h, mount, Direction.EAST, 4, 64);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);        // цель стоит - иначе «нет целей»
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));        // цель стоит - иначе «нет целей»
         h.setBlock(rot, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
         h.setBlock(sight, FcsRegistry.SIGHT.get().defaultBlockState().setValue(SightBlock.FACING, Direction.EAST));
@@ -176,7 +176,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         // цель сбоку и выше: нужен и поворот, и подъём ствола
         var target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 46.5), 0, 0));
         h.setBlock(new BlockPos(28, 3, 46), Blocks.STONE.defaultBlockState());
@@ -219,7 +219,7 @@ public class TurretGameTests {
         GunLinkBlockEntity l2 = gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         var target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 40.5), 0, 0));
         h.setBlock(new BlockPos(28, 3, 40), Blocks.STONE.defaultBlockState());
         AtomicInteger hits = FcsGameTests.countHits(h, target);
@@ -297,7 +297,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         onMain.saveSettings(new dev.radarfcs.fcs.GunSettings(dev.radarfcs.fcs.GunSettings.Type.AUTOCANNON, true, true, "", 0, h.absolutePos(mount)));
         be.requestDiscover();
         var target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 46.5), 0, 0));
@@ -334,7 +334,7 @@ public class TurretGameTests {
         floor(h);
         BlockPos fcsPos = new BlockPos(6, 1, 28), drive = new BlockPos(10, 1, 30), sight = new BlockPos(12, 2, 30);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         h.setBlock(drive, FcsRegistry.GUN_DRIVE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP)
                 .setValue(GunDriveBlock.PITCH, false));
         FcsGameTests.CREATED.add(h.absolutePos(drive));
@@ -448,7 +448,7 @@ public class TurretGameTests {
         gunLink(h, pitchDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
         gunLink(h, yawDrive, Direction.EAST, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         link(h, yawDrive, Direction.SOUTH, fcsPos);
         BlockPos a = h.absolutePos(new BlockPos(8, 4, 27));
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
@@ -984,7 +984,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, Direction.EAST, gun);
         gunLink(h, pitchDrive, Direction.UP, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         link(h, yawDrive, Direction.SOUTH, fcsPos);
         // клей: площадка с подшипником наклона, его приводом и мотором; ствол с прицелом и линком
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(pitch.north());
@@ -1104,7 +1104,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, Direction.EAST, gun);
         gunLink(h, pitchDrive, Direction.UP, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         link(h, yawDrive, Direction.SOUTH, fcsPos);
         // клей раздельно: площадка курса (подшипник наклона, шестерни, привод, мотор) и часть наклона (станок, пушка, линк)
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(mount.west());
@@ -1249,7 +1249,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, Direction.EAST, gun);
         gunLink(h, pitchDrive, Direction.UP, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         link(h, yawDrive, Direction.SOUTH, fcsPos);
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(mount.west());
         h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
@@ -1434,7 +1434,7 @@ public class TurretGameTests {
         gunLink(h, yawDrive, Direction.EAST, gun);
         gunLink(h, pitchDrive, Direction.UP, gun);
         FireControlBlockEntity be = fcsBare(h, fcsPos);
-        SettingsGameTests.configure(be, st -> st.dropStatic = false);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         link(h, yawDrive, Direction.SOUTH, fcsPos);
         // клей: площадка с подшипником наклона, его приводом и мотором; ствол с прицелом и линком
         BlockPos a = h.absolutePos(yaw.above()), b = h.absolutePos(pitch.north());
