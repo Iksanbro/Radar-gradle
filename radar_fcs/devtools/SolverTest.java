@@ -388,6 +388,13 @@ public class SolverTest {
                 && !f.motionAllowed(still) && f.motionAllowed(mov) && f.motionAllowed(brief) && !f.motionAllowed(parked);
         f.dropStatic = false; f.dropMoving = true;
         ok &= f.motionAllowed(still) && !f.motionAllowed(mov) && !f.motionAllowed(brief) && f.motionAllowed(parked);
+        // снаряды и ракеты летят всегда: сброс по движению их не касается (иначе «сбрасывать движущиеся» выключал перехват)
+        Track shell = table.observe("S5", Track.Kind.PROJECTILE, "S5", new Vec(9, 64, 0), 0.5, 50, false, null, TrackTable.Settings.DEFAULT);
+        shell.moving = true;
+        ok &= f.motionAllowed(shell);
+        f.dropStatic = true; f.dropMoving = true;
+        ok &= f.motionAllowed(shell);
+        f.dropStatic = false; f.dropMoving = true;
         f.staticTicks = 0;
         ok &= f.motionAllowed(brief);
         f.fireMode = EngageSettings.FireMode.SINGLE;

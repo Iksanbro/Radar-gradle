@@ -24,6 +24,7 @@ import dev.radarfcs.iff.TransponderMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
@@ -82,6 +83,36 @@ public class InterceptGameTests {
     @AfterBatch(batch = "intercept_fast") public static void a6(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_rocket") public static void b7(ServerLevel l) { setup(l); }
     @AfterBatch(batch = "intercept_rocket") public static void a7(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_dropmoving") public static void bs_dropmoving(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_dropmoving") public static void as_dropmoving(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_dropstatic") public static void bs_dropstatic(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_dropstatic") public static void as_dropstatic(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_dropshots") public static void bs_dropshots(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_dropshots") public static void as_dropshots(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_switchshots") public static void bs_switchshots(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_switchshots") public static void as_switchshots(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_switchtime") public static void bs_switchtime(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_switchtime") public static void as_switchtime(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_switchstop") public static void bs_switchstop(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_switchstop") public static void as_switchstop(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_noprio") public static void bs_noprio(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_noprio") public static void as_noprio(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_farthest") public static void bs_farthest(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_farthest") public static void as_farthest(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_single") public static void bs_single(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_single") public static void as_single(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_burst") public static void bs_burst(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_burst") public static void as_burst(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_threatall") public static void bs_threatall(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_threatall") public static void as_threatall(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_shellsoff") public static void bs_shellsoff(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_shellsoff") public static void as_shellsoff(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_blacklist") public static void bs_blacklist(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_blacklist") public static void as_blacklist(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_speedwin") public static void bs_speedwin(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_speedwin") public static void as_speedwin(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_set_mountown") public static void bs_mountown(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_set_mountown") public static void as_mountown(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_apart") public static void b11(ServerLevel l) { setup(l); }
     @AfterBatch(batch = "intercept_apart") public static void a11(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_spread") public static void b10(ServerLevel l) { setup(l); }
@@ -264,6 +295,138 @@ public class InterceptGameTests {
             if (mod && o.intercepted().get() < 4) h.fail("only " + o.intercepted().get() + " of 6 stones shot down");
             h.succeed();
         });
+    }
+
+    /**
+     * Проверка настройки вычислителя на перехвате: автопушка и 4 болванки по очереди (как {@code interceptsIncomingShells}).
+     * intercept - пушка должна стрелять и (с CBC Interception) сбить хотя бы 2; иначе - не стрелять по снарядам вовсе.
+     */
+    static void salvoWithSettings(GameTestHelper h, String name, Consumer<EngageSettings> cfg, boolean intercept) {
+        FireControlBlockEntity be = battery(h);
+        // только снаряды: корабли Sable, сохранённые в мире прошлыми прогонами, не должны стать целью
+        configure(be, s -> {
+            for (EngageSettings.Category c : EngageSettings.Category.values()) {
+                if (c != EngageSettings.Category.SHELLS && c != EngageSettings.Category.ROCKETS) s.enabled[c.ordinal()] = false;
+            }
+        });
+        configure(be, cfg);
+        boolean mod = ModList.get().isLoaded("cbcintercept");
+        List<AbstractCannonProjectile> shells = new ArrayList<>();
+        Outcome o = watch(h, shells);
+        AtomicInteger rounds = countRounds(h, MOUNT), sawTarget = new AtomicInteger();
+        for (int i = 0; i < 4; i++) {
+            int k = i;
+            h.runAtTickTime(20 + 30 * i, () -> shells.add(launch(h, "createbigcannons:shot",
+                    new Vec3(110.5, 24, 32.5 + (k % 2 == 0 ? 0 : 20)), new Vec3(20.5, 1, 32.5), 5.0)));
+        }
+        h.onEachTick(() -> {
+            for (MountState m : be.mountStates()) {
+                if (m.targetId != null && be.sensor().active().stream().anyMatch(t -> t.id.equals(m.targetId) && t.kind == Track.Kind.PROJECTILE)) {
+                    sawTarget.incrementAndGet();
+                }
+            }
+        });
+        h.runAtTickTime(240, () -> {
+            FcsMod.LOG.info("[radar_fcs test] intercept_set {}: gun on a shell {} ticks, {} rounds, {} shot down, {} landed, expect {}",
+                    name, sawTarget.get(), rounds.get(), o.intercepted().get(), o.landed().get(), intercept ? "interception" : "no fire");
+            if (intercept) {
+                if (rounds.get() == 0) h.fail(name + ": no rounds fired at incoming shells");
+                if (mod && o.intercepted().get() < 2) h.fail(name + ": only " + o.intercepted().get() + " of 4 shells shot down");
+            } else if (rounds.get() > 0 || sawTarget.get() > 0) {
+                h.fail(name + ": the gun engaged shells it must ignore (" + rounds.get() + " rounds)");
+            }
+            h.succeed();
+        });
+    }
+
+    /** Настройка вычислителя при перехвате: «Сбрасывать движущиеся цели» - снаряды летят всегда, их это не касается. */
+    @GameTest(template = ARENA, batch = "intercept_set_dropmoving", timeoutTicks = 260)
+    public static void interceptSettingDropMoving(GameTestHelper h) {
+        salvoWithSettings(h, "dropmoving", s -> { s.dropMoving = true; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: статичные не сбрасываются. */
+    @GameTest(template = ARENA, batch = "intercept_set_dropstatic", timeoutTicks = 260)
+    public static void interceptSettingDropStaticOff(GameTestHelper h) {
+        salvoWithSettings(h, "dropstatic", s -> { s.dropStatic = false; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: сброс после 3 выстрелов - следующий снаряд берётся. */
+    @GameTest(template = ARENA, batch = "intercept_set_dropshots", timeoutTicks = 260)
+    public static void interceptSettingDropAfterShots(GameTestHelper h) {
+        salvoWithSettings(h, "dropshots", s -> { s.dropAfterShots = 3; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: переключение после 2 выстрелов. */
+    @GameTest(template = ARENA, batch = "intercept_set_switchshots", timeoutTicks = 260)
+    public static void interceptSettingSwitchAfterShots(GameTestHelper h) {
+        salvoWithSettings(h, "switchshots", s -> { s.switchMode = EngageSettings.SwitchMode.AFTER_SHOTS; s.switchShots = 2; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: переключение через 0.5 с. */
+    @GameTest(template = ARENA, batch = "intercept_set_switchtime", timeoutTicks = 260)
+    public static void interceptSettingSwitchAfterTime(GameTestHelper h) {
+        salvoWithSettings(h, "switchtime", s -> { s.switchMode = EngageSettings.SwitchMode.AFTER_TIME; s.switchTicks = 10; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: переключение при остановке. */
+    @GameTest(template = ARENA, batch = "intercept_set_switchstop", timeoutTicks = 260)
+    public static void interceptSettingSwitchOnStop(GameTestHelper h) {
+        salvoWithSettings(h, "switchstop", s -> { s.switchMode = EngageSettings.SwitchMode.ON_STOP; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: без перехода на более важную. */
+    @GameTest(template = ARENA, batch = "intercept_set_noprio", timeoutTicks = 260)
+    public static void interceptSettingNoSwitchByPriority(GameTestHelper h) {
+        salvoWithSettings(h, "noprio", s -> { s.switchByPriority = false; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: дальняя первой, без «раньше долетит». */
+    @GameTest(template = ARENA, batch = "intercept_set_farthest", timeoutTicks = 260)
+    public static void interceptSettingFarthestNoImpactFirst(GameTestHelper h) {
+        salvoWithSettings(h, "farthest", s -> { s.priority = EngageSettings.Priority.FARTHEST; s.impactFirst = false; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: одиночные с паузой. */
+    @GameTest(template = ARENA, batch = "intercept_set_single", timeoutTicks = 260)
+    public static void interceptSettingSingleShots(GameTestHelper h) {
+        salvoWithSettings(h, "single", s -> { s.fireMode = EngageSettings.FireMode.SINGLE; s.pauseTicks = 4; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: очереди по 3. */
+    @GameTest(template = ARENA, batch = "intercept_set_burst", timeoutTicks = 260)
+    public static void interceptSettingBursts(GameTestHelper h) {
+        salvoWithSettings(h, "burst", s -> { s.fireMode = EngageSettings.FireMode.BURST; s.burstLength = 3; s.pauseTicks = 6; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: перехватывать все чужие. */
+    @GameTest(template = ARENA, batch = "intercept_set_threatall", timeoutTicks = 260)
+    public static void interceptSettingThreatAll(GameTestHelper h) {
+        salvoWithSettings(h, "threatall", s -> { s.threat = EngageSettings.Threat.ALL; }, true);
+    }
+
+    /** Настройка вычислителя при перехвате: снаряды выключены. */
+    @GameTest(template = ARENA, batch = "intercept_set_shellsoff", timeoutTicks = 260)
+    public static void interceptSettingShellsOff(GameTestHelper h) {
+        salvoWithSettings(h, "shellsoff", s -> { s.enabled[EngageSettings.Category.SHELLS.ordinal()] = false; }, false);
+    }
+
+    /** Настройка вычислителя при перехвате: болванка в чёрном списке. */
+    @GameTest(template = ARENA, batch = "intercept_set_blacklist", timeoutTicks = 260)
+    public static void interceptSettingBlacklisted(GameTestHelper h) {
+        salvoWithSettings(h, "blacklist", s -> { s.blacklist.add("createbigcannons:shot"); }, false);
+    }
+
+    /** Настройка вычислителя при перехвате: окно скорости снарядов от 500 м/с. */
+    @GameTest(template = ARENA, batch = "intercept_set_speedwin", timeoutTicks = 260)
+    public static void interceptSettingSpeedWindow(GameTestHelper h) {
+        salvoWithSettings(h, "speedwin", s -> { s.speedMin[EngageSettings.Category.SHELLS.ordinal()] = 500; }, false);
+    }
+
+    /** Настройка вычислителя при перехвате: у пушки свои цели без снарядов. */
+    @GameTest(template = ARENA, batch = "intercept_set_mountown", timeoutTicks = 260)
+    public static void interceptSettingMountOwnTargets(GameTestHelper h) {
+        salvoWithSettings(h, "mountown", s -> { dev.radarfcs.core.MountTargets mt = dev.radarfcs.core.MountTargets.from(s); mt.enabled[EngageSettings.Category.SHELLS.ordinal()] = false; s.mountTargets.put(h.absolutePos(MOUNT).asLong(), mt); }, false);
     }
 
     /**

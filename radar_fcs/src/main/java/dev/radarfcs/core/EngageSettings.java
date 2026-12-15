@@ -220,8 +220,11 @@ public final class EngageSettings {
     /**
      * Подходит ли цель по движению: статичные и движущиеся можно сбрасывать отдельно. Корабль Sable статичным не
      * сбрасывается: висящий или стоящий корабль - такая же цель (иначе корабли без хода не атакуют друг друга).
+     * Снаряды и ракеты летят всегда - сброс по движению их не касается (иначе «сбрасывать движущиеся» выключал
+     * перехват целиком); что перехватывать, задаёт вкладка «Перехват».
      */
     public boolean motionAllowed(Track t) {
+        if (t.kind == Track.Kind.PROJECTILE) return true;
         if (t.kind == Track.Kind.SHIP && isStatic(t)) return true;
         return isStatic(t) ? !dropStatic : !dropMoving;
     }

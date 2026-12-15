@@ -48,6 +48,8 @@ public class SettingsGameTests {
     private static final BlockPos MOUNT = new BlockPos(10, 1, 32);
     private static final BlockPos FCS = new BlockPos(6, 1, 28);
 
+    @BeforeBatch(batch = "set_drop_moving") public static void bDm(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_drop_moving") public static void aDm(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_net_priority") public static void bNp(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_net_priority") public static void aNp(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_burst") public static void b1(ServerLevel l) { FcsGameTests.direct(l); }
@@ -492,6 +494,32 @@ public class SettingsGameTests {
         logEvery(h, be, "set_static", 40);
         h.succeedWhen(() -> {
             if (hits.get() == 0) throw new GameTestAssertException("static target not hit yet");
+        });
+    }
+
+    /**
+     * «Сбрасывать движущиеся цели» (статичные - не сбрасывать): идущий хаск - не цель, стоящий - цель. Снаряды
+     * этой настройкой не сбрасываются - см. {@code InterceptGameTests.interceptSettingDropMoving}.
+     */
+    @GameTest(template = ARENA, batch = "set_drop_moving", timeoutTicks = 300)
+    public static void dropMovingSkipsMovingMob(GameTestHelper h) {
+        floor(h);
+        autocannon(h, MOUNT, Direction.EAST, 4, 128);
+        FireControlBlockEntity be = fcs(h, FCS);
+        configure(be, s -> { s.dropMoving = true; s.dropStatic = false; });
+        Mob walking = tough(movingTarget(h, EntityType.HUSK, new Vec3(36.5, 1, 24.5), 0.15, 12));
+        Mob standing = tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 38.5), 0, 0));
+        AtomicInteger hitsWalking = countHits(h, walking), hitsStanding = countHits(h, standing), onWalking = new AtomicInteger();
+        h.onEachTick(() -> {
+            for (MountState m : be.mountStates()) if (walking.getUUID().toString().equals(m.targetId)) onWalking.incrementAndGet();
+        });
+        logEvery(h, be, "set_drop_moving", 40);
+        h.runAtTickTime(280, () -> {
+            FcsMod.LOG.info("[radar_fcs test] set_drop_moving: hits walking {}, standing {}, ticks on the walking one {}", hitsWalking.get(),
+                    hitsStanding.get(), onWalking.get());
+            if (onWalking.get() > 0 || hitsWalking.get() > 0) h.fail("moving target engaged: " + onWalking.get() + " ticks, " + hitsWalking.get() + " hits");
+            if (hitsStanding.get() == 0) h.fail("standing target not hit");
+            h.succeed();
         });
     }
 
