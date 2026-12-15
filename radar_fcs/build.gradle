@@ -233,6 +233,14 @@ tasks.matching { it.name in ['runClient', 'runServer', 'runGameTestServer'] }.co
     }
 }
 
+// игровые тесты: корабли Sable прошлых прогонов (run/world/sublevels) появлялись, когда площадка нового теста загружала их
+// чанки, и становились целью - перед прогоном их убрать (-PfcsKeepSublevels - оставить)
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    doFirst {
+        if (!project.hasProperty('fcsKeepSublevels')) project.delete(project.file('run/world/sublevels'))
+    }
+}
+
 tasks.withType(ProcessResources).configureEach {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
