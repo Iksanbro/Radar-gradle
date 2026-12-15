@@ -1725,3 +1725,8 @@
      обе вернулись к ней - по 64 выстрела, цель не сброшена), `demotedTargetStaysAboveLowerGroups` (2 хаска уровня 4 и
      лодка уровня 1, N = 3: пушка ходит между хасками, лодку - ни разу, хотя она цель), `interceptSettingDropAfterShots`
      - 4 из 4 болванок.
+   - Полная матрица после правки: падения со «лишней» целью «ship-xxxx» (`targetDemotedAfterShots` - пушка весь тест на
+     корабле: у кораблей уровень выше мобов, огонь закрыт рельефом; `shellsFromOwnZoneAreFriendly`,
+     `interceptsFastCrossingShells`) - корабли Sable прошлых прогонов из `run/world/sublevels` (мир тестов общий,
+     3.8 ГБ накопилось). `build.gradle`: перед `runGameTestServer` `run/world/sublevels` удаляется
+     (`-PfcsKeepSublevels` - оставить).

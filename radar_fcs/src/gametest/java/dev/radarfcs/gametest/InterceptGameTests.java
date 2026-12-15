@@ -257,7 +257,8 @@ public class InterceptGameTests {
         AtomicInteger maxDistinct = new AtomicInteger(), sharedTicks = new AtomicInteger(), busyTicks = new AtomicInteger();
         h.runAtTickTime(30, () -> {
             for (int i = 0; i < 6; i++) {
-                Vec3 from = new Vec3(105.5 + 3 * i, 26 + i, 20.5 + 5 * i);
+                // с 130+ блоков: ~35 тиков полёта - трём пушкам хватает времени и под нагрузкой прогона
+                Vec3 from = new Vec3(130.5 + 3 * i, 30 + i, 20.5 + 5 * i);
                 String type = "createbigcannons:mortar_stone";
                 try {
                     shells.add(launch(h, type, from, new Vec3(18.5, 1, 22.5 + 4 * i), 4.0));

@@ -45,6 +45,8 @@ CBC Enchanced Shells (тепловая головка и программиру�
 ./gradlew runGameTestServer -PfcsMinimal    # только обязательные Create + CBC + Create Radars (без Sable и CBC-AT)
 ./gradlew runGameTestServer -PfcsTests=camera,infra   # только тесты с этими подстроками в имени (класс.метод)
 ./gradlew runGameTestServer -PfcsExtraMods=<папка>    # все аддоны: + jar'ы CurseForge (cbcatfix, CBC Neo Warfare, CBC Interception)
+# перед каждым прогоном игровых тестов удаляется run/world/sublevels - корабли Sable прошлых прогонов (иначе они
+# подгружались в площадки новых тестов и становились лишней целью); -PfcsKeepSublevels - оставить
 ./gradlew runGameTestServer -Pcbc_version=bsGaXKEd -Pradars_runtime_version=0.4.9.4-1.21.1   # CBC 5.11.3 + CR 0.4.9.4
 ./gradlew runGameTestServer -PfcsPerf -PfcsTests=perf -PfcsJfr=<файл.jfr> [-PfcsJfc=<настройки.jfc>]   # нагрузочная сцена + профиль JFR
 ./gradlew runServer -PfcsAutostop   # сгенерировать мир run/world и остановиться
