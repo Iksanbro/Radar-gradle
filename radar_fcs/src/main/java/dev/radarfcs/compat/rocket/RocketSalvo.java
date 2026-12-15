@@ -109,11 +109,9 @@ public final class RocketSalvo {
         return n;
     }
 
-    /** Настройки вычислителя сети (первого загруженного); нет - по умолчанию. */
+    /** Настройки главного вычислителя сети (наименьший номер приоритета); нет - по умолчанию. */
     public static EngageSettings settings(ServerLevel level, UUID network) {
-        for (BlockPos p : LinkRegistry.members(level, network)) {
-            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FireControlBlockEntity f) return f.settings();
-        }
-        return DEFAULTS;
+        FireControlBlockEntity f = dev.radarfcs.fcs.NetworkTargets.master(level, network);
+        return f != null ? f.settings() : DEFAULTS;
     }
 }

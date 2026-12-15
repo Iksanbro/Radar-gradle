@@ -43,7 +43,15 @@ public final class NetworkTargets {
         for (BlockPos p : LinkRegistry.members(level, network)) {
             if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FireControlBlockEntity f) out.add(f);
         }
+        out.sort(FireControlBlockEntity.BY_RANK);                         // главный вычислитель сети - первый
         return out;
+    }
+
+    /** Главный вычислитель сети (наименьший номер приоритета) или null. */
+    @Nullable
+    public static FireControlBlockEntity master(ServerLevel level, @Nullable UUID network) {
+        List<FireControlBlockEntity> c = computers(level, network);
+        return c.isEmpty() ? null : c.get(0);
     }
 
     @Nullable
@@ -83,6 +91,7 @@ public final class NetworkTargets {
                 default -> { }
             }
         }
+        computers.sort(FireControlBlockEntity.BY_RANK);                   // цель сети - прежде всего главного вычислителя
         String id = null;
         // снаряды и ракеты - не цели для ракет: такие цели не берутся, даже назначенные вручную
         for (RadarMonitorBlockEntity m : monitors) {

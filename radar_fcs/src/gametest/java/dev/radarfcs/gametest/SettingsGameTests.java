@@ -11,6 +11,7 @@ import dev.radarfcs.FcsMod;
 import dev.radarfcs.block.FireControlBlockEntity;
 import dev.radarfcs.core.EngageSettings;
 import dev.radarfcs.fcs.MountState;
+import dev.radarfcs.fcs.Status;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +48,8 @@ public class SettingsGameTests {
     private static final BlockPos MOUNT = new BlockPos(10, 1, 32);
     private static final BlockPos FCS = new BlockPos(6, 1, 28);
 
+    @BeforeBatch(batch = "set_net_priority") public static void bNp(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "set_net_priority") public static void aNp(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_burst") public static void b1(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "set_burst") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "set_stopped") public static void b20(ServerLevel l) { FcsGameTests.direct(l); }
@@ -198,6 +201,51 @@ public class SettingsGameTests {
         logEvery(h, be, "set_single", 40);
         h.runAtTickTime(360, () -> {
             checkSalvos(h, "set_single", rounds, 15, 1, 30, 5);
+            h.succeed();
+        });
+    }
+
+    /**
+     * Приоритет вычислителей в сети: первый вычислитель сети получает 1, подключённый позже - 2; пушкой сети управляет
+     * главный (1), второй - запасной (у его станка «другой вычислитель»). Номер, заданный игроком, меняет главного:
+     * первому - 5, и пушка переходит ко второму (2); автоматически номер игрока не переназначается.
+     */
+    @GameTest(template = ARENA, batch = "set_net_priority", timeoutTicks = 260)
+    public static void computerPriorityPicksMasterInNetwork(GameTestHelper h) {
+        floor(h);
+        autocannon(h, MOUNT, Direction.EAST, 3, 512);
+        FireControlBlockEntity a = fcs(h, FCS);
+        BlockPos bPos = new BlockPos(6, 1, 36);
+        FireControlBlockEntity[] b = {null};
+        tough(movingTarget(h, EntityType.HUSK, new Vec3(34.5, 1, 32.5), 0, 0));
+        SettingsGameTests.configure(a, st -> st.dropStatic = false);
+        h.runAtTickTime(30, () -> {                                        // второй вычислитель подключается позже
+            b[0] = FcsGameTests.fcsBare(h, bPos);
+            SettingsGameTests.configure(b[0], st -> st.dropStatic = false);
+            FcsGameTests.link(h, bPos, Direction.UP, FCS);
+        });
+        h.runAtTickTime(110, () -> {
+            MountState ma = a.mountStates().isEmpty() ? null : a.mountStates().get(0);
+            MountState mb = b[0].mountStates().isEmpty() ? null : b[0].mountStates().get(0);
+            FcsMod.LOG.info("[radar_fcs test] net_priority: a {} master {} mount {}, b {} master {} mount {}", a.networkPriority(), a.isMaster(),
+                    ma == null ? null : ma.status, b[0].networkPriority(), b[0].isMaster(), mb == null ? null : mb.status);
+            if (a.networkPriority() != 1 || b[0].networkPriority() != 2) {
+                h.fail("priorities: first " + a.networkPriority() + ", second " + b[0].networkPriority() + " (expected 1 and 2)");
+            }
+            if (!a.isMaster() || b[0].isMaster()) h.fail("master: first " + a.isMaster() + ", second " + b[0].isMaster());
+            if (ma == null || mb == null) h.fail("both computers must see the mount");
+            if (ma.status == Status.OTHER_FCS || mb.status != Status.OTHER_FCS) h.fail("mount must be controlled by the first computer: "
+                    + ma.status + " / " + mb.status);
+            a.setNetworkPriority(5);                                        // игрок: первому - 5
+        });
+        h.runAtTickTime(220, () -> {
+            MountState ma = a.mountStates().get(0), mb = b[0].mountStates().get(0);
+            FcsMod.LOG.info("[radar_fcs test] net_priority after 5: a {} master {} mount {}, b {} master {} mount {}", a.networkPriority(),
+                    a.isMaster(), ma.status, b[0].networkPriority(), b[0].isMaster(), mb.status);
+            if (a.networkPriority() != 5) h.fail("player's priority was reassigned: " + a.networkPriority());
+            if (a.isMaster() || !b[0].isMaster()) h.fail("master after the change: first " + a.isMaster() + ", second " + b[0].isMaster());
+            if (mb.status == Status.OTHER_FCS || ma.status != Status.OTHER_FCS) h.fail("mount must pass to the second computer: "
+                    + ma.status + " / " + mb.status);
             h.succeed();
         });
     }

@@ -22,6 +22,8 @@ public record FcsSettingsPayload(BlockPos pos, CompoundTag settings) implements 
             BlockPos.STREAM_CODEC, FcsSettingsPayload::pos,
             ByteBufCodecs.COMPOUND_TAG, FcsSettingsPayload::settings,
             FcsSettingsPayload::new);
+    /** Номер приоритета вычислителя в сети (только если игрок его изменил) - в том же теге, рядом с настройками. */
+    public static final String PRIORITY_KEY = "NetPriority";
     /** Дальше этого от блока (квадрат расстояния) настройки не принимаются. */
     private static final double MAX_DIST_SQR = 10 * 10;
 
@@ -40,6 +42,7 @@ public record FcsSettingsPayload(BlockPos pos, CompoundTag settings) implements 
             if (!sp.level().isLoaded(p.pos()) || sp.distanceToSqr(Vec3.atCenterOf(p.pos())) > MAX_DIST_SQR) return;
             if (sp.level().getBlockEntity(p.pos()) instanceof FireControlBlockEntity be) {
                 be.applySettings(SettingsNbt.read(p.settings()), sp);
+                if (p.settings().contains(PRIORITY_KEY)) be.setNetworkPriority(p.settings().getInt(PRIORITY_KEY));
             }
         });
     }

@@ -101,6 +101,86 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         super(FcsRegistry.FIRE_CONTROL_BE.get(), pos, state);
     }
 
+    // ---------------------------------------------------------------- приоритет в сети
+
+    /** Наибольший номер приоритета вычислителя в сети (1 - главный). */
+    public static final int MAX_PRIORITY = 99;
+    /** Номер приоритета в радарной сети: 1..99, меньше - главнее; 0 - ещё не назначен (вычислитель вне сети). */
+    private int netPriority;
+    /** Номер задан игроком: при подключении к новой сети не переназначается. */
+    private boolean netPriorityManual;
+    /** Сети, в которых номер назначен автоматически (подключение к другой сети - новый номер). */
+    private final Set<UUID> priorityNets = new HashSet<>();
+    /** Текущие радарные сети вычислителя (обновляются при поиске аппаратуры). */
+    private Set<UUID> networks = Set.of();
+    /** Главный в своих сетях: ни у одного загруженного вычислителя этих сетей номер не меньше. */
+    private boolean master = true;
+
+    /** Порядок вычислителей сети: главный - первый (номер приоритета, при равных - позиция). */
+    public static final java.util.Comparator<FireControlBlockEntity> BY_RANK =
+            java.util.Comparator.comparingInt(FireControlBlockEntity::rank).thenComparingLong(f -> f.getBlockPos().asLong());
+
+    /** Номер приоритета в сети (0 - не назначен). */
+    public int networkPriority() {
+        return netPriority;
+    }
+
+    /** Номер для сравнения: не назначенный - после всех, без питания - после всех с питанием (главным стал бы запасной). */
+    public int rank() {
+        return (netPriority <= 0 ? MAX_PRIORITY + 1 : netPriority) + (powered ? 0 : 1000);
+    }
+
+    public boolean isMaster() {
+        return master;
+    }
+
+    /** Радарные сети вычислителя (на момент последнего поиска аппаратуры). */
+    public Set<UUID> networks() {
+        return networks;
+    }
+
+    /** Номер приоритета с экрана (игрок): 1..99, дальше не переназначается автоматически. */
+    public void setNetworkPriority(int p) {
+        int v = Math.max(1, Math.min(MAX_PRIORITY, p));
+        if (v == netPriority && netPriorityManual) return;
+        netPriority = v;
+        netPriorityManual = true;
+        lastDiscover = Long.MIN_VALUE / 2;                                  // главный пересчитается в этом же тике
+        setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    /**
+     * Сети и номер приоритета: первый вычислитель сети получает 1, следующие - на 1 больше наибольшего номера в
+     * их сетях; подключение к другой сети - новый номер (если номер не задан игроком). Главный - с наименьшим номером
+     * (при равных - с меньшей позицией): он управляет пушками сети ({@code MountClaims}), его цель - цель сети,
+     * его настройки ракет - залп сети.
+     */
+    private void updateNetworkPriority(ServerLevel level) {
+        Set<UUID> nets = Set.copyOf(LinkRegistry.networksOf(level, worldPosition));
+        networks = nets;
+        List<FireControlBlockEntity> others = new ArrayList<>();
+        for (UUID n : nets) for (FireControlBlockEntity f : dev.radarfcs.fcs.NetworkTargets.computers(level, n)) {
+            if (f != this && !others.contains(f)) others.add(f);
+        }
+        boolean changed = false;
+        if (!nets.isEmpty() && (netPriority <= 0 || (!netPriorityManual && !priorityNets.containsAll(nets)))) {
+            int max = 0;
+            for (FireControlBlockEntity f : others) max = Math.max(max, f.netPriority);
+            int v = Math.min(MAX_PRIORITY, max + 1);
+            if (v != netPriority) changed = true;
+            netPriority = v;
+            priorityNets.clear();
+            priorityNets.addAll(nets);
+            setChanged();
+        }
+        boolean m = true;
+        for (FireControlBlockEntity f : others) if (BY_RANK.compare(f, this) < 0) m = false;
+        if (m != master) changed = true;
+        master = m;
+        if (changed) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, FireControlBlockEntity be) {
         if (level instanceof ServerLevel sl) be.tick(sl);
     }
@@ -350,6 +430,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     /** Подключённая аппаратура - только на радарных линках: станки CBC, радары Create Radars, мониторы. */
     private void discover(ServerLevel level, long now) {
+        updateNetworkPriority(level);
         Set<BlockPos> found = new HashSet<>();
         Map<BlockPos, dev.radarfcs.fcs.Turret> turrets = new LinkedHashMap<>();
         radars.clear();
@@ -672,6 +753,10 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     private void updateSummary(ServerLevel level) {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Radars", runningRadars);
+        if (!networks.isEmpty()) {
+            tag.putInt("NetPriority", netPriority);
+            tag.putBoolean("Master", master);
+        }
         tag.putBoolean("Power", powered);
         tag.putInt("Energy", energy.getEnergyStored());
         tag.putInt("EnergyCap", energy.getMaxEnergyStored());
@@ -772,6 +857,8 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         if (full && s.contains("Intercept")) out.add(s.getBoolean("Intercept")
                 ? Component.translatable("radar_fcs.report.intercept_on", s.getInt("Incoming")).withStyle(ChatFormatting.GRAY)
                 : Component.translatable("radar_fcs.report.intercept_off").withStyle(ChatFormatting.GOLD));
+        if (s.contains("NetPriority")) out.add(Component.translatable(s.getBoolean("Master") ? "radar_fcs.report.priority_master"
+                : "radar_fcs.report.priority_backup", s.getInt("NetPriority")).withStyle(s.getBoolean("Master") ? ChatFormatting.GREEN : ChatFormatting.GRAY));
         if (full && s.contains("Capacity")) out.add(Component.translatable("radar_fcs.report.memory", s.getInt("Capacity"),
                 s.getInt("Memory")).withStyle(ChatFormatting.GRAY));
         if (full && s.getInt("Usage") > 0) out.add(Component.translatable("radar_fcs.energy.stored", s.getInt("Energy"),
@@ -851,6 +938,14 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         tag.putString("OwnerTeam", ownerTeam);
         tag.put("Settings", SettingsNbt.write(settings));
         tag.putBoolean("Assemble", assembleWanted);
+        if (netPriority > 0) tag.putInt("NetPriority", netPriority);
+        tag.putBoolean("NetPriorityManual", netPriorityManual);
+        tag.putBoolean("Master", master);
+        if (!priorityNets.isEmpty()) {
+            ListTag nl = new ListTag();
+            for (UUID n : priorityNets) nl.add(net.minecraft.nbt.NbtUtils.createUUID(n));
+            tag.put("PriorityNets", nl);
+        }
         energy.save(tag);
     }
 
@@ -862,6 +957,11 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         ownerTeam = tag.getString("OwnerTeam");
         settings = SettingsNbt.read(tag.getCompound("Settings"));
         assembleWanted = !tag.contains("Assemble") || tag.getBoolean("Assemble");
+        netPriority = Math.max(0, Math.min(MAX_PRIORITY, tag.getInt("NetPriority")));
+        netPriorityManual = tag.getBoolean("NetPriorityManual");
+        master = !tag.contains("Master") || tag.getBoolean("Master");
+        priorityNets.clear();
+        for (Tag t : tag.getList("PriorityNets", Tag.TAG_INT_ARRAY)) priorityNets.add(net.minecraft.nbt.NbtUtils.loadUUID(t));
         energy.load(tag);
         effective = null;
         if (tag.contains("Summary", Tag.TAG_COMPOUND)) summary = tag.getCompound("Summary");

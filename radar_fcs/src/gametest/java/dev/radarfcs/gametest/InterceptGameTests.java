@@ -82,6 +82,8 @@ public class InterceptGameTests {
     @AfterBatch(batch = "intercept_fast") public static void a6(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_rocket") public static void b7(ServerLevel l) { setup(l); }
     @AfterBatch(batch = "intercept_rocket") public static void a7(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_apart") public static void b11(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_apart") public static void a11(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_spread") public static void b10(ServerLevel l) { setup(l); }
     @AfterBatch(batch = "intercept_spread") public static void a10(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_nomod") public static void b8(ServerLevel l) { FcsGameTests.direct(l, 200); }
@@ -260,6 +262,54 @@ public class InterceptGameTests {
             if (maxDistinct.get() < 3) h.fail("guns did not spread over the salvo: at most " + maxDistinct.get() + " distinct shells at once");
             if (sharedTicks.get() > busyTicks.get() / 4) h.fail("guns shared a shell while others were free in " + sharedTicks.get() + " of " + busyTicks.get() + " ticks");
             if (mod && o.intercepted().get() < 4) h.fail("only " + o.intercepted().get() + " of 6 stones shot down");
+            h.succeed();
+        });
+    }
+
+    /**
+     * Не связанные в одну сеть вычислители друг на друга не влияют: две батареи (своя пушка и свой вычислитель в своей
+     * сети) по тем же камням - каждая берёт самый опасный для себя, а не «свободный» после другой батареи.
+     */
+    @GameTest(template = ARENA, batch = "intercept_apart", timeoutTicks = 200)
+    public static void interceptSpreadStaysInsideNetwork(GameTestHelper h) {
+        floor(h);
+        BlockPos m1 = new BlockPos(10, 1, 26), m2 = new BlockPos(10, 1, 38), f1 = new BlockPos(4, 1, 24), f2 = new BlockPos(4, 1, 40);
+        autocannon(h, m1, Direction.EAST, 4, 512);
+        autocannon(h, m2, Direction.EAST, 4, 512);
+        FireControlBlockEntity a = FcsGameTests.fcsBare(h, f1), b = FcsGameTests.fcsBare(h, f2);
+        FcsGameTests.linkMount(h, m1, f1);
+        FcsGameTests.linkMount(h, m2, f2);
+        removeBarriers(h, new BlockPos(-4, 1, -60), new BlockPos(140, 70, 120));
+        forceArea(h, new BlockPos(-16, 0, -70), new BlockPos(150, 0, 130));
+        List<AbstractCannonProjectile> shells = new ArrayList<>();
+        Outcome o = watch(h, shells);
+        AtomicInteger both = new AtomicInteger(), same = new AtomicInteger();
+        h.runAtTickTime(30, () -> {
+            for (int i = 0; i < 3; i++) {
+                Vec3 from = new Vec3(105.5 + 3 * i, 26 + i, 28.5 + 2 * i);
+                try {
+                    shells.add(launch(h, "createbigcannons:mortar_stone", from, new Vec3(18.5, 1, 30.5 + 2 * i), 4.0));
+                } catch (GameTestAssertException e) {
+                    shells.add(launch(h, "createbigcannons:shot", from, new Vec3(18.5, 1, 30.5 + 2 * i), 4.0));
+                }
+            }
+        });
+        h.onEachTick(() -> {
+            if (h.getTick() < 31 || a.mountStates().isEmpty() || b.mountStates().isEmpty()) return;
+            String ta = a.mountStates().get(0).targetId, tb = b.mountStates().get(0).targetId;
+            if (ta == null || tb == null || activeShells(a) < 2) return;
+            both.incrementAndGet();
+            if (ta.equals(tb)) same.incrementAndGet();
+        });
+        h.runAtTickTime(180, () -> {
+            FcsMod.LOG.info("[radar_fcs test] intercept_apart: networks {} / {}, ticks with both guns on shells {}, on the same shell {}, "
+                    + "shot down {}, landed {}", a.networks(), b.networks(), both.get(), same.get(), o.intercepted().get(), o.landed().get());
+            if (a.networks().isEmpty() || b.networks().isEmpty() || !java.util.Collections.disjoint(a.networks(), b.networks())) {
+                h.fail("setup: the computers must be in different networks");
+            }
+            if (both.get() == 0) h.fail("guns did not engage the stones");
+            // в одной системе пушки разошлись бы по разным камням; разные системы - каждая по своему порядку
+            if (same.get() * 2 < both.get()) h.fail("unrelated computers spread over the salvo: same shell in only " + same.get() + " of " + both.get() + " ticks");
             h.succeed();
         });
     }

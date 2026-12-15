@@ -62,11 +62,18 @@ public final class FcsSettingsScreen extends Screen {
     /** Видит ли игрок коды «свой-чужой» и может ли их менять (владелец, его команда, оператор). */
     private final boolean iffAccess;
 
+    /** Номер приоритета вычислителя в сети (0 - не в сети) и каким он был при открытии экрана. */
+    private int netPriority;
+    private final int initialPriority;
+
     public FcsSettingsScreen(BlockPos pos, EngageSettings current, boolean iffAccess) {
         super(Component.translatable("radar_fcs.gui.title"));
         this.pos = pos;
         this.s = current.copy();
         this.iffAccess = iffAccess;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        netPriority = mc.level != null && mc.level.getBlockEntity(pos) instanceof FireControlBlockEntity be ? be.networkPriority() : 0;
+        initialPriority = netPriority;
     }
 
     @Override
@@ -305,6 +312,12 @@ public final class FcsSettingsScreen extends Screen {
     @org.jetbrains.annotations.Nullable private Boolean previewIntercept;
 
     /** Снимки для документации без мира: вкладка «Перехват» как с модом перехвата или без него. */
+    /** Номер приоритета в сети для снимка экрана без мира. */
+    public void previewPriority(int p) {
+        netPriority = p;
+        rebuildWidgets();
+    }
+
     public void previewIntercept(boolean available) {
         previewIntercept = available;
         rebuildWidgets();
@@ -430,6 +443,9 @@ public final class FcsSettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("radar_fcs.gui.disassemble"),
                         b -> PacketDistributor.sendToServer(new FcsCommandPayload(pos, FcsCommandPayload.DISASSEMBLE)))
                 .bounds(left + 142, y, 130, 20).tooltip(Tooltip.create(Component.translatable("radar_fcs.gui.disassemble_hint"))).build());
+        // приоритет в радарной сети: 1 - главный (управляет пушками сети), не в сети - «—»
+        intNumber(left + 240, y + ROW, () -> netPriority, v -> netPriority = Math.max(1, v), 1, FireControlBlockEntity.MAX_PRIORITY,
+                v -> v <= 0 ? Component.literal("—") : Component.literal(Integer.toString(v)));
     }
 
     private void dropTab(int y) {
@@ -604,10 +620,11 @@ public final class FcsSettingsScreen extends Screen {
                 hint(g, "radar_fcs.gui.pick_hint", y + 2);
             }
             case STATUS -> {
+                label(g, "radar_fcs.gui.net_priority", y + ROW);
                 List<Component> lines = minecraft != null && minecraft.level != null
                         && minecraft.level.getBlockEntity(pos) instanceof FireControlBlockEntity be
                         ? FireControlBlockEntity.summaryLines(be.summary(), true) : List.of();
-                int ly = top + 56;
+                int ly = top + 80;
                 outer:
                 for (Component c : lines) {
                     for (FormattedCharSequence part : font.split(c, W - 16)) {
@@ -730,7 +747,9 @@ public final class FcsSettingsScreen extends Screen {
     }
 
     private void save() {
-        PacketDistributor.sendToServer(new FcsSettingsPayload(pos, SettingsNbt.write(s.sanitize())));
+        net.minecraft.nbt.CompoundTag tag = SettingsNbt.write(s.sanitize());
+        if (netPriority > 0 && netPriority != initialPriority) tag.putInt(FcsSettingsPayload.PRIORITY_KEY, netPriority);
+        PacketDistributor.sendToServer(new FcsSettingsPayload(pos, tag));
         onClose();
     }
 

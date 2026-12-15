@@ -2,7 +2,8 @@
 
 ## English
 **New**
-- Interception: guns spread over a salvo — each gun takes a different incoming projectile while free ones remain, instead of all firing at the same one.
+- Interception: guns of one system spread over a salvo — each gun takes a different incoming projectile while free ones remain, instead of all firing at the same one. Computers not linked into one radar network never affect each other.
+- Computer priority in a radar network (1–99, lower is more important): the first computer of a network gets 1, each next one gets the next number; set it on the Status tab. The main computer controls the network guns, the network target and the rocket salvo; the others are backups and take over when it stops.
 - Mouse wheel over the map in the Radar Monitor window zooms in (only in the window).
 
 **Changed**
@@ -21,7 +22,8 @@
 
 ## Русский
 **Новое**
-- Перехват: пушки распределяются по залпу — каждая берёт свой летящий снаряд, пока есть свободные, а не все стреляют по одному.
+- Перехват: пушки одной системы распределяются по залпу — каждая берёт свой летящий снаряд, пока есть свободные, а не все стреляют по одному. Вычислители, не связанные в одну радарную сеть, друг на друга не влияют.
+- Приоритет вычислителей в радарной сети (1–99, меньше — главнее): первый вычислитель сети получает 1, каждый следующий — следующий номер; задаётся на вкладке «Состояние». Главный управляет пушками сети, целью сети и ракетным залпом, остальные — запасные и берут управление, когда он останавливается.
 - Колесо мыши над картой в окне радарного монитора — приближение (только в окне).
 
 **Изменено**

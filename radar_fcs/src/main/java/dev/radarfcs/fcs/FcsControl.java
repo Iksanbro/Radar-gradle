@@ -214,7 +214,7 @@ public final class FcsControl {
                     && !ms.enabled(EngageSettings.Category.of(t)));
             cands = TargetPicker.order(pool, pivot, ms, m.pick, now, FcsConfig.TARGET_SWITCH_RATIO.get(), designated);
             // перехват: снаряд, который уже держит другая пушка, уступить - первым свободный снаряд того же уровня
-            cands = InterceptSpread.spread(level, m.pos, cands, ms, designated, now);
+            cands = InterceptSpread.spread(level, InterceptSpread.scopes(fcs), m.pos, cands, ms, designated, now);
         }
         // Команда станку исполнится к следующему тику: решаем для снаряда, вылетающего через тик.
         BallisticSolver.Solution sol = null;
@@ -295,7 +295,7 @@ public final class FcsControl {
             if (kind == CbcMount.Kind.RAPID) setTrigger(m, false);
         }
         m.pick.acquire(target.id, now);
-        if (manual == null) InterceptSpread.claim(level, m.pos, target, now);
+        if (manual == null) InterceptSpread.claim(level, InterceptSpread.scopes(fcs), m.pos, target, now);
         m.targetId = target.id;
         m.targetName = target.name;
         m.hintPitch = Math.toRadians(sol.pitchDeg());
@@ -553,7 +553,7 @@ public final class FcsControl {
 
     /** Захват пушки вычислителем (одна пушка - один вычислитель); false - ею управляет другой. */
     private static boolean claim(ServerLevel level, FireControlBlockEntity fcs, MountState m, long now) {
-        if (!MountClaims.claim(level, m.pos, fcs.getBlockPos(), now)) {
+        if (!MountClaims.claim(level, m.pos, fcs.getBlockPos(), fcs.rank(), now)) {
             if (m.locked || m.triggerOn) releaseHardware(m);
             m.status = Status.OTHER_FCS;
             return false;

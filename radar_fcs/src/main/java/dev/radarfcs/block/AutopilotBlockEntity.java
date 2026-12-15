@@ -280,11 +280,9 @@ public abstract class AutopilotBlockEntity extends BlockEntity implements IHaveG
         Vec3 o = SableCompat.toWorld(level, Vec3.atCenterOf(worldPosition));
         Vec origin = new Vec(o.x, o.y, o.z);
         IffRule iff = IffRule.DEFAULT;
-        for (BlockPos p : computers) {
-            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FireControlBlockEntity f) {
-                iff = f.effectiveSettings().iffRule();
-                break;
-            }
+        for (FireControlBlockEntity f : rankedComputers(level)) {
+            iff = f.effectiveSettings().iffRule();
+            break;
         }
         TargetSensor.Context ctx = new TargetSensor.Context(owner, ownerTeam, iff, ship == null ? Set.of() : Set.of(ship), origin);
         sensor.sense(level, live, ctx, now, ALL, t -> false, id);
@@ -324,8 +322,7 @@ public abstract class AutopilotBlockEntity extends BlockEntity implements IHaveG
             String sel = be == null ? null : RadarLink.monitorSelection(be);
             if (sel != null) return sel;
         }
-        for (BlockPos p : computers) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof FireControlBlockEntity f)) continue;
+        for (FireControlBlockEntity f : rankedComputers(level)) {
             String des = f.currentDesignation();
             if (des != null) return des;
             for (MountState m : f.mountStates()) {
@@ -333,6 +330,16 @@ public abstract class AutopilotBlockEntity extends BlockEntity implements IHaveG
             }
         }
         return null;
+    }
+
+    /** Загруженные вычислители сети моста: главный (наименьший номер приоритета) - первый. */
+    private List<FireControlBlockEntity> rankedComputers(Level level) {
+        List<FireControlBlockEntity> out = new ArrayList<>();
+        for (BlockPos p : computers) {
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof FireControlBlockEntity f) out.add(f);
+        }
+        out.sort(FireControlBlockEntity.BY_RANK);
+        return out;
     }
 
     // ------------------------------------------------------------- настройки

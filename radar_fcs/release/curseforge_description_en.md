@@ -5,7 +5,8 @@
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
 ## 🆕 New in 1.5
-- **Interception spreads over a salvo:** each gun takes its own incoming projectile.
+- **Interception spreads over a salvo:** each gun of a system takes its own incoming projectile; computers not linked into one network never affect each other.
+- **Computer priority in a network (1–99):** the main computer (1) controls the network guns, target and rockets, the others are backups; new computers get the next number.
 - **Gun Drive with Create Aeronautics:** the power shaft passes straight through, the output is a cogwheel — put the drive right next to a bearing ring or a cogwheel on a mount shaft.
 - **Gun Bearing:** 256 RPM = 15°/tick; the barrel no longer lifts on fast far swings.
 - Turrets on Gun Drives no longer sway and keep up with moving targets; a gun fires again at a target that stopped.
@@ -91,7 +92,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 ### 💥 Shell & rocket interception (requires CBC Interception)
 
 *   Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
-*   **A salvo is spread over the guns:** the gun that took a projectile first keeps it, the others take free projectiles of the same level (across all computers); when none are free they help on the most dangerous one.
+*   **A salvo is spread over the guns:** the gun that took a projectile first keeps it, the other guns of the same network take free projectiles of the same level; when none are free they help on the most dangerous one. Computers of different networks never affect each other.
 *   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled: the tab opens, but its settings are greyed out with a note on what to install.
 
 ### ↩️ CBC shells hit the real surface

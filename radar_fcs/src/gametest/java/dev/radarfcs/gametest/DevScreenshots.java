@@ -523,8 +523,14 @@ public final class DevScreenshots {
             sc.previewIntercept(false);
         }
         if (uiTick == 115) shot(mc, "intercept_tab_locked");
+        // вкладка «Состояние»: приоритет вычислителя в сети
+        if (uiTick == 116 && mc.screen instanceof dev.radarfcs.client.FcsSettingsScreen sc) {
+            sc.showTab(8);
+            sc.previewPriority(2);
+        }
+        if (uiTick == 122) shot(mc, "status_tab_priority");
         // предметы камеры и камеры-целеуказателя крупно (модель и текстуры без мира)
-        if (uiTick == 118) mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("items")) {
+        if (uiTick == 125) mc.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("items")) {
             @Override
             public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float pt) {
                 g.fill(0, 0, width, height, 0xFF3A4450);
@@ -541,8 +547,8 @@ public final class DevScreenshots {
                 }
             }
         });
-        if (uiTick == 126) shot(mc, "designator_camera_item");
-        if (uiTick == 130) mc.stop();
+        if (uiTick == 133) shot(mc, "designator_camera_item");
+        if (uiTick == 137) mc.stop();
     }
 
     private static void cam(ServerLevel level, BlockPos at, Direction facing, float yaw, float pitch) {
