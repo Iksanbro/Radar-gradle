@@ -82,6 +82,8 @@ public class InterceptGameTests {
     @AfterBatch(batch = "intercept_fast") public static void a6(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_rocket") public static void b7(ServerLevel l) { setup(l); }
     @AfterBatch(batch = "intercept_rocket") public static void a7(ServerLevel l) { teardown(l); }
+    @BeforeBatch(batch = "intercept_spread") public static void b10(ServerLevel l) { setup(l); }
+    @AfterBatch(batch = "intercept_spread") public static void a10(ServerLevel l) { teardown(l); }
     @BeforeBatch(batch = "intercept_nomod") public static void b8(ServerLevel l) { FcsGameTests.direct(l, 200); }
     @BeforeBatch(batch = "intercept_radar") public static void b9(ServerLevel l) {
         setup(l);
@@ -199,6 +201,65 @@ public class InterceptGameTests {
             if (sawTarget.get() == 0) h.fail("incoming shells never became targets");
             if (rounds.get() == 0) h.fail("no rounds fired at incoming shells");
             if (mod && o.intercepted().get() < 4) h.fail("only " + o.intercepted().get() + " of " + launched.get() + " shells shot down");
+            h.succeed();
+        });
+    }
+
+    /**
+     * Залп (как держатель снарядов с 20 миномётными камнями): шесть камней разом с востока, три автопушки на одном
+     * вычислителе. Пушки должны взять разные камни, а не все - один самый опасный (до 1.5 все стреляли по одному).
+     */
+    @GameTest(template = ARENA, batch = "intercept_spread", timeoutTicks = 300)
+    public static void interceptSpreadsGunsOverSalvo(GameTestHelper h) {
+        floor(h);
+        List<BlockPos> mounts = List.of(new BlockPos(10, 1, 26), MOUNT, new BlockPos(10, 1, 38));
+        for (BlockPos mp : mounts) autocannon(h, mp, Direction.EAST, 4, 512);
+        FireControlBlockEntity be = fcs(h, FCS);
+        removeBarriers(h, new BlockPos(-4, 1, -60), new BlockPos(140, 70, 120));
+        forceArea(h, new BlockPos(-16, 0, -70), new BlockPos(150, 0, 130));
+        boolean mod = ModList.get().isLoaded("cbcintercept");
+        List<AbstractCannonProjectile> shells = new ArrayList<>();
+        Outcome o = watch(h, shells);
+        AtomicInteger maxDistinct = new AtomicInteger(), sharedTicks = new AtomicInteger(), busyTicks = new AtomicInteger();
+        h.runAtTickTime(30, () -> {
+            for (int i = 0; i < 6; i++) {
+                Vec3 from = new Vec3(105.5 + 3 * i, 26 + i, 20.5 + 5 * i);
+                String type = "createbigcannons:mortar_stone";
+                try {
+                    shells.add(launch(h, type, from, new Vec3(18.5, 1, 22.5 + 4 * i), 4.0));
+                } catch (GameTestAssertException e) {
+                    shells.add(launch(h, "createbigcannons:shot", from, new Vec3(18.5, 1, 22.5 + 4 * i), 4.0));
+                }
+            }
+        });
+        h.onEachTick(() -> {
+            long t = h.getTick();
+            if (t < 31) return;
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            int engaged = 0;
+            StringBuilder sb = new StringBuilder();
+            for (MountState m : be.mountStates()) {
+                if (m.targetId == null) continue;
+                boolean shell = be.sensor().active().stream().anyMatch(tr -> tr.id.equals(m.targetId) && tr.kind == Track.Kind.PROJECTILE);
+                if (!shell) continue;
+                engaged++;
+                ids.add(m.targetId);
+                sb.append(' ').append(m.targetId, 0, 4).append('/').append(m.status);
+            }
+            if (engaged >= 2) {
+                busyTicks.incrementAndGet();
+                if (ids.size() < engaged && activeShells(be) >= engaged) sharedTicks.incrementAndGet();
+            }
+            maxDistinct.accumulateAndGet(ids.size(), Math::max);
+            if (t % 10 == 0) FcsMod.LOG.info("[radar_fcs test] intercept_spread t {} shells {} guns{}", t, activeShells(be), sb);
+        });
+        h.runAtTickTime(280, () -> {
+            FcsMod.LOG.info("[radar_fcs test] intercept_spread: max distinct targets {}, ticks with 2+ guns on shells {}, of them sharing "
+                            + "a shell while others were free {}, shot down {}, landed {}, interception mod {}", maxDistinct.get(), busyTicks.get(),
+                    sharedTicks.get(), o.intercepted().get(), o.landed().get(), mod ? "on" : "absent");
+            if (maxDistinct.get() < 3) h.fail("guns did not spread over the salvo: at most " + maxDistinct.get() + " distinct shells at once");
+            if (sharedTicks.get() > busyTicks.get() / 4) h.fail("guns shared a shell while others were free in " + sharedTicks.get() + " of " + busyTicks.get() + " ticks");
+            if (mod && o.intercepted().get() < 4) h.fail("only " + o.intercepted().get() + " of 6 stones shot down");
             h.succeed();
         });
     }

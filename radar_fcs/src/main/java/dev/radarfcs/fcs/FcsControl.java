@@ -211,6 +211,8 @@ public final class FcsControl {
             pool.removeIf(t -> (ownTargets || !t.id.equals(designated)) && !TargetLists.matches(ms.whitelist, t)
                     && !ms.enabled(EngageSettings.Category.of(t)));
             cands = TargetPicker.order(pool, pivot, ms, m.pick, now, FcsConfig.TARGET_SWITCH_RATIO.get(), designated);
+            // перехват: снаряд, который уже держит другая пушка, уступить - первым свободный снаряд того же уровня
+            cands = InterceptSpread.spread(level, m.pos, cands, ms, designated, now);
         }
         // Команда станку исполнится к следующему тику: решаем для снаряда, вылетающего через тик.
         BallisticSolver.Solution sol = null;
@@ -291,6 +293,7 @@ public final class FcsControl {
             if (kind == CbcMount.Kind.RAPID) setTrigger(m, false);
         }
         m.pick.acquire(target.id, now);
+        if (manual == null) InterceptSpread.claim(level, m.pos, target, now);
         m.targetId = target.id;
         m.targetName = target.name;
         m.hintPitch = Math.toRadians(sol.pitchDeg());

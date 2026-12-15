@@ -55,11 +55,16 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     /** Собранные подшипники загруженного мира - для сервопривода на каждом шаге физики. */
     private static final Set<GunBearingBlockEntity> ACTIVE = Collections.newSetFromMap(new WeakHashMap<>());
     /** Собственная частота сервопривода (рад/с; у Aeronautics жёсткость 1600 = 40²) и демпфирование: 1 - критическое. */
-    static final double OMEGA = 40, ZETA = 1;
+    static final double OMEGA = Double.parseDouble(System.getProperty("radar_fcs.servoOmega", "40")), ZETA = 1;
+    /**
+     * Частота сервопривода подшипника на поворотной части другого подшипника орудия (наклон на курсе): при резком
+     * развороте курса площадка разгоняется и тормозит, и мягкий наклон отклонялся (ствол задирало на 4-6°).
+     */
+    static final double OMEGA_NESTED = Double.parseDouble(System.getProperty("radar_fcs.servoOmegaNested", "160"));
     /** Трение свободного (не заблокированного) подшипника - как у Aeronautics. */
     static final double FRICTION = 0.3;
     /** Насколько угол может уйти вперёд фактического, градусов: дальше - часть упёрлась, кольцо проскальзывает. */
-    private static final double MAX_LEAD = 10;
+    private static final double MAX_LEAD = Double.parseDouble(System.getProperty("radar_fcs.servoLead", "10"));
     /** Скорость кольца, которой соответствует предельная скорость поворота, об/мин (предел Create). */
     public static final double FULL_RPM = 256;
     /**
@@ -389,8 +394,10 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
             parts.add(subLevel);
             for (int i = 0; i < parts.size() && parts.size() < 32; i++) parts.addAll(childSubs(sl, parts.get(i)));
             inertia = Math.max(10, SableRotor.inertia(sl, worldPosition, facing(), parts));
+            nested = onAnotherBearing(sl);
         }
-        double k = OMEGA * OMEGA * inertia, c = 2 * ZETA * OMEGA * inertia;
+        double w = nested ? OMEGA_NESTED : OMEGA;
+        double k = w * w * inertia, c = 2 * ZETA * w * inertia;
         // упреждение: на ходу демпфер тянет назад на c/k·скорость - цель на столько же вперёд
         double rate = Math.toRadians(delta) * 20;
         double goalRad = Math.toRadians(goal) + rate * c / k;
@@ -588,6 +595,16 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     }
 
     /** Под-уровни подшипников, стоящих на под-уровне parent (их поворотные части держатся на нём). */
+    private boolean nested;
+
+    /** Стоит ли подшипник на поворотной части другого собранного подшипника орудия. */
+    private boolean onAnotherBearing(ServerLevel sl) {
+        UUID on = SableCompat.containingId(sl, worldPosition);
+        if (on == null) return false;
+        for (GunBearingBlockEntity b : ACTIVE) if (b != this && on.equals(b.subLevel)) return true;
+        return false;
+    }
+
     private static List<UUID> childSubs(ServerLevel sl, UUID parent) {
         List<UUID> out = new java.util.ArrayList<>();
         for (GunBearingBlockEntity be : List.copyOf(ACTIVE)) {

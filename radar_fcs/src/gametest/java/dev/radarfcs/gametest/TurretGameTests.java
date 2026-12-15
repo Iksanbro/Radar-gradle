@@ -1329,6 +1329,22 @@ public class TurretGameTests {
                     if (err < 2) trackOk2[0]++;
                 }
             }
+            // по тикам после прыжка: возвышение ствола и нужное, выход и отклик приводов, углы подшипников
+            if (since < 30 && m.predictedDir != null && m.predictedLaunch != null) {
+                var pd = m.predictedDir;
+                double el = Math.toDegrees(Math.asin(pd.y() / Math.sqrt(pd.x() * pd.x() + pd.y() * pd.y() + pd.z() * pd.z())));
+                Vec3 to = husk.position().add(0, 1, 0).subtract(m.predictedLaunch.x(), m.predictedLaunch.y(), m.predictedLaunch.z());
+                double want = Math.toDegrees(Math.asin(to.y / to.length()));
+                StringBuilder sb = new StringBuilder();
+                for (var dr : m.turret.driveEntities(h.getLevel())) sb.append(String.format(java.util.Locale.ROOT, " [%s out %.3f rate %.2f blk %s%s]",
+                        dr.pitch() ? "P" : "Y", dr.output(), dr.rate(), dr.blocked(1) ? "+" : "", dr.blocked(-1) ? "-" : ""));
+                for (var g : dev.radarfcs.block.GunBearingBlockEntity.active()) {
+                    sb.append(String.format(java.util.Locale.ROOT, " {%s ring %.1f a %.1f t %.1f}", g.facing(), g.ringSpeed(), g.angle(), g.target()));
+                }
+                FcsMod.LOG.info("[radar_fcs test] speed_sweep jump +{}: err {} elev {} want {}{}", since,
+                        String.format(java.util.Locale.ROOT, "%.1f", err), String.format(java.util.Locale.ROOT, "%.1f", el),
+                        String.format(java.util.Locale.ROOT, "%.1f", want), sb);
+            }
             if (since == 149) jumpsLog.add(String.format(java.util.Locale.ROOT, "[start %d, settle %d, overshoot %.1f, reversals %d]",
                     start[0], settle[0], overshoot[0], reversals[0]));
             if (t < 1048) return;

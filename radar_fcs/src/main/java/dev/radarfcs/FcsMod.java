@@ -85,6 +85,7 @@ public final class FcsMod {
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> {
             ShotObserver.clear();
             dev.radarfcs.fcs.ProjectileTracking.clear();
+            dev.radarfcs.fcs.InterceptSpread.clear();
             IffRegistry.clear();
             dev.radarfcs.fcs.FcsControl.clearClaims();
             dev.radarfcs.link.LinkRegistry.clear();

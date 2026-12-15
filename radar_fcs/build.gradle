@@ -197,6 +197,10 @@ neoForge {
             if (project.hasProperty('fcsTests')) systemProperty 'radar_fcs.tests', project.property('fcsTests')
             // нагрузочная сцена (PerfGameTests, в обычном прогоне пропускается): -PfcsPerf -PfcsTests=perf
             if (project.hasProperty('fcsPerf')) systemProperty 'radar_fcs.perf', 'true'
+            // замер сервопривода подшипника орудия: -PfcsServoOmega=60
+            if (project.hasProperty('fcsServoOmega')) systemProperty 'radar_fcs.servoOmega', project.property('fcsServoOmega')
+            if (project.hasProperty('fcsServoLead')) systemProperty 'radar_fcs.servoLead', project.property('fcsServoLead')
+            if (project.hasProperty('fcsServoNested')) systemProperty 'radar_fcs.servoOmegaNested', project.property('fcsServoNested')
             // профиль JFR прогона (поиск горячих мест): -PfcsJfr=<файл .jfr>
             if (project.hasProperty('fcsJfr')) jvmArgument "-XX:StartFlightRecording=settings=${project.findProperty('fcsJfc') ?: 'profile'},filename=${project.property('fcsJfr')}"
         }

@@ -4,7 +4,14 @@
 
 From anti-aircraft autocannon batteries to big guns firing at airships and guided rockets — and even shooting down incoming shells and rockets.
 
-## 🆕 New in 1.3 and 1.4
+## 🆕 New in 1.5
+- **Interception spreads over a salvo:** each gun takes its own incoming projectile.
+- **Gun Drive with Create Aeronautics:** the power shaft passes straight through, the output is a cogwheel — put the drive right next to a bearing ring or a cogwheel on a mount shaft.
+- **Gun Bearing:** 256 RPM = 15°/tick; the barrel no longer lifts on fast far swings.
+- Turrets on Gun Drives no longer sway and keep up with moving targets; a gun fires again at a target that stopped.
+- Mouse wheel zoom in the Radar Monitor window; the Designator Camera is black.
+
+## From 1.3 and 1.4
 *   **Designator Camera** — designates targets for the network; does not control the guns.
 *   The Laser Designator on a Sable ship marks the exact block for guns and rockets.
 *   CBC shells hit the real surface (stairs, slabs, turned ships).
@@ -84,6 +91,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships and guide
 ### 💥 Shell & rocket interception (requires CBC Interception)
 
 *   Shoots down incoming **big cannon shells** and **rockets** (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".
+*   **A salvo is spread over the guns:** the gun that took a projectile first keeps it, the others take free projectiles of the same level (across all computers); when none are free they help on the most dangerous one.
 *   **Requires the additional mod CBC Interception.** Without it CBC projectiles pass through each other, so interception is disabled: the tab opens, but its settings are greyed out with a note on what to install.
 
 ### ↩️ CBC shells hit the real surface

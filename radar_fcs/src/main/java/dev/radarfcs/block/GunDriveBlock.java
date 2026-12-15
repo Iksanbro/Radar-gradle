@@ -22,6 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Привод орудия: как коробка передач Create - вал входа сзади, вал выхода спереди (FACING), но скорость выхода
@@ -29,6 +31,24 @@ import net.minecraft.world.phys.BlockHitResult;
  * PITCH - привод наклона, иначе курса; переключается ПКМ пустой рукой.
  */
 public class GunDriveBlock extends DirectionalKineticBlock implements IBE<GunDriveBlockEntity> {
+    /**
+     * Физическая форма - на пиксель меньше блока с каждой стороны (рамка выделения - полный блок): привод ставят вплотную
+     * к подшипнику, и поворотная часть постройки Sable, лежащая на одном уровне с его гранью, тёрлась о неё и не
+     * доворачивала. Sable строит коллайдеры блоков из этой формы.
+     */
+    private static final VoxelShape COLLISION = Block.box(1, 1, 1, 15, 15, 15);
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        return COLLISION;
+    }
+
+    /** Опора для блоков на гранях (передатчики, рычаги) - полный блок, как раньше. */
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        return net.minecraft.world.phys.shapes.Shapes.block();
+    }
+
     public static final BooleanProperty PITCH = BooleanProperty.create("pitch");
 
     public GunDriveBlock(Properties props) {
