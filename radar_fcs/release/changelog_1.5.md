@@ -13,6 +13,7 @@
 - The Designator Camera is black.
 
 **Fixed**
+- "Drop moving targets" no longer turns interception off: shells and rockets always move and are not dropped by the static/moving options any more.
 - The barrel of a turret on Gun Bearings no longer lifts by several degrees when the turret swings far and fast.
 - A gun fires again at a mob that stopped, and when it was loaded after the target was taken.
 - Guns on Gun Drives (e.g. several cannon mounts on one Gun Bearing) no longer sway uncontrollably, keep up with moving targets and swing quickly when the target jumps; Create no longer breaks mounts or shafts behind a drive.
@@ -33,6 +34,7 @@
 - Камера-целеуказатель — чёрная.
 
 **Исправлено**
+- «Сбрасывать движущиеся цели» больше не выключает перехват: снаряды и ракеты летят всегда, сброс статичных и движущихся их больше не касается.
 - Ствол турели на подшипниках орудия больше не задирает на несколько градусов при резком развороте далеко.
 - Пушка снова стреляет по остановившемуся мобу и если её зарядили, когда цель уже была взята.
 - Орудия на приводах (например, несколько станков на одном подшипнике орудия) больше не раскачиваются, успевают за движущейся целью и быстро разворачиваются, когда цель прыгает; Create больше не ломает станки и валы за приводом.

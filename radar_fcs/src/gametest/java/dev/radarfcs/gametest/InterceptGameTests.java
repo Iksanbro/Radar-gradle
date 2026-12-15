@@ -248,6 +248,7 @@ public class InterceptGameTests {
         List<BlockPos> mounts = List.of(new BlockPos(10, 1, 26), MOUNT, new BlockPos(10, 1, 38));
         for (BlockPos mp : mounts) autocannon(h, mp, Direction.EAST, 4, 512);
         FireControlBlockEntity be = fcs(h, FCS);
+        shellsOnly(be);
         removeBarriers(h, new BlockPos(-4, 1, -60), new BlockPos(140, 70, 120));
         forceArea(h, new BlockPos(-16, 0, -70), new BlockPos(150, 0, 130));
         boolean mod = ModList.get().isLoaded("cbcintercept");
@@ -298,17 +299,24 @@ public class InterceptGameTests {
     }
 
     /**
-     * Проверка настройки вычислителя на перехвате: автопушка и 4 болванки по очереди (как {@code interceptsIncomingShells}).
-     * intercept - пушка должна стрелять и (с CBC Interception) сбить хотя бы 2; иначе - не стрелять по снарядам вовсе.
+     * Цели вычислителя - только снаряды и ракеты: корабли Sable, сохранённые в тестовом мире прошлыми прогонами,
+     * появляются, когда площадка теста загружает их чанки, и иначе становятся целью (пушка тратит на них очереди).
      */
-    static void salvoWithSettings(GameTestHelper h, String name, Consumer<EngageSettings> cfg, boolean intercept) {
-        FireControlBlockEntity be = battery(h);
-        // только снаряды: корабли Sable, сохранённые в мире прошлыми прогонами, не должны стать целью
+    static void shellsOnly(FireControlBlockEntity be) {
         configure(be, s -> {
             for (EngageSettings.Category c : EngageSettings.Category.values()) {
                 if (c != EngageSettings.Category.SHELLS && c != EngageSettings.Category.ROCKETS) s.enabled[c.ordinal()] = false;
             }
         });
+    }
+
+    /**
+     * Проверка настройки вычислителя на перехвате: автопушка и 4 болванки по очереди (как {@code interceptsIncomingShells}).
+     * intercept - пушка должна стрелять и (с CBC Interception) сбить хотя бы 2; иначе - не стрелять по снарядам вовсе.
+     */
+    static void salvoWithSettings(GameTestHelper h, String name, Consumer<EngageSettings> cfg, boolean intercept) {
+        FireControlBlockEntity be = battery(h);
+        shellsOnly(be);
         configure(be, cfg);
         boolean mod = ModList.get().isLoaded("cbcintercept");
         List<AbstractCannonProjectile> shells = new ArrayList<>();
@@ -442,6 +450,8 @@ public class InterceptGameTests {
         FireControlBlockEntity a = FcsGameTests.fcsBare(h, f1), b = FcsGameTests.fcsBare(h, f2);
         FcsGameTests.linkMount(h, m1, f1);
         FcsGameTests.linkMount(h, m2, f2);
+        shellsOnly(a);
+        shellsOnly(b);
         removeBarriers(h, new BlockPos(-4, 1, -60), new BlockPos(140, 70, 120));
         forceArea(h, new BlockPos(-16, 0, -70), new BlockPos(150, 0, 130));
         List<AbstractCannonProjectile> shells = new ArrayList<>();
