@@ -8,20 +8,6 @@
 From anti-aircraft autocannon batteries to big guns firing at airships, custom turrets on Create Aeronautics ships, guided rockets — and even shooting down incoming shells and rockets.
 
 <details>
-<summary><b>🆕 New in 1.5</b></summary>
-
-- **Interception spreads over a salvo:** each gun of a system takes its own incoming projectile. Computers not linked into one network never affect each other.
-- **Computer priority in a network (1–99):** the main computer controls the network guns, target and rockets, the others are backups.
-- **Drop settings per target type:** drop static, standing time, drop moving and drop after N shots — each type has its own. After N shots the guns move to the next target, and the old one stays a target but goes to the end of its priority group.
-- **Gun Drive with Create Aeronautics:** the power shaft passes straight through, the output is a cogwheel. Builds where a drive touched a cannon mount with its shaft need a cogwheel on the mount shaft and the drive beside it.
-- **Gun Bearing:** 256 RPM = 15°/tick; the barrel no longer lifts on fast far swings; on an assembled ship the turning part assembles right next to the bearing.
-- Turrets on Gun Drives no longer sway, keep up with moving targets, and Create no longer breaks mounts behind a drive. A gun fires again at a target that stopped.
-- "Drop moving targets" no longer turns interception off.
-- Mouse wheel zoom in the Radar Monitor window; the Designator Camera is black; the Gun Drive's hitbox is a pixel smaller.
-
-</details>
-
-<details>
 <summary><b>🎯 Fire Control Computer</b></summary>
 
 - Tracks targets from Create: Radars and **leads moving targets** using real CBC projectile physics (drag, gravity, barrel length, charges).
@@ -134,13 +120,6 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 </details>
 
 <details>
-<summary><b>🎬 Ponder scenes</b></summary>
-
-Hold **W** over any item of the mod — Create-style animated tutorials for every block and every settings tab.
-
-</details>
-
-<details>
 <summary><b>📦 Requirements and optional mods</b></summary>
 
 **Requirements**
@@ -192,20 +171,6 @@ Hold **W** over any item of the mod — Create-style animated tutorials for ever
 **Автоматическая система управления огнём для Create Big Cannons.** Радары **Create: Radars** находят цели, **вычислитель управления огнём** сопровождает их, решает баллистику с упреждением, поворачивает пушки и стреляет — только когда ствол действительно наведён и на линии огня нет своих.
 
 От зенитных батарей автопушек до больших пушек против дирижаблей, своих башен на кораблях Create Aeronautics, ракет с наведением — и даже перехват летящих снарядов и ракет.
-
-<details>
-<summary><b>🆕 Новое в 1.5</b></summary>
-
-- **Перехват распределяется по залпу:** каждая пушка системы берёт свой летящий снаряд. Не связанные в одну сеть вычислители друг на друга не влияют.
-- **Приоритет вычислителей в сети (1–99):** главный управляет пушками, целью и ракетами сети, остальные — запасные.
-- **Сброс по типам целей:** сброс стоящих, время стояния, сброс движущихся и сброс после N выстрелов — у каждого типа свои. После N выстрелов пушки переходят на следующую цель, а прежняя остаётся целью, но уходит в конец своей группы приоритета.
-- **Привод орудия с Create Aeronautics:** вал питания насквозь, выход — шестерня. Постройки, где привод касался станка валом, нужно перестроить: шестерня на валу станка, привод рядом.
-- **Подшипник орудия:** 256 об/мин = 15°/тик; ствол больше не задирает при резком развороте; на собранном корабле поворотная часть собирается прямо у подшипника.
-- Орудия на приводах не раскачиваются и успевают за движущейся целью, Create больше не ломает станки за приводом. Пушка снова стреляет по остановившейся цели.
-- «Сбрасывать движущиеся цели» больше не выключает перехват.
-- Приближение колесом в окне радарного монитора; камера-целеуказатель — чёрная; хитбокс привода орудия на пиксель меньше.
-
-</details>
 
 <details>
 <summary><b>🎯 Вычислитель управления огнём</b></summary>
@@ -316,13 +281,6 @@ Hold **W** over any item of the mod — Create-style animated tutorials for ever
 
 - Рикошет — по правилам самого CBC, но угол и отскок — от настоящей поверхности: **ступенька — склон 45°** со стороны скоса (снаряд отскакивает вбок по склону), **полублок — полублок**, у **повёрнутого корабля Sable** удар в лоб больше не выглядит касательным. И для снарядов аддонов CBC.
 - Каждый рикошет пишется в журнал сервера.
-
-</details>
-
-<details>
-<summary><b>🎬 Обучающие сцены Ponder</b></summary>
-
-Удерживайте **W** над любым предметом мода — анимированные обучалки в стиле Create для каждого блока и каждой вкладки настроек.
 
 </details>
 
