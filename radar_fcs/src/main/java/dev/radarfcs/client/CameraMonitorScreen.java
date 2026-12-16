@@ -103,8 +103,10 @@ public final class CameraMonitorScreen extends Screen {
         if (cameras.isEmpty()) {
             g.drawWordWrap(font, Component.translatable("radar_fcs.camera_gui.empty").withStyle(ChatFormatting.GRAY), left + 8, top + 30, W - 16, 0xA0A0A0);
         }
-        g.drawWordWrap(font, Component.translatable("radar_fcs.camera_gui.hint").withStyle(ChatFormatting.GRAY), left + 8, top + height() - 34,
-                W - 100, 0xA0A0A0);
+        // подсказка - снизу, сколько бы строк ни заняла (на четырёх строках последняя наезжала на рамку)
+        Component hint = Component.translatable("radar_fcs.camera_gui.hint").withStyle(ChatFormatting.GRAY);
+        int lines = font.split(hint, W - 100).size();
+        g.drawWordWrap(font, hint, left + 8, top + height() - 6 - lines * font.lineHeight, W - 100, 0xA0A0A0);
     }
 
     @Override

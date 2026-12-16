@@ -403,9 +403,12 @@ public final class RadarMonitorScreen extends Screen {
         // монитор на карте (с приближением может быть за краем вида)
         int cx = Math.round(map.cx), cy = Math.round(map.cy);
         float half = viewHalf(m);
+        // всё на карте - в её рамке: значки и подписи у края (особенно с приближением) не вылезают за неё
+        g.enableScissor(left + 8, top + 30, left + 8 + MAP, top + 30 + MAP);
         map.rect(map.x0, map.y0, map.x1, map.y1, 0xFF060D08);
         if (!m.powered()) {
             g.drawCenteredString(font, Component.translatable("radar_fcs.monitor.no_energy_short"), left + 8 + R, top + 30 + R - 4, 0xFF5050);
+            g.disableScissor();
             return;
         }
         RadarMonitorRenderer.drawGrid(map, half, 2f);
@@ -519,6 +522,7 @@ public final class RadarMonitorScreen extends Screen {
         }
         // подписи - поверх всех значков и без наложения
         for (LabelLayout.Placed pl : LabelLayout.place(labels)) drawLabel(g, pl);
+        g.disableScissor();
         int x = left + 2 * R + 20, y = top + 100, w = W - 2 * R - 28;
         if (info.isEmpty()) {
             g.drawWordWrap(font, Component.translatable("radar_fcs.monitor_gui.scope_hint").withStyle(ChatFormatting.GRAY), x, y, w, 0xA0A0A0);
