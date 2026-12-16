@@ -159,7 +159,9 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   делает это только при его шаге); мобы ближе 128 к глазу камеры не исчезают (`MobDespawnEvent` -> DENY в `FcsMod`);
   конец - `stopControl`, Stop, тик (камера не слушается, игрок ушёл, умер, сменил измерение). Клиент: область отрисовки
   вокруг камеры - `mixin/client/LevelRendererCameraMixin` (`setupRender` берёт центр у `LocalPlayer`, у дальней камеры
-  было только небо), экран загрузки `CameraClient.drawLoading` (5x5 чанков вокруг камеры; при выходе - вокруг игрока).
+  было только небо; применяется только без Sodium/Embeddium - `mixin/FcsMixinPlugin`: они заменяют `setupRender`
+  целиком, внедрение в заменённый метод роняло игру при запуске; Sodium строит отрисовку от камеры сам; проверка с
+  Sodium - `-PfcsExtraMods=<папка с jar Sodium>`), экран загрузки `CameraClient.drawLoading` (5x5 чанков вокруг камеры; при выходе - вокруг игрока).
   Проверка - клиентский сценарий `-PfcsScreenshot -PfcsFarCamera` (`DevScreenshots.farCamera`: камера за 1200 блоков,
   в журнале - центр отслеживания, чанк у клиента, зомби виден и жив; снимки `farcam_*`).
 - `iff/` — `IffRegistry` (транспондеры по измерениям: код, имя, режим, радиус, наследование; `zones(level, rule)`,
