@@ -33,6 +33,8 @@ CBC Enchanced Shells (тепловая головка и программиру�
 без быстрого старта, без раздела «Новое в версии» и без Ponder. Для CurseForge - `release/curseforge_description.html`
 (`python3 devtools/curseforge_description_html.py`: спойлеры CurseForge `<div class="spoiler">` с заголовком над каждым;
 режим Markdown CurseForge `<details>` не понимает), вставлять в редакторе: WYSIWYG -> `</>` -> заменить всё.
+Для Modrinth тот же скрипт пишет `release/modrinth_description.md` (копия источника: Modrinth понимает `<details>`) -
+вставлять в Description как есть; краткое описание (поле Summary, до 256 символов) - `release/modrinth_summary.txt`.
 Ченджлог версии - `release/changelog_<версия>.md`: кратко, относительно прошлой версии, английский и русский.
 
 Эти файлы и `README.md` большие: **не выводи их целиком** (`cat`), ищи нужное через `grep -n` и читай куски.

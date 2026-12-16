@@ -1,4 +1,5 @@
-"""Описание для CurseForge: release/curseforge_description.md -> release/curseforge_description.html.
+"""Описание для CurseForge и Modrinth: release/curseforge_description.md -> release/curseforge_description.html
+(CurseForge) и release/modrinth_description.md (Modrinth - тот же Markdown со спойлерами <details>).
 
 Режим Markdown на CurseForge не понимает <details>; спойлеры CurseForge - <div class="spoiler"> в режиме WYSIWYG.
 Каждый <details><summary><b>Заголовок</b></summary> становится заголовком (h2 - верхний уровень, h3 - вложенный) и
@@ -42,3 +43,8 @@ html = markdown.markdown('\n'.join(res), extensions=['md_in_html'])
 html = re.sub(r'\n{3,}', '\n\n', html)
 open(out, 'w', encoding='utf-8').write(html + '\n')
 print(f'{out}: {html.count("class=\"spoiler\"")} spoilers')
+# Modrinth понимает Markdown с <details>/<summary> - тот же источник как есть (описания не расходятся)
+if len(sys.argv) <= 1:
+    modrinth = 'release/modrinth_description.md'
+    open(modrinth, 'w', encoding='utf-8').write(open(src, encoding='utf-8').read())
+    print(f'{modrinth}: copy of {src}')

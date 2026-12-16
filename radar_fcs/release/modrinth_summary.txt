@@ -1,0 +1,1 @@
+Automatic fire control for Create Big Cannons: radars find targets, the computer leads them with real CBC ballistics, aims and fires. Custom turrets on Aeronautics ships, guided rockets, shell interception.
