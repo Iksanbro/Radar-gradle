@@ -12,7 +12,8 @@
     "TrackedEntityCameraMixin"
   ],
   "client": [
-    "client.LevelRendererCameraMixin"
+    "client.LevelRendererCameraMixin",
+    "client.BetterFpsDistCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 0

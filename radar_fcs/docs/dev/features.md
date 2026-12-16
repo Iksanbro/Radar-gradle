@@ -1784,4 +1784,10 @@
      при запуске (`defaultRequire: 0` не спасает). Плагин `mixin/FcsMixinPlugin` не применяет этот миксин при Sodium,
      Embeddium, Rubidium. Проверка `-PfcsFarCamera` с Sodium 0.8.13 - запуск без краша, у дальней камеры видна
      территория (175 секций Sodium); без Sodium - миксин работает (195 секций).
+   - У игрока дальняя камера показывала только ~3x3 чанка: мод Better FPS - Render Distance (betterfpsdist 6.1) при
+     Sodium прячет секции дальше своей дальности от тела игрока (`Minecraft.player`, его миксин `OcclusionCuller`), а не
+     от камеры. `mixin/client/BetterFpsDistCameraMixin` (@Pseudo): пока смотрим через камеру, его `adjustedDistance`
+     считает от глаза камеры. Проверка `-PfcsFarCamera` с модами игрока (Sodium 0.8.13, Lithium, ModernFix, Chunk
+     Sending + Cupboard, betterfpsdist): без правки у камеры нет земли, с правкой - видна до горизонта; чанков у клиента
+     вокруг камеры 505 из 529 (Chunk Sending, Lithium и ModernFix загрузку не ограничивают).
 

@@ -1142,9 +1142,20 @@ public final class DevScreenshots {
                         dev.radarfcs.client.CameraClient.loading());
             });
         }
-        if (tick == 360 || tick == 420) FcsMod.LOG.info("[radar_fcs dev] farcam client t={}: block under camera {}, camera entity {}, rendered sections {}, render distance {}",
-                tick, mc.level.getBlockState(farCam.below()), mc.getCameraEntity() == null ? null : mc.getCameraEntity().position(),
-                mc.levelRenderer.countRenderedSections(), mc.options.getEffectiveRenderDistance());
+        if (tick == 360 || tick == 420) {
+            int cx = farCam.getX() >> 4, cz = farCam.getZ() >> 4, r3 = 0, r6 = 0, r11 = 0;
+            for (int dx = -11; dx <= 11; dx++) for (int dz = -11; dz <= 11; dz++) {
+                if (!mc.level.getChunkSource().hasChunk(cx + dx, cz + dz)) continue;
+                int d = Math.max(Math.abs(dx), Math.abs(dz));
+                if (d <= 1) r3++;
+                if (d <= 5) r6++;
+                r11++;
+            }
+            FcsMod.LOG.info("[radar_fcs dev] farcam client t={}: block under camera {}, camera entity {}, rendered sections {}, render distance {}, "
+                            + "chunks at client around camera 3x3 {}/9, 11x11 {}/121, 23x23 {}/529",
+                    tick, mc.level.getBlockState(farCam.below()), mc.getCameraEntity() == null ? null : mc.getCameraEntity().position(),
+                    mc.levelRenderer.countRenderedSections(), mc.options.getEffectiveRenderDistance(), r3, r6, r11);
+        }
         if (tick == 420) shot(mc, "farcam_view");
         if (tick == 430) dev.radarfcs.client.CameraClient.stop(true);
         if (tick == 433) shot(mc, "farcam_return");
