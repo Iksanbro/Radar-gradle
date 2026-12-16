@@ -144,12 +144,14 @@ Hold **W** over any item of the mod — Create-style animated tutorials for ever
 <summary><b>📦 Requirements and optional mods</b></summary>
 
 **Requirements**
+
 - Minecraft **1.21.1**, NeoForge **21.1.228+**
 - **Create** 6.0.x
 - **Create Big Cannons** 5.10+
 - **Create: Radars** 0.4.9.x or 5.x
 
 **Optional**
+
 - **Create Aeronautics / Sable** — ships as targets, transponders on ships, custom turrets on Swivel Bearings and Gun Bearings
 - **CBC Interception** — shooting down shells and rockets
 - **Create: Flight Control** — the Autopilot Bridge, Docking Controller and Orbit Beacon (0.8.3+; docking also needs Create Aeronautics)
@@ -328,12 +330,14 @@ Hold **W** over any item of the mod — Create-style animated tutorials for ever
 <summary><b>📦 Требования и моды по желанию</b></summary>
 
 **Требования**
+
 - Minecraft **1.21.1**, NeoForge **21.1.228+**
 - **Create** 6.0.x
 - **Create Big Cannons** 5.10+
 - **Create: Radars** 0.4.9.x или 5.x
 
 **По желанию**
+
 - **Create Aeronautics / Sable** — корабли как цели, транспондеры на кораблях, свои башни на подшипниках-шарнирах и подшипниках орудия
 - **CBC Interception** — перехват снарядов и ракет
 - **Create: Flight Control** — мост автопилота, стыковочный контроллер и маяк орбиты (0.8.3+; для стыковки ещё Create Aeronautics)

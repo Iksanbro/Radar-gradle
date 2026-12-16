@@ -1,0 +1,327 @@
+<h1>Create: Radar Fire Control</h1>
+<h2>🇬🇧 English</h2>
+<div class="spoiler">
+<p><strong>Automatic fire control for Create Big Cannons.</strong> Radars from <strong>Create: Radars</strong> find the targets, the <strong>Fire Control Computer</strong> tracks them, solves the ballistics with lead, turns your cannons and fires — only when the barrel is really on target and no friendlies are in the line of fire.</p>
+<p>From anti-aircraft autocannon batteries to big guns firing at airships, custom turrets on Create Aeronautics ships, guided rockets — and even shooting down incoming shells and rockets.</p>
+<h3>🆕 New in 1.5</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Interception spreads over a salvo:</strong> each gun of a system takes its own incoming projectile. Computers not linked into one network never affect each other.</li>
+<li><strong>Computer priority in a network (1–99):</strong> the main computer controls the network guns, target and rockets, the others are backups.</li>
+<li><strong>Drop settings per target type:</strong> drop static, standing time, drop moving and drop after N shots — each type has its own. After N shots the guns move to the next target, and the old one stays a target but goes to the end of its priority group.</li>
+<li><strong>Gun Drive with Create Aeronautics:</strong> the power shaft passes straight through, the output is a cogwheel. Builds where a drive touched a cannon mount with its shaft need a cogwheel on the mount shaft and the drive beside it.</li>
+<li><strong>Gun Bearing:</strong> 256 RPM = 15°/tick; the barrel no longer lifts on fast far swings; on an assembled ship the turning part assembles right next to the bearing.</li>
+<li>Turrets on Gun Drives no longer sway, keep up with moving targets, and Create no longer breaks mounts behind a drive. A gun fires again at a target that stopped.</li>
+<li>"Drop moving targets" no longer turns interception off.</li>
+<li>Mouse wheel zoom in the Radar Monitor window; the Designator Camera is black; the Gun Drive's hitbox is a pixel smaller.</li>
+</ul>
+</div>
+<h3>🎯 Fire Control Computer</h3>
+<div class="spoiler">
+<ul>
+<li>Tracks targets from Create: Radars and <strong>leads moving targets</strong> using real CBC projectile physics (drag, gravity, barrel length, charges).</li>
+<li><strong>Learns from its own shots</strong>: muzzle velocity, drag corrections, rocket acceleration.</li>
+<li>Fires only when the predicted miss is within tolerance; checks the line of fire for <strong>terrain and friendlies</strong>.</li>
+<li>Hits targets moving at <strong>70–100 m/s</strong> (tested with autocannons and big cannons).</li>
+<li>Settings screen with tabs: <strong>fire mode</strong> (single, automatic, bursts with pause), <strong>target types</strong> with priority levels and speed windows, <strong>white/black lists</strong>, <strong>target priority</strong> (nearest, farthest, fastest, largest…), <strong>switching</strong> rules, <strong>per-cannon targets</strong> (also respected for hand-designated targets), status report with Assemble/Disassemble buttons.</li>
+<li><strong>Dropping per target type</strong>: drop static targets (all types but ships by default), standing time, drop moving targets, and drop after N shots — the target goes to the end of its priority group for all guns of the computer but stays a target. Shells and rockets are never dropped by motion.</li>
+<li><strong>Several computers in one network</strong>: each gets a priority 1–99 (the first one 1, the next ones +1; can be changed on the Status tab). The lowest number is the main computer — it controls the network guns, the network target and the rocket salvo; the others are backups and take over when the main one loses power.</li>
+<li>Works with Engineer's Goggles, Display Links and comparators.</li>
+</ul>
+</div>
+<h3>⚙️ Aim Controllers</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Yaw</strong> and <strong>pitch</strong> controllers placed next to a CBC cannon mount. The shaft speed is the turn speed — just like CBC's own shafts (256 RPM = 192°/s).</li>
+<li><strong>Rotation limits</strong> for each direction (left/right, up/down, 1–360°) — set with a Create slider, just like the Torsion Spring. Cannons never swing through a forbidden arc.</li>
+</ul>
+</div>
+<h3>📡 Radar Network &amp; Radar Monitor</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Radar Links</strong> work like Create's Stock Links: everything on one network is connected — at any distance. Create schematics keep the network of links, cameras and rocket noses.</li>
+<li>Multiblock <strong>Radar Monitor</strong>: a live <strong>map</strong> with radar beams synced to the radar's rotation, target icons, names, friendly/hostile colors, player pins, range scale and a full GUI (designate a target, exclude a target, filters, scale up to 1,000,000 blocks; the mouse wheel zooms the map in the window towards the cursor, up to ×32).</li>
+<li>Pick a target on your monitor (or on a Create: Radars monitor) — the guns engage it out of turn.</li>
+<li><strong>Laser Target Designator</strong>: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar — on a Sable ship the guns and rockets aim at <strong>the exact block you pointed at</strong>, and the point moves and turns with the ship. A mouse wheel click excludes the target from fire; left-click on an ordinary block or the sky clears the designation.</li>
+<li><strong>Memory Blocks</strong> extend list capacity and network size.</li>
+</ul>
+</div>
+<h3>🛡️ IFF Transponders (friend or foe)</h3>
+<div class="spoiler">
+<ul>
+<li>Transponders with <strong>codes</strong>, <strong>protection zones</strong> (ship, radius or both) and <strong>inheritance rules</strong> (which types inside the zone are protected).</li>
+<li>Whitelist or blacklist of codes per computer. Ships and contraptions carrying an accepted transponder are friendly.</li>
+<li>The computer never fires <strong>through</strong> a friendly zone.</li>
+</ul>
+</div>
+<h3>🎥 Cameras</h3>
+<div class="spoiler">
+<ul>
+<li>Security-style cameras that rotate and remember their view. Look through a camera from the <strong>Camera Monitor</strong>: the guns follow your view, <strong>left-click fires</strong> (hold for continuous fire).</li>
+<li>Choose which guns each camera controls. Works with targets on moving Sable ships, with lead. With the cursor in the air the guns point along your view.</li>
+<li><strong>Designator Camera</strong> (black; camera + Laser Designator): look through it and designate targets for the network like with the Laser Designator (LMB — designate, wheel click — exclude); it never aims or fires the guns, so auto-aim keeps working.</li>
+</ul>
+</div>
+<h3>🔧 Custom guns (Create Aeronautics / Sable)</h3>
+<div class="spoiler">
+<ul>
+<li>Build your own turret on <strong>Swivel Bearings</strong> or this mod's <strong>Gun Bearings</strong>: a <strong>Sight</strong>, <strong>Gun Drives</strong> (yaw and pitch from any shafts, gear ratio learned automatically) and <strong>Gun Links</strong> that join all parts into one gun.</li>
+<li><strong>Gun Drive</strong> with Create Aeronautics: the power shaft passes straight through, the output is a cogwheel — put the drive right next to a bearing's cog ring or a cogwheel on a mount shaft. Without Aeronautics: input at the back, output at the front.</li>
+<li><strong>Gun Bearing</strong> (only with Create Aeronautics; crafted from an Aeronautics Swivel Bearing and 4 springs): works like the Aeronautics swivel bearing — cog ring, shaft through the plate, lock modes — but damps inertia, so the turret does not overshoot or sway even with a heavy barrel. 256 RPM = 15°/tick. Works on an assembled ship too: the turning part assembles right next to the bearing in the ship's orientation.</li>
+<li>Gun settings: type (autocannon, medium, big, custom), auto-aim on/off, firing on/off, main cannon, name.</li>
+</ul>
+</div>
+<h3>🚀 Guided rockets (requires CBC Enchanced Shells 1.5.1+)</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Heat-Seeking Rocket Nose</strong>: put it last on a launchpad stack — after launch it finds a target ahead by itself (180° field of view, up to 192 blocks, line of sight) and steers the rocket to it, never switching the locked target. Target types are chosen like the computer's; the thermal imager turns on 0.1–10 s after launch, so the rocket gets clear of its own ship first.</li>
+<li><strong>Programmable Rocket Nose</strong>: joins a radar network like a camera and sends the rocket to the network's target — designated on a monitor or with the Laser Designator, otherwise the fire control computer's target, even beyond gun range. Modes: automatic launch, automatic launch on a hand-designated target only, or launch by redstone.</li>
+<li><strong>Rockets tab</strong> in the computer (greyed out with a note until CBC Enchanced Shells is installed): automatic launches one at a time or in a queue (rockets per queue, delay, pause between queues) and <strong>own allowed targets for rockets</strong>, like cannons have. In a network with several computers the main one's tab decides.</li>
+<li>Rockets with these noses lead the target, fly straight while they have fuel and fall when it runs out. They never chase shells or rockets — that's the guns' job.</li>
+<li><strong>Liquid Rocket Charge</strong>: a bucket of fuel instead of a powder charge, thrust depends on the fuel — from 0.5 s for crude oil to 5 s for refined TFMG and Petrochem fuels (powder: 1.5 s). Filled with a spout, a pump or a bucket.</li>
+<li>The Create Wrench picks a nose up with its settings; crafting copies a configured nose's settings onto blank ones.</li>
+</ul>
+</div>
+<h3>🛩️ Autopilot Bridge (requires Create: Flight Control)</h3>
+<div class="spoiler">
+<ul>
+<li>The block exists <strong>only when Create: Flight Control is installed</strong> and is crafted from its parts.</li>
+<li>Flies a Flight Control ship to the <strong>radar network's target</strong>: the one designated on a monitor (own or Create: Radars), otherwise the main fire control computer's target.</li>
+<li><strong>Deflections used to track the target</strong> are toggled separately: <strong>yaw</strong> (nose on the target bearing), <strong>roll</strong> (bank into the turn) and <strong>pitch</strong> (nose on the target elevation), with roll and pitch limits. The nose comes from the Flight Control <strong>Forward Indicator</strong> (linked with the Flight Control Tool Gun).</li>
+<li>Modes <strong>"turn only"</strong>, <strong>"distance only"</strong> and <strong>"distance and altitude"</strong> — distance, height above the target and speed limit are typed in.</li>
+<li>Works like the Flight Control <strong>Navigation Terminal</strong>: flies the ship through a <strong>Velocity Coupler</strong> and an <strong>Angular Velocity Coupler</strong> linked to the Flight Control Computer and switches the stabilizers off while flying to the target. It chases nothing else: with no target the ship <strong>hovers</strong> or flies an <strong>orbit</strong> around a point or an <strong>Orbit Beacon</strong> of its network (radius, height, direction, orbit speed, where the nose points). Redstone pauses it.</li>
+</ul>
+</div>
+<h3>⚓ Docking Controller (requires Create: Flight Control and Create Aeronautics)</h3>
+<div class="spoiler">
+<ul>
+<li>One block, two roles: <strong>port</strong> (next to the connectors ships dock to — ground, station, another ship) and <strong>plug</strong> (on the ship next to its own connectors). Up to <strong>8 Docking Connectors</strong> per controller, linked with the Flight Control Tool Gun and highlighted like Flight Control links.</li>
+<li>The bridge takes the ship to the <strong>nearest free port with the plug's number</strong>, turning in advance so every connector meets its own port, keeping the <strong>clearance distance</strong> and flying around the port until it is on the port axis. Controllers extend the connectors; the connectors lock on their own.</li>
+<li>When to dock: when there is no target or on a redstone signal. While docked, the ship's Flight Control engines are off and its guns are inactive.</li>
+<li>Redstone on a port controller locks it: a docked ship cannot undock, a free port cannot be docked to.</li>
+<li>Docking on "no target" with an orbit set: while all ports are busy or locked, the ship flies the orbit.</li>
+</ul>
+</div>
+<h3>💥 Shell &amp; rocket interception (requires CBC Interception)</h3>
+<div class="spoiler">
+<ul>
+<li>Shoots down incoming <strong>big cannon shells</strong> and <strong>rockets</strong> (CBC, CBC Advanced Technologies and other addons): threat filter, types and priorities, "first to arrive first".</li>
+<li><strong>A salvo is spread over the guns:</strong> the gun that took a projectile first keeps it, the other guns of the same system (the computer's radar network) take free projectiles of the same level; when none are free they help on the most dangerous one. Computers not linked into one network never affect each other.</li>
+<li><strong>Requires the additional mod CBC Interception.</strong> Without it CBC projectiles pass through each other, so interception is disabled: the tab opens, but its settings are greyed out with a note on what to install.</li>
+</ul>
+</div>
+<h3>↩️ CBC shells hit the real surface</h3>
+<div class="spoiler">
+<ul>
+<li>Ricochets follow CBC's own rules, but the angle and the bounce use the real surface: <strong>stairs are a 45° slope</strong> from the sloped side (a shell bounces off sideways along it), <strong>slabs are half blocks</strong>, and on <strong>turned Sable ships</strong> a head-on hit no longer looks like a graze. Also for shells of CBC addons.</li>
+<li>Every ricochet is written to the server log.</li>
+</ul>
+</div>
+<h3>🎬 Ponder scenes</h3>
+<div class="spoiler">
+<p>Hold <strong>W</strong> over any item of the mod — Create-style animated tutorials for every block and every settings tab.</p>
+</div>
+<h3>📦 Requirements and optional mods</h3>
+<div class="spoiler">
+<p><strong>Requirements</strong></p>
+<ul>
+<li>Minecraft <strong>1.21.1</strong>, NeoForge <strong>21.1.228+</strong></li>
+<li><strong>Create</strong> 6.0.x</li>
+<li><strong>Create Big Cannons</strong> 5.10+</li>
+<li><strong>Create: Radars</strong> 0.4.9.x or 5.x</li>
+</ul>
+<p><strong>Optional</strong></p>
+<ul>
+<li><strong>Create Aeronautics / Sable</strong> — ships as targets, transponders on ships, custom turrets on Swivel Bearings and Gun Bearings</li>
+<li><strong>CBC Interception</strong> — shooting down shells and rockets</li>
+<li><strong>Create: Flight Control</strong> — the Autopilot Bridge, Docking Controller and Orbit Beacon (0.8.3+; docking also needs Create Aeronautics)</li>
+<li><strong>CBC Enchanced Shells 1.5.1+</strong> — heat-seeking and programmable rocket noses, liquid rocket charge (older versions are not supported)</li>
+<li><strong>Create: The Factory Must Grow</strong>, <strong>Create: Diesel Generators</strong>, <strong>Create: Petrochem</strong> — fuels for the liquid rocket charge (Petrochem itself needs NeoForge 21.1.230+)</li>
+<li><strong>CBC Advanced Technologies</strong> — rifled barrels, heavy/twin autocannons, rockets (its reworked cannon physics is taken into account)</li>
+<li><strong>CBC Neo Warfare</strong> — rotary and medium cannons</li>
+<li><strong>CBC: Firepower Components</strong> — compact mounts</li>
+<li>Any <strong>FE</strong> power mod, e.g. <strong>Create Crafts &amp; Additions</strong> (power can be disabled in the server config: <code>energy.requirePower</code>)</li>
+</ul>
+</div>
+<h3>⚠️ Known issues</h3>
+<div class="spoiler">
+<ul>
+<li><strong>CBC Advanced Technologies 0.1.4c</strong> is not compatible with CBC 5.11.4+ on its own (crash on firing and when its rockets hit a block). Use <strong>CBC: Advanced technologies crash fix</strong> (tested 1.1.4 with CBC 5.11.7) or CBC 5.11.3. This is not caused by this mod.</li>
+<li>With <strong>CBC 5.11.3</strong>, cannon mounts on Sable ships do not assemble in our tests (on the ground they work); with CBC 5.11.7 they do.</li>
+<li><strong>CBC: Firepower Components 0.4.4</strong> (the latest) refuses CBC Enchanced Shells newer than 1.3.0 on its own, and this mod needs Enchanced Shells 1.5.1+. They work together (tested) once NeoForge is told to skip that check — add this line to <code>config/fml.toml</code> of your instance:
+  <code>dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }</code></li>
+<li><strong>Create: Radars 5.1.3</strong> itself declares that it is incompatible with CBC: Advanced technologies crash fix 1.1.4 and CBC: Firepower Components 0.4.4, so the game does not start with them together; Create: Radars 5.0.1 works.</li>
+<li>Don't put Create: Radars' own auto yaw/pitch controllers on the same mount — the computer leaves such mounts to them.</li>
+</ul>
+</div>
+<h3>🌐 Languages and license</h3>
+<div class="spoiler">
+<ul>
+<li>Languages: English, Russian.</li>
+<li>License: MIT. The only library bundled inside the jar is Sable companion (MIT); all other mods are separate dependencies.</li>
+</ul>
+</div>
+</div>
+<h2>🇷🇺 Русский</h2>
+<div class="spoiler">
+<p><strong>Автоматическая система управления огнём для Create Big Cannons.</strong> Радары <strong>Create: Radars</strong> находят цели, <strong>вычислитель управления огнём</strong> сопровождает их, решает баллистику с упреждением, поворачивает пушки и стреляет — только когда ствол действительно наведён и на линии огня нет своих.</p>
+<p>От зенитных батарей автопушек до больших пушек против дирижаблей, своих башен на кораблях Create Aeronautics, ракет с наведением — и даже перехват летящих снарядов и ракет.</p>
+<h3>🆕 Новое в 1.5</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Перехват распределяется по залпу:</strong> каждая пушка системы берёт свой летящий снаряд. Не связанные в одну сеть вычислители друг на друга не влияют.</li>
+<li><strong>Приоритет вычислителей в сети (1–99):</strong> главный управляет пушками, целью и ракетами сети, остальные — запасные.</li>
+<li><strong>Сброс по типам целей:</strong> сброс стоящих, время стояния, сброс движущихся и сброс после N выстрелов — у каждого типа свои. После N выстрелов пушки переходят на следующую цель, а прежняя остаётся целью, но уходит в конец своей группы приоритета.</li>
+<li><strong>Привод орудия с Create Aeronautics:</strong> вал питания насквозь, выход — шестерня. Постройки, где привод касался станка валом, нужно перестроить: шестерня на валу станка, привод рядом.</li>
+<li><strong>Подшипник орудия:</strong> 256 об/мин = 15°/тик; ствол больше не задирает при резком развороте; на собранном корабле поворотная часть собирается прямо у подшипника.</li>
+<li>Орудия на приводах не раскачиваются и успевают за движущейся целью, Create больше не ломает станки за приводом. Пушка снова стреляет по остановившейся цели.</li>
+<li>«Сбрасывать движущиеся цели» больше не выключает перехват.</li>
+<li>Приближение колесом в окне радарного монитора; камера-целеуказатель — чёрная; хитбокс привода орудия на пиксель меньше.</li>
+</ul>
+</div>
+<h3>🎯 Вычислитель управления огнём</h3>
+<div class="spoiler">
+<ul>
+<li>Ведёт цели с радаров Create: Radars и <strong>берёт упреждение</strong> по настоящей физике снарядов CBC (сопротивление, гравитация, длина ствола, заряды).</li>
+<li><strong>Учится на своих выстрелах</strong>: начальная скорость, поправки сопротивления, разгон ракет.</li>
+<li>Стреляет, только когда расчётный промах в допуске; проверяет линию огня на <strong>рельеф и своих</strong>.</li>
+<li>Поражает цели на <strong>70–100 м/с</strong> (проверено на автопушках и больших пушках).</li>
+<li>Экран настроек по вкладкам: <strong>режим огня</strong> (одиночный, автоматический, очереди с паузой), <strong>типы целей</strong> с уровнями приоритета и окнами скорости, <strong>белый и чёрный списки</strong>, <strong>приоритет</strong> (ближайшая, дальняя, быстрая, крупная…), <strong>переключение</strong> целей, <strong>свои цели у каждой пушки</strong> (и для целей, назначенных вручную), отчёт с кнопками «Собрать»/«Разобрать».</li>
+<li><strong>Сброс у каждого типа цели свой</strong>: сброс стоящих (по умолчанию у всех типов, кроме кораблей), время стояния, сброс движущихся и сброс после N выстрелов — цель уходит в конец своей группы приоритета для всех пушек вычислителя, но остаётся целью. Снаряды и ракеты по движению не сбрасываются.</li>
+<li><strong>Несколько вычислителей в одной сети</strong>: у каждого приоритет 1–99 (первый — 1, следующие — +1; меняется на вкладке «Состояние»). Главный — с наименьшим номером: он управляет пушками сети, целью сети и ракетным залпом; остальные — запасные и берут управление, если главный остался без питания.</li>
+<li>Очки инженера, Display Link и компаратор.</li>
+</ul>
+</div>
+<h3>⚙️ Механизмы наводки</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Горизонтальной</strong> и <strong>вертикальной</strong> наводки — вплотную к станку CBC. Скорость вала — скорость поворота, как у валов самого CBC (256 об/мин = 192°/с).</li>
+<li><strong>Пределы поворота</strong> в каждую сторону (влево/вправо, вверх/вниз, 1–360°) — ползунком Create, как у торсионной пружины. Через запретный сектор пушка не поворачивает.</li>
+</ul>
+</div>
+<h3>📡 Радарная сеть и радарный монитор</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Передатчики радарной сети</strong> работают как складские передатчики Create: вся аппаратура одной сети связана — на любом расстоянии. Схематики Create сохраняют сеть передатчиков, камер и носов ракет.</li>
+<li>Монитор-мультиблок: живая <strong>карта</strong> с лучами радаров (синхронно с вращением радара), значки целей, имена, цвета свой/чужой, метки игрока, шкала дальности и окно (назначение цели, исключение цели, фильтры, масштаб до 1 000 000 блоков; колесо мыши приближает карту в окне к курсору, до ×32).</li>
+<li>Цель, выбранная на своём мониторе (или на мониторе Create: Radars), — вне очереди для всех пушек.</li>
+<li><strong>Лазерный целеуказатель</strong>: привяжите к монитору, цельтесь, как в подзорную трубу (приближение, лазерный луч, имя цели и дальность), и назначайте издалека моба, снаряд или блок корабля — по кораблю Sable пушки и ракеты целятся <strong>в тот блок, в который ткнули</strong>, точка движется и поворачивается вместе с кораблём. Нажатие колеса мыши исключает цель из огня; ЛКМ по обычному блоку или в небо снимает назначение.</li>
+<li><strong>Блоки памяти</strong> расширяют списки и сеть.</li>
+</ul>
+</div>
+<h3>🛡️ Транспондеры «свой-чужой»</h3>
+<div class="spoiler">
+<ul>
+<li>Транспондеры с <strong>кодами</strong>, <strong>зонами защиты</strong> (корабль, радиус или оба) и <strong>наследованием</strong> (кого в зоне беречь).</li>
+<li>У вычислителя — белый или чёрный список кодов. Корабли и контрапшены с принятым транспондером — свои.</li>
+<li><strong>Через свою зону</strong> вычислитель не стреляет.</li>
+</ul>
+</div>
+<h3>🎥 Камеры</h3>
+<div class="spoiler">
+<ul>
+<li>Поворотные камеры наблюдения, которые помнят последний взгляд. Смотрите через камеру с <strong>монитора камер</strong>: пушки наводятся туда, куда вы смотрите, <strong>ЛКМ — огонь</strong> (зажать — очередь).</li>
+<li>Можно выбрать, какими орудиями управляет камера. Цели на движущихся кораблях Sable — с упреждением. Курсор в воздухе — орудия смотрят по направлению взгляда.</li>
+<li><strong>Камера-целеуказатель</strong> (чёрная; камера + лазерный целеуказатель): через неё назначают цели сети, как лазерным целеуказателем (ЛКМ — назначить, колесо — исключить); пушки она не наводит и не стреляет — автоприцеливание работает.</li>
+</ul>
+</div>
+<h3>🔧 Свои орудия (Create Aeronautics / Sable)</h3>
+<div class="spoiler">
+<ul>
+<li>Соберите башню на <strong>подшипниках-шарнирах</strong> Aeronautics или <strong>подшипниках орудия</strong> этого мода: <strong>прицел</strong>, <strong>приводы орудия</strong> (курс и наклон от любых валов, передаточное число выучивается само) и <strong>передатчики орудийной сети</strong>, объединяющие части в одно орудие.</li>
+<li><strong>Привод орудия</strong> с Create Aeronautics: вал питания проходит насквозь, выход — шестерня; ставьте привод вплотную к кольцу-шестерне подшипника или к шестерне на валу станка. Без Aeronautics — вход сзади, выход спереди.</li>
+<li><strong>Подшипник орудия</strong> (только с Create Aeronautics; крафт из поворотного подшипника Aeronautics и 4 пружин): работает как поворотный подшипник Aeronautics — кольцо-шестерня, вал через пластину, режимы блокировки, — но гасит инерцию, башня не перелетает угол и не раскачивается даже с тяжёлым стволом. 256 об/мин = 15°/тик. Работает и на собранном корабле: поворотная часть собирается прямо у подшипника, в ориентации корабля.</li>
+<li>Настройки орудия: тип (автопушка, среднее, большая, кастом), автоприцеливание, стрельба, основная пушка, имя.</li>
+</ul>
+</div>
+<h3>🚀 Ракеты с наведением (нужен CBC Enchanced Shells 1.5.1+)</h3>
+<div class="spoiler">
+<ul>
+<li><strong>Нос с тепловым наведением</strong> ставится последним в стек стартовой площадки. После пуска сам находит цель впереди — обзор 180° от направления носа, до 192 блоков, в прямой видимости — и ведёт к ней ракету; захваченную цель не меняет. Типы целей — из списка вычислителя: корабли Sable, игроки, враждебные мобы, сущности. <strong>Тепловизор включается через 0,1–10 с</strong> после старта (по умолчанию 2 с), чтобы ракета успела отойти от своего корабля.</li>
+<li><strong>Программируемый нос</strong> подключается к радарной сети как камера и ведёт ракету на <strong>выбранную цель сети</strong> — назначенную на мониторе или лазерным целеуказателем, иначе на цель вычислителя, даже вне досягаемости пушек. Цель захватывается при пуске и потом не меняется. Режимы: <strong>автопуск</strong> по цели допустимого типа, <strong>автопуск только по цели, назначенной вручную</strong>, или <strong>пуск по редстоуну</strong>.</li>
+<li><strong>Вкладка «Ракеты»</strong> вычислителя (без CBC Enchanced Shells — серая, с надписью, что установить): автопуск <strong>одиночными</strong> (одна ракета на цель, время между пусками) или <strong>очередью</strong> (2–16 ракет, задержка между ракетами, пауза между очередями) и <strong>свои разрешённые цели ракет</strong> с уровнями приоритета — как у пушек. В сети из нескольких вычислителей действует вкладка главного.</li>
+<li><strong>Полёт</strong>: ракета доворачивает на упреждённую точку встречи до ~6° за тик; пока есть топливо — летит прямо, без снижения; топливо кончилось — падает по баллистике. На снаряды и ракеты наведения нет — их сбивают пушки на вкладке «Перехват». Ракеты с носами самого Enchanced Shells летят как в этом моде.</li>
+<li><strong>Жидкостный ракетный заряд</strong> на ведро топлива — вместо порохового на площадке (до 3 зарядов, можно вместе с порохом). Тяга полного заряда зависит от топлива: нефть и нафта — 0,5 с, лава — 1 с, топливо Diesel Generators — до 2,05 с, готовое топливо TFMG и Petrochem — до 5 с (пороховой заряд — 1,5 с; три заряда керосина — 15 с). Заправка дозатором, помпой или ведром; схематики Create ставят заряды заполненными.</li>
+<li>Ключ Create снимает нос с настройками, а крафт копирует настройки настроенного носа на ненастроенные.</li>
+</ul>
+</div>
+<h3>🛩️ Мост автопилота (нужен Create: Flight Control)</h3>
+<div class="spoiler">
+<ul>
+<li>Блок есть <strong>только с установленным Create: Flight Control</strong> и крафтится из его деталей.</li>
+<li>Ведёт корабль Flight Control к <strong>цели радарной сети</strong>: назначенной на мониторе (своём или Create: Radars), иначе к цели главного вычислителя.</li>
+<li><strong>Отклонения для ведения цели</strong> включаются по отдельности: <strong>рыскание</strong> (нос на цель по курсу), <strong>крен</strong> (в сторону поворота) и <strong>тангаж</strong> (нос на угол места цели), с пределами крена и тангажа. Нос задаёт <strong>индикатор направления вперёд</strong> Flight Control (связывается инструментальным пистолетом).</li>
+<li>Режимы <strong>«только поворот»</strong>, <strong>«только дальность»</strong> и <strong>«дальность и высота»</strong> — дальность, высота над целью и предел скорости вписываются числами.</li>
+<li>Работает как <strong>навигационный терминал</strong> Flight Control: ведёт корабль через <strong>регулятор скорости</strong> и <strong>регулятор угловой скорости</strong>, связанные с компьютером управления полётом, а стабилизаторы на время полёта к цели выключает. Других объектов не ведёт: без цели корабль <strong>висит</strong> на месте или летит по <strong>орбите</strong> вокруг координаты или <strong>маяка орбиты</strong> своей сети (радиус, высота, направление, скорость по орбите, куда смотрит нос). Редстоун — пауза.</li>
+</ul>
+</div>
+<h3>⚓ Стыковочный контроллер (нужны Create: Flight Control и Create Aeronautics)</h3>
+<div class="spoiler">
+<ul>
+<li>Один блок, две роли: <strong>порт</strong> (у портов, куда садятся — земля, станция, другой корабль) и <strong>штекер</strong> (на корабле у его портов). До <strong>8 стыковочных портов</strong> на контроллер — связь инструментальным пистолетом Flight Control с подсветкой, как у связей Flight Control.</li>
+<li>Мост ведёт корабль к <strong>ближайшему свободному порту с номером штекера</strong>, заранее разворачивая его так, чтобы каждый порт встал на свой, держит <strong>дистанцию обхода</strong> и облетает порт, пока не выйдет на его ось. Порты выдвигают контроллеры, сцепляются порты сами.</li>
+<li>Когда стыковаться: когда нет цели или по сигналу редстоуна. Пока корабль пристыкован, его двигатели Flight Control выключены, пушки неактивны.</li>
+<li>Сигнал редстоуна на контроллере-порте блокирует его: пристыкованный корабль не расстыкуется, к свободному порту не пристыкуются.</li>
+<li>Стыковка «нет цели» с настроенной орбитой: пока все порты заняты или заблокированы, корабль летает по орбите.</li>
+</ul>
+</div>
+<h3>💥 Перехват снарядов и ракет (нужен CBC Interception)</h3>
+<div class="spoiler">
+<ul>
+<li>Сбивает летящие <strong>снаряды больших пушек</strong> и <strong>ракеты</strong> (CBC, CBC Advanced Technologies и другие аддоны): фильтр угрозы, типы и приоритеты, «раньше долетит — первым».</li>
+<li><strong>Залп распределяется по пушкам:</strong> пушка, первой взявшая снаряд, держит его, остальные пушки той же системы (радарной сети вычислителя) берут свободные снаряды того же уровня; свободных нет — помогают по самому опасному. Не связанные в одну сеть вычислители друг на друга не влияют.</li>
+<li><strong>Требуется дополнительный мод CBC Interception.</strong> Без него снаряды CBC пролетают друг сквозь друга, поэтому перехват выключен: вкладка открывается, но её настройки закрыты серой пеленой с надписью, что установить.</li>
+</ul>
+</div>
+<h3>↩️ Снаряды CBC бьются о настоящую поверхность</h3>
+<div class="spoiler">
+<ul>
+<li>Рикошет — по правилам самого CBC, но угол и отскок — от настоящей поверхности: <strong>ступенька — склон 45°</strong> со стороны скоса (снаряд отскакивает вбок по склону), <strong>полублок — полублок</strong>, у <strong>повёрнутого корабля Sable</strong> удар в лоб больше не выглядит касательным. И для снарядов аддонов CBC.</li>
+<li>Каждый рикошет пишется в журнал сервера.</li>
+</ul>
+</div>
+<h3>🎬 Обучающие сцены Ponder</h3>
+<div class="spoiler">
+<p>Удерживайте <strong>W</strong> над любым предметом мода — анимированные обучалки в стиле Create для каждого блока и каждой вкладки настроек.</p>
+</div>
+<h3>📦 Требования и моды по желанию</h3>
+<div class="spoiler">
+<p><strong>Требования</strong></p>
+<ul>
+<li>Minecraft <strong>1.21.1</strong>, NeoForge <strong>21.1.228+</strong></li>
+<li><strong>Create</strong> 6.0.x</li>
+<li><strong>Create Big Cannons</strong> 5.10+</li>
+<li><strong>Create: Radars</strong> 0.4.9.x или 5.x</li>
+</ul>
+<p><strong>По желанию</strong></p>
+<ul>
+<li><strong>Create Aeronautics / Sable</strong> — корабли как цели, транспондеры на кораблях, свои башни на подшипниках-шарнирах и подшипниках орудия</li>
+<li><strong>CBC Interception</strong> — перехват снарядов и ракет</li>
+<li><strong>Create: Flight Control</strong> — мост автопилота, стыковочный контроллер и маяк орбиты (0.8.3+; для стыковки ещё Create Aeronautics)</li>
+<li><strong>CBC Enchanced Shells 1.5.1+</strong> — носы ракет с тепловым наведением и программируемый, жидкостный ракетный заряд (более старые версии не поддерживаются)</li>
+<li><strong>Create: The Factory Must Grow</strong>, <strong>Create: Diesel Generators</strong>, <strong>Create: Petrochem</strong> — топливо для жидкостного ракетного заряда (Petrochem сам требует NeoForge 21.1.230+)</li>
+<li><strong>CBC Advanced Technologies</strong> — нарезные стволы, тяжёлые и спаренные автопушки, ракеты (его физика выстрела учитывается)</li>
+<li><strong>CBC Neo Warfare</strong> — роторные и средние пушки</li>
+<li><strong>CBC: Firepower Components</strong> — компактные станки</li>
+<li>Любой мод с <strong>FE</strong>, например <strong>Create Crafts &amp; Additions</strong> (электричество можно отключить в конфиге сервера: <code>energy.requirePower</code>)</li>
+</ul>
+</div>
+<h3>⚠️ Известные проблемы</h3>
+<div class="spoiler">
+<ul>
+<li><strong>CBC Advanced Technologies 0.1.4c</strong> сам по себе несовместим с CBC 5.11.4+ (вылет при выстреле и когда его ракета бьётся о блок). Ставьте <strong>CBC: Advanced technologies crash fix</strong> (проверено 1.1.4 с CBC 5.11.7) или CBC 5.11.3. Это не связано с этим модом.</li>
+<li>С <strong>CBC 5.11.3</strong> станки пушек на кораблях Sable в наших тестах не собираются (на земле работают); с CBC 5.11.7 собираются.</li>
+<li><strong>CBC: Firepower Components 0.4.4</strong> (последний) сам запрещает CBC Enchanced Shells новее 1.3.0, а этому моду нужен Enchanced Shells 1.5.1+. Вместе они работают (проверено тестами), если сказать NeoForge не проверять это — строка в <code>config/fml.toml</code> сборки:
+  <code>dependencyOverrides = { cbc_firepower_components = ["-cbc_enhanced_shells"] }</code></li>
+<li><strong>Create: Radars 5.1.3</strong> сам объявляет несовместимость с CBC: Advanced technologies crash fix 1.1.4 и CBC: Firepower Components 0.4.4 — вместе с ними игра не запускается; Create: Radars 5.0.1 работает.</li>
+<li>Не ставьте на тот же станок автоконтроллеры курса/наклона Create: Radars — вычислитель уступает такие станки им.</li>
+</ul>
+</div>
+<h3>🌐 Языки и лицензия</h3>
+<div class="spoiler">
+<ul>
+<li>Языки: английский, русский.</li>
+<li>Лицензия: MIT. Внутри jar — только библиотека Sable companion (MIT); остальные моды — отдельные зависимости.</li>
+</ul>
+</div>
+</div>
