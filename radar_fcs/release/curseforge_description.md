@@ -1,7 +1,7 @@
 # Create: Radar Fire Control
 
 <details>
-<summary><b>🇬🇧 English</b></summary>
+<summary><b>Description - English</b></summary>
 
 **Automatic fire control for Create Big Cannons.** Radars from **Create: Radars** find the targets, the **Fire Control Computer** tracks them, solves the ballistics with lead, turns your cannons and fires — only when the barrel is really on target and no friendlies are in the line of fire.
 
@@ -166,7 +166,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 </details>
 
 <details>
-<summary><b>🇷🇺 Русский</b></summary>
+<summary><b>Описание - Русский</b></summary>
 
 **Автоматическая система управления огнём для Create Big Cannons.** Радары **Create: Radars** находят цели, **вычислитель управления огнём** сопровождает их, решает баллистику с упреждением, поворачивает пушки и стреляет — только когда ствол действительно наведён и на линии огня нет своих.
 
