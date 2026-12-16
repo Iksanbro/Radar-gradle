@@ -15,9 +15,10 @@
 **Fixed**
 - "Drop moving targets" turned interception off.
 - Turrets on Gun Drives swayed and lagged behind moving targets; Create could break mounts behind a drive.
-- The barrel of a turret on Gun Bearings lifted on fast far swings; a Gun Bearing on an assembled ship sent its turning part far away.
+- The barrel of a turret on Gun Bearings lifted on fast far swings; a Gun Bearing on an assembled ship sent its turning part far away, and a bearing whose turning part was removed could grab another bearing's part.
 - A gun did not fire again at a target that stopped.
-- Ponder: the Radar Monitor scene shows a working map; the rocket scene uses rocket fuselages.
+- The Camera Monitor hint overlapped the window frame.
+- Ponder: the Radar Monitor scene shows a working map, the rocket scene uses rocket fuselages, the designator target is a warden; scene texts brought up to date.
 
 ## Русский
 **Новое**
@@ -34,6 +35,7 @@
 **Исправлено**
 - «Сбрасывать движущиеся цели» выключало перехват.
 - Орудия на приводах раскачивались и отставали от движущейся цели; Create мог сломать станок за приводом.
-- Ствол турели на подшипниках задирало при резком развороте; подшипник орудия на собранном корабле уносил поворотную часть далеко в сторону.
+- Ствол турели на подшипниках задирало при резком развороте; подшипник орудия на собранном корабле уносил поворотную часть далеко в сторону, а подшипник, чью поворотную часть удалили, мог захватить чужую.
 - Пушка не стреляла повторно по остановившейся цели.
-- Ponder: в сцене радарного монитора — работающая карта, в сцене ракет — фюзеляжи ракеты.
+- Подсказка в окне монитора камер наезжала на рамку.
+- Ponder: в сцене радарного монитора — работающая карта, в сцене ракет — фюзеляжи ракеты, цель целеуказателя — варден; тексты сцен обновлены.
