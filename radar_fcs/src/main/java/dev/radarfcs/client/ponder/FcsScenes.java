@@ -179,8 +179,11 @@ final class FcsScenes {
         CreateSceneBuilder s = new CreateSceneBuilder(builder);
         s.title("radar_monitor", "");
         s.configureBasePlate(0, 0, 5);
+        s.scaleSceneView(1.5f);                                           // экран крупнее - видно карту
         s.showBasePlate();
+        s.rotateCameraY(45);                                              // экран лицом к зрителю
         s.idle(10);
+        monitorScreen(s, u, false);                                       // стена 3x2 собрана, радаров пока нет
         for (int x = 1; x <= 3; x++) {
             show(s, u.select().position(x, 1, 2), Direction.DOWN, 2);
             show(s, u.select().position(x, 2, 2), Direction.DOWN, 2);
@@ -189,6 +192,7 @@ final class FcsScenes {
         Vec3 screen = face(u, 2, 2, 2, Direction.NORTH);
         sayAt(s, 90, screen, true);                                                               // 1 стена
         show(s, u.select().position(2, 1, 3), Direction.NORTH, 10);
+        monitorScreen(s, u, true);                                        // передатчик в сети с радаром - карта
         sayAt(s, 100, face(u, 2, 1, 3, Direction.UP), true);                                      // 2 линк, карта
         sayAt(s, 120, screen, false);                                                             // 3 что на карте
         s.overlay().showControls(screen, Pointing.DOWN, 50).rightClick().whileSneaking();
@@ -199,6 +203,86 @@ final class FcsScenes {
         sayAt(s, 110, face(u, 1, 1, 2, Direction.NORTH), true);                                   // 8 в мире: колесо
         sayAt(s, 80, face(u, 3, 1, 2, Direction.NORTH), false);                                   // 9 питание
         s.markAsFinished();
+    }
+
+    /**
+     * Картинка стены монитора в сцене. В Ponder нет сервера: стена (ведущий - нижний блок у восточного края, стена 3x2
+     * на запад) и отметки задаются тегом «Screen», как пришли бы с сервера, - иначе каждый блок был отдельным пустым
+     * экраном «нет радара».
+     */
+    private static void monitorScreen(CreateSceneBuilder s, SceneBuildingUtil u, boolean radar) {
+        BlockPos master = new BlockPos(3, 1, 2);
+        for (int x = 1; x <= 3; x++) for (int y = 1; y <= 2; y++) {
+            boolean lead = x == 3 && y == 1;
+            s.world().modifyBlockEntityNBT(u.select().position(x, y, 2), dev.radarfcs.block.RadarMonitorBlockEntity.class,
+                    nbt -> nbt.put("Screen", monitorDemo(master, lead, radar)), false);
+        }
+    }
+
+    private static net.minecraft.nbt.CompoundTag monitorDemo(BlockPos master, boolean lead, boolean radar) {
+        net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+        t.putLong("Master", master.asLong());
+        t.putInt("W", 3);
+        t.putInt("H", 2);
+        t.putInt("Side", 128);
+        t.putInt("Show", dev.radarfcs.block.RadarMonitorBlockEntity.Show.ALL);
+        t.putBoolean("Power", true);
+        if (!lead) return t;
+        t.putFloat("Range", 64);
+        t.putDouble("CX", 2);
+        t.putDouble("CY", 1.5);
+        t.putDouble("CZ", 2);
+        t.putInt("Radars", radar ? 1 : 0);
+        if (!radar) return t;
+        int hostile = dev.radarfcs.block.RadarMonitorBlockEntity.FLAG_HOSTILE,
+                engaged = dev.radarfcs.block.RadarMonitorBlockEntity.FLAG_ENGAGED,
+                ship = dev.radarfcs.block.RadarMonitorBlockEntity.FLAG_SHIP,
+                friendly = dev.radarfcs.block.RadarMonitorBlockEntity.FLAG_FRIENDLY,
+                inactive = dev.radarfcs.block.RadarMonitorBlockEntity.FLAG_INACTIVE;
+        net.minecraft.nbt.ListTag bl = new net.minecraft.nbt.ListTag();
+        bl.add(blip(18, -22, dev.radarfcs.core.Track.Kind.MOB, hostile | engaged, "entity.minecraft.husk", 4));
+        bl.add(blip(-26, -14, dev.radarfcs.core.Track.Kind.MOB, hostile, "entity.minecraft.zombie", 2.5f));
+        bl.add(blip(-12, 20, dev.radarfcs.core.Track.Kind.MOB, inactive, "entity.minecraft.cow", 0));
+        bl.add(blip(26, 18, dev.radarfcs.core.Track.Kind.SHIP, ship | friendly, "radar_fcs.monitor.demo_friendly_ship", 12));
+        bl.add(blip(-34, 26, dev.radarfcs.core.Track.Kind.SHIP, ship | hostile | engaged, "radar_fcs.monitor.demo_hostile_ship", 15));
+        bl.add(blip(6, -42, dev.radarfcs.core.Track.Kind.PROJECTILE, hostile, "radar_fcs.monitor.demo_shell", 60));
+        t.put("Blips", bl);
+        net.minecraft.nbt.ListTag sl = new net.minecraft.nbt.ListTag();
+        net.minecraft.nbt.CompoundTag site = new net.minecraft.nbt.CompoundTag();
+        site.putFloat("x", 0);
+        site.putFloat("z", 6);
+        site.putByte("k", (byte) 0);
+        site.putLong("p", new BlockPos(0, -60, 0).asLong());              // не блок сцены - курс луча из этих данных
+        site.putFloat("a", 0);
+        site.putFloat("w", 10);
+        site.putFloat("r", 56);
+        site.putFloat("s", 4);
+        site.putLong("t", 0);
+        sl.add(site);
+        t.put("Sites", sl);
+        net.minecraft.nbt.ListTag mk = new net.minecraft.nbt.ListTag();
+        net.minecraft.nbt.CompoundTag mark = new net.minecraft.nbt.CompoundTag();
+        mark.putFloat("x", 8);
+        mark.putFloat("z", 30);
+        mark.putString("n", net.minecraft.client.resources.language.I18n.get("radar_fcs.monitor.demo_base"));
+        mark.putBoolean("f", true);
+        mk.add(mark);
+        t.put("Marks", mk);
+        return t;
+    }
+
+    private static net.minecraft.nbt.CompoundTag blip(float x, float z, dev.radarfcs.core.Track.Kind kind, int flags, String nameKey,
+                                                      float speed) {
+        net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
+        c.putFloat("x", x);
+        c.putFloat("z", z);
+        c.putFloat("y", 0);
+        c.putByte("k", (byte) kind.ordinal());
+        c.putByte("f", (byte) flags);
+        c.putString("i", nameKey);
+        c.putString("n", net.minecraft.client.resources.language.I18n.get(nameKey));
+        c.putFloat("v", speed);
+        return c;
     }
 
     // ------------------------------------------------------------------ транспондер
@@ -576,14 +660,25 @@ final class FcsScenes {
         Vec3 mon = face(u, 1, 1, 1, Direction.SOUTH);
         s.overlay().showControls(mon, Pointing.DOWN, 50).rightClick().whileSneaking().withItem(des);
         sayAt(s, 110, mon, true);                                                                 // 1 привязка к монитору
-        show(s, u.select().position(5, 1, 5), Direction.DOWN, 10);
-        Vec3 eye = new Vec3(0.5, 2.6, 6.5), target = u.vector().centerOf(5, 1, 5);
+        s.world().createEntity(level -> {                                // цель - варден, лицом к игроку с целеуказателем
+            net.minecraft.world.entity.monster.warden.Warden w = net.minecraft.world.entity.EntityType.WARDEN.create(level);
+            if (w == null) return null;
+            w.moveTo(5.5, 1, 5.5, 79, 0);                                 // и прошлая позиция - без «шага» из 0,0,0
+            w.setYHeadRot(79);
+            w.yBodyRot = 79;
+            w.yRotO = 79;
+            w.yHeadRotO = 79;
+            w.yBodyRotO = 79;
+            return w;
+        });
+        s.idle(10);
+        Vec3 eye = new Vec3(0.5, 2.6, 6.5), target = new Vec3(5.5, 2.6, 5.5);
         s.overlay().showControls(eye, Pointing.UP, 60).rightClick().withItem(des);
         s.overlay().showLine(PonderPalette.GREEN, eye, target, 100);
         sayAt(s, 110, eye, true);                                                                 // 2 прицеливание
         s.overlay().showControls(eye, Pointing.UP, 40).leftClick().withItem(des);
         s.overlay().showLine(PonderPalette.RED, eye, target, 60);
-        s.overlay().showOutline(PonderPalette.RED, "target", u.select().position(5, 1, 5), 100);
+        s.overlay().chaseBoundingBoxOutline(PonderPalette.RED, "target", new AABB(5.05, 1, 5.05, 5.95, 3.9, 5.95), 100);
         sayAt(s, 120, target, true);                                                              // 3 назначить
         s.overlay().showControls(eye, Pointing.UP, 40).leftClick().withItem(des);
         sayAt(s, 100, eye, true);                                                                 // 4 снять

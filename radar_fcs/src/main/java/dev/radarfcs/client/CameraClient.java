@@ -52,6 +52,91 @@ public final class CameraClient {
 
     private CameraClient() {}
 
+    // загрузка территории: дальняя камера (сервер грузит и шлёт чанки у неё) и возврат к себе - экран с анимацией
+    @Nullable private static net.minecraft.world.level.ChunkPos loadCenter;
+    private static boolean loadBack;
+    private static int loadTicks, loadFade;
+    private static float loadProgress;
+    /** Сколько чанков вокруг центра должно прийти (квадрат 5x5), тиков ждать не дольше, тиков гаснуть. */
+    private static final int LOAD_RADIUS = 2, LOAD_TIMEOUT = 400, LOAD_FADE = 10;
+
+    /** Доля пришедших чанков вокруг центра. */
+    private static float loadedFraction(Minecraft mc, net.minecraft.world.level.ChunkPos c) {
+        int n = 0, ok = 0;
+        for (int dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx++) {
+            for (int dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz++) {
+                n++;
+                if (mc.level.getChunkSource().hasChunk(c.x + dx, c.z + dz)) ok++;
+            }
+        }
+        return ok / (float) n;
+    }
+
+    /** Показать загрузку, если вокруг точки ещё нет чанков (иначе - сразу вид). */
+    private static void beginLoading(Minecraft mc, net.minecraft.world.level.ChunkPos c, boolean back) {
+        if (mc.level == null || loadedFraction(mc, c) >= 1) {
+            loadCenter = null;
+            return;
+        }
+        loadCenter = c;
+        loadBack = back;
+        loadTicks = 0;
+        loadFade = LOAD_FADE;
+        loadProgress = 0;
+    }
+
+    /** Идёт загрузка (экран загрузки ещё виден). */
+    public static boolean loading() {
+        return loadCenter != null;
+    }
+
+    private static void tickLoading(Minecraft mc) {
+        if (loadCenter == null) return;
+        if (mc.level == null) {
+            loadCenter = null;
+            return;
+        }
+        loadTicks++;
+        loadProgress = Math.max(loadProgress, loadedFraction(mc, loadCenter));
+        if (loadProgress >= 1 || loadTicks > LOAD_TIMEOUT) {
+            if (--loadFade <= 0) loadCenter = null;                 // всё пришло - экран гаснет
+        }
+    }
+
+    /** Экран загрузки: тёмный фон, крутящиеся точки, строка и полоса прогресса; пришло всё - плавно гаснет. */
+    private static void drawLoading(Minecraft mc, GuiGraphics g, int w, int h, float partial) {
+        boolean fading = loadProgress >= 1 || loadTicks > LOAD_TIMEOUT;
+        float a = fading ? Math.max(0, (loadFade - partial) / LOAD_FADE) : 1;
+        if (a <= 0) return;
+        int cx = w / 2, cy = h / 2;
+        g.fill(0, 0, w, h, alpha(a * 0.94f, 0x0B1016));
+        // точки по кругу, яркая бежит по часовой
+        long t = net.minecraft.Util.getMillis() / 70;
+        for (int i = 0; i < 12; i++) {
+            double ang = Math.PI * 2 * i / 12;
+            int px = cx + (int) Math.round(Math.sin(ang) * 14), py = cy - 22 - (int) Math.round(Math.cos(ang) * 14);
+            int age = (int) Math.floorMod(t - i, 12);
+            float b = Math.max(0.15f, 1 - age / 8f);
+            g.fill(px - 2, py - 2, px + 2, py + 2, alpha(a * b, 0x7FD4FF));
+        }
+        Component title = Component.translatable(loadBack ? "radar_fcs.camera.loading_back" : "radar_fcs.camera.loading", name);
+        g.drawCenteredString(mc.font, title, cx, cy + 4, alpha(a, 0xE0E0E0));
+        int bw = 160, bx = cx - bw / 2, by = cy + 18;
+        g.fill(bx - 1, by - 1, bx + bw + 1, by + 5, alpha(a * 0.25f, 0xFFFFFF));
+        g.fill(bx, by, bx + Math.round(bw * loadProgress), by + 4, alpha(a, 0x7FD4FF));
+        g.drawCenteredString(mc.font, Math.round(loadProgress * 100) + "%", cx, by + 9, alpha(a, 0xA0A0A0));
+    }
+
+    private static int alpha(float a, int rgb) {
+        return (Math.max(0, Math.min(255, Math.round(a * 255))) << 24) | (rgb & 0xFFFFFF);
+    }
+
+    /** Центр области отрисовки, пока смотрим через камеру (глаз камеры); null - обычный, у игрока. */
+    @Nullable
+    public static Vec3 renderCenter() {
+        return active() && view != null ? view.position() : null;
+    }
+
     public static boolean active() {
         return camera != null;
     }
@@ -98,6 +183,7 @@ public final class CameraClient {
         lookDistance = Double.NaN;
         mc.setCameraEntity(m);
         shiftReleased = !mc.options.keyShift.isDown();
+        beginLoading(mc, new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(eye)), false);
     }
 
     private static void setPlayerRot(Minecraft mc, float yaw, float pitch) {
@@ -124,14 +210,17 @@ public final class CameraClient {
         if (mc.player != null) {
             mc.setCameraEntity(mc.player);
             setPlayerRot(mc, savedYaw, savedPitch);
+            // с дальней камеры: чанки вокруг себя снова приходят с сервера
+            if (cam != null) beginLoading(mc, mc.player.chunkPosition(), true);
         }
         if (send && cam != null && mc.getConnection() != null) PacketDistributor.sendToServer(new CameraPayloads.Stop(cam));
     }
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (!active()) return;
         Minecraft mc = Minecraft.getInstance();
+        tickLoading(mc);
+        if (!active()) return;
         if (mc.player == null || mc.level == null || !mc.player.isAlive()) {
             stop(false);
             return;
@@ -329,9 +418,14 @@ public final class CameraClient {
     @SubscribeEvent
     public static void overlay(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!active() || mc.player == null || mc.level == null || mc.options.hideGui) return;
+        if (mc.player == null || mc.level == null) return;
         GuiGraphics g = event.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
+        if (loadCenter != null) {
+            drawLoading(mc, g, w, h, event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            if (loadProgress < 1 && loadTicks <= LOAD_TIMEOUT) return;          // пока грузится - без прицела
+        }
+        if (!active() || mc.options.hideGui) return;
         if (designator) {
             designatorOverlay(mc, g, w, h);
             return;
@@ -372,6 +466,7 @@ public final class CameraClient {
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        loadCenter = null;
         camera = null;
         monitor = null;
         view = null;

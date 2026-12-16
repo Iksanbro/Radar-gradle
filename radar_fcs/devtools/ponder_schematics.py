@@ -266,14 +266,13 @@ def orbit_beacon():
 
 
 def designator():
-    """Монитор радара (стена 2x1), плоский радар и цель вдали - для лазерного целеуказателя."""
+    """Монитор радара (стена 2x1), плоский радар - для лазерного целеуказателя (цель - варден, его ставит сцена)."""
     s = Schematic(7, 4, 7).plate()
     s.set(1, 1, 1, FCS + 'radar_monitor', facing='south')
     s.set(2, 1, 1, FCS + 'radar_monitor', facing='south')
     link(s, 1, 2, 1, 'up')
     s.set(5, 1, 1, 'create_radar:plane_radar', facing='west')
     link(s, 5, 2, 1, 'up')
-    s.set(5, 1, 5, 'minecraft:hay_block')
     s.save('designator')
 
 
@@ -328,13 +327,13 @@ def flight_bridge():
 
 
 def rocket_noses():
-    """Две ракеты CBC Enchanced Shells на стартовых площадках (площадка, 2 заряда, ядро, нос): с тепловой головкой
+    """Две ракеты CBC Enchanced Shells на стартовых площадках (площадка, 2 фюзеляжа, ядро, нос): с тепловой головкой
     и с программируемым носом; вычислитель с передатчиком радарной сети рядом."""
     s = Schematic(7, 7, 7).plate()
     for x, nose in ((2, 'heat_seeker_nose'), (4, 'network_nose')):
         s.set(x, 1, 3, 'cbc_enhanced_shells:rocket_base', facing='up')
-        s.set(x, 2, 3, 'createbigcannons:powder_charge', axis='y', damp='false')
-        s.set(x, 3, 3, 'createbigcannons:powder_charge', axis='y', damp='false')
+        s.set(x, 2, 3, 'cbc_enhanced_shells:rocket_fuselage', axis='y', damp='false')
+        s.set(x, 3, 3, 'cbc_enhanced_shells:rocket_fuselage', axis='y', damp='false')
         s.set(x, 4, 3, 'createbigcannons:solid_shot', facing='up', waterlogged='false')
         s.set(x, 5, 3, FCS + nose, facing='up')
     s.set(5, 1, 5, FCS + 'fire_control_computer', facing='north')

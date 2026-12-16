@@ -6,7 +6,12 @@
   "mixins": [
     "AddonProjectileMixin",
     "BigCannonProjectileMixin",
-    "CannonProjectileMixin"
+    "CannonProjectileMixin",
+    "ChunkMapCameraMixin",
+    "TrackedEntityCameraMixin"
+  ],
+  "client": [
+    "client.LevelRendererCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 0

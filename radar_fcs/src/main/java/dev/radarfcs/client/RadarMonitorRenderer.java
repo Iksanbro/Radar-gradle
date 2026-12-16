@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
@@ -90,10 +91,14 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         float e = RadarMonitorBlockEntity.BEZEL;
         float cx = (w - 1) / 2f, cy = (h - 1) / 2f;
         float half = be.mapSide() / 2f;
-        MapCanvas c = new MapCanvas(buffers, MapCanvas.SCREEN, m, f, cx, cy, (float) RadarMonitorBlockEntity.mapK(w, h, half),
+        boolean ponder = !(be.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel);
+        RenderType layer = ponder ? MapCanvas.SCREEN_PONDER : MapCanvas.SCREEN;
+        MapCanvas c = new MapCanvas(buffers, layer, m, f, cx, cy, (float) RadarMonitorBlockEntity.mapK(w, h, half),
                 -0.5f + e, -0.5f + e, w - 0.5f - e, h - 0.5f - e, 1);
+        if (ponder) c.layerStep = 1.5e-4f;                                // слоёв ~12: ниже текста (0.003)
         // рамка и экран - сплошными квадами на всю стену: стыки блоков не видны
         c.rect(-0.5f, -0.5f, w - 0.5f, h - 0.5f, BEZEL);
+        c.layer();
         c.rect(c.x0, c.y0, c.x1, c.y1, BG);
         if (!be.powered()) {
             // нет электричества: тёмный экран с надписью
@@ -111,8 +116,11 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         float r = Math.min(w, h) / 2f - e;                       // полстороны квадрата карты
         float th = Math.max(0.006f, r * 0.012f);
         float s = Math.max(0.012f, r * 0.045f);
+        c.layer();
         drawGrid(c, half, th);
+        c.layer();
         drawRadars(c, be, partialTick, s, th * 0.8f);
+        c.layer();
         // центр - сам монитор
         c.rect(cx - s * 0.9f, cy - s * 0.25f, cx + s * 0.9f, cy + s * 0.25f, 0xFFFFFFFF);
         c.rect(cx - s * 0.25f, cy - s * 0.9f, cx + s * 0.25f, cy + s * 0.9f, 0xFFFFFFFF);
@@ -127,6 +135,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         boolean always = be.labels() == RadarMonitorBlockEntity.LABELS_ALWAYS;
         List<LabelLayout.Label> labels = new ArrayList<>();
         float ls = 0.0055f * (float) Math.sqrt(Math.min(w, h));
+        c.layer();
         // метки игрока (только для глаз): кольцо с точкой и подпись всегда
         if ((be.show() & RadarMonitorBlockEntity.Show.PINS.bit) != 0) {
             List<RadarMonitorBlockEntity.Pin> pins = be.pins();
@@ -146,6 +155,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
                 labels.add(label(c, p[0], s * 1.4f, p[1], pin.label(i), col, LabelLayout.RANK_ACTIVE, ls));
             }
         }
+        c.layer();
         // метки наземных транспондеров
         int tIcon = be.icon(MonitorIcons.TRANSPONDER);
         for (RadarMonitorBlockEntity.Mark mk : be.marks()) {
@@ -166,6 +176,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         }
         // неактивные и свои - снизу, активные - поверх
         for (int pass = 0; pass < 2; pass++) {
+            c.layer();
             for (Blip b : blips) {
                 boolean minor = (b.flags() & (RadarMonitorBlockEntity.FLAG_INACTIVE | RadarMonitorBlockEntity.FLAG_FRIENDLY
                         | RadarMonitorBlockEntity.FLAG_EXCLUDED)) != 0 && (b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) == 0;
@@ -208,6 +219,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         float[] hp = hovered != null ? c.toScreen(hovered.dx(), hovered.dz())
                 : hoveredMark != null ? c.toScreen(hoveredMark.dx(), hoveredMark.dz())
                 : hPin != null ? c.toScreen(pinDx(be, hPin), pinDz(be, hPin)) : null;
+        c.layer();
         if (hp != null) {
             float o = s * 1.8f, t = s * 0.3f;
             frame(c, hp[0] - o, hp[1] - o, hp[0] + o, hp[1] + o, t, HOVER);
@@ -237,6 +249,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         List<LabelLayout.Placed> placed = new ArrayList<>(LabelLayout.place(labels));
         float lh = font.lineHeight * ls;
         if (ib != null) placed.removeIf(pl -> overlaps(ib, pl.label().x(), pl.y() - lh / 2 - ls, pl.label().x() + pl.label().w(), pl.y() + lh / 2));
+        c.layer();
         for (LabelLayout.Placed pl : placed) {
             LabelLayout.Label lb = pl.label();
             c.rect(lb.x(), pl.y() - lh / 2 - ls, lb.x() + lb.w(), pl.y() + lh / 2, 0xB0000000);
@@ -260,6 +273,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         blocked.add(textRect(ox, oy, scale, 0, 0, font.width(mapText)));
         blocked.add(textRect(ox, oy, scale, boxW - font.width(right1), 0, font.width(right1)));
         blocked.add(textRect(ox, oy, scale, 0, boxH - font.lineHeight, font.width(bottom)));
+        c.layer();
         if (ib != null) {
             // подложка - квадом здесь, текст - ниже. Свой фон текста шрифта лежит почти в одной плоскости с буквами и на
             // расстоянии перекрывает их (мерцание по глубине)
@@ -273,6 +287,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
             LabelLayout.Label lb = pl.label();
             blocked.add(new float[]{lb.x(), pl.y() - lh / 2 - ls, lb.x() + lb.w(), pl.y() + lh / 2});
         }
+        c.layer();
         List<ScaleLabel> scaleLabels = scale(c, half, th, txt -> font.width(txt) * ls, lh, th * 3 + ls, ls, blocked);
         for (ScaleLabel sl : scaleLabels) {
             c.rect(sl.x() - sl.w() / 2 - ls, sl.y() - lh / 2 - ls, sl.x() + sl.w() / 2 + ls, sl.y() + lh / 2 + ls * 0.5f, 0xA0000000);
@@ -510,7 +525,11 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
                 return h;
             }
         }
-        return Float.isFinite(s.angle()) ? s.angleAt(level.getGameTime() + partialTick) : Float.NaN;
+        if (!Float.isFinite(s.angle())) return Float.NaN;
+        // в сцене Ponder своё время мира не идёт - луч крутится по времени отрисовки
+        double time = level instanceof net.minecraft.client.multiplayer.ClientLevel ? level.getGameTime() + partialTick
+                : net.createmod.catnip.animation.AnimationTickHolder.getRenderTime(level);
+        return s.angleAt(time);
     }
 
     /** Последний курс луча с живого радара (проверка плавности в тестах разработки). */

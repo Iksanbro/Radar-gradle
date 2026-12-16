@@ -2,42 +2,38 @@
 
 ## English
 **New**
-- Interception spreads over a salvo: each gun takes its own incoming projectile. Computers of different networks never affect each other.
-- Computer priority in a radar network (1–99, set on the Status tab): the main computer controls the network guns, target and rockets; the others are backups.
+- Interception spreads a salvo over the guns of one system; computers not linked into one network never affect each other.
+- Computer priority in a radar network (1–99): the main computer controls the network guns, target and rockets, the others are backups.
+- Drop settings per target type. After N shots the target is no longer dropped — it goes to the end of its priority group for all guns.
 - Mouse wheel zoom in the Radar Monitor window.
-- Drop settings per target type: drop static, standing time, drop moving and drop after N shots — each type has its own (old settings carry over to every type).
+- Cameras in unloaded chunks work: the Camera Monitor lists them, and viewing loads the terrain around the camera like a player standing there (with a loading screen).
 
 **Changed**
-- Drop after N shots: the guns move to the next target, and the old one stays a target but goes to the end of its priority group (shared by all guns).
-- With Create Aeronautics the Gun Drive's shaft passes through and its output is a cogwheel. Builds where a drive touched a cannon mount with its shaft need a cogwheel on the mount shaft and the drive beside it.
-- Gun Bearing: 256 RPM = 15°/tick.
-- The Gun Drive's hitbox is a pixel smaller, so turning structures don't rub against it.
-- The Designator Camera is black.
+- With Create Aeronautics the Gun Drive's shaft passes through and its output is a cogwheel (drives that touched a cannon mount with their shaft need a cogwheel on the mount shaft).
+- Gun Bearing: 256 RPM = 15°/tick. The Gun Drive's hitbox is a pixel smaller. The Designator Camera is black.
 
 **Fixed**
-- "Drop moving targets" no longer turns interception off.
-- The barrel of a turret on Gun Bearings no longer lifts on fast far swings.
-- Turrets on Gun Drives no longer sway or swing wildly, keep up with moving targets, and Create no longer breaks mounts behind a drive.
-- A gun fires again at a target that stopped.
-- A Gun Bearing on an assembled ship no longer sends its turning part far away or grabs another bearing's part.
+- "Drop moving targets" turned interception off.
+- Turrets on Gun Drives swayed and lagged behind moving targets; Create could break mounts behind a drive.
+- The barrel of a turret on Gun Bearings lifted on fast far swings; a Gun Bearing on an assembled ship sent its turning part far away.
+- A gun did not fire again at a target that stopped.
+- Ponder: the Radar Monitor scene shows a working map; the rocket scene uses rocket fuselages.
 
 ## Русский
 **Новое**
-- Перехват распределяется по залпу: каждая пушка берёт свой летящий снаряд. Вычислители разных сетей друг на друга не влияют.
-- Приоритет вычислителей в радарной сети (1–99, вкладка «Состояние»): главный управляет пушками, целью и ракетами сети, остальные — запасные.
+- Перехват распределяет залп по пушкам одной системы; не связанные в одну сеть вычислители друг на друга не влияют.
+- Приоритет вычислителей в радарной сети (1–99): главный управляет пушками, целью и ракетами сети, остальные — запасные.
+- Настройки сброса у каждого типа цели свои. После N выстрелов цель больше не сбрасывается — она уходит в конец своей группы приоритета для всех пушек.
 - Приближение колесом в окне радарного монитора.
-- Настройки сброса у каждого типа цели свои: сброс стоящих, время стояния, сброс движущихся и сброс после N выстрелов (старые настройки переносятся на все типы).
+- Камеры в выгруженных чанках работают: монитор камер их видит, а просмотр грузит территорию вокруг камеры, как будто там стоит игрок (с экраном загрузки).
 
 **Изменено**
-- Сброс после N выстрелов: пушки переходят на следующую цель, а прежняя остаётся целью, но уходит в конец своей группы приоритета (общей для всех пушек).
-- С Create Aeronautics вал проходит сквозь привод орудия, выход — шестерня. Постройки, где привод касался станка валом, нужно перестроить: шестерня на валу станка, привод рядом.
-- Подшипник орудия: 256 об/мин = 15°/тик.
-- Хитбокс привода орудия на пиксель меньше — поворотные постройки о него не трутся.
-- Камера-целеуказатель — чёрная.
+- С Create Aeronautics вал проходит сквозь привод орудия, выход — шестерня (где привод касался станка валом, нужна шестерня на валу станка).
+- Подшипник орудия: 256 об/мин = 15°/тик. Хитбокс привода орудия на пиксель меньше. Камера-целеуказатель — чёрная.
 
 **Исправлено**
-- «Сбрасывать движущиеся цели» больше не выключает перехват.
-- Ствол турели на подшипниках больше не задирает при резком развороте.
-- Орудия на приводах не раскачиваются и не мечутся, успевают за движущейся целью; Create больше не ломает станки за приводом.
-- Пушка снова стреляет по остановившейся цели.
-- Подшипник орудия на собранном корабле больше не уносит поворотную часть и не захватывает чужую.
+- «Сбрасывать движущиеся цели» выключало перехват.
+- Орудия на приводах раскачивались и отставали от движущейся цели; Create мог сломать станок за приводом.
+- Ствол турели на подшипниках задирало при резком развороте; подшипник орудия на собранном корабле уносил поворотную часть далеко в сторону.
+- Пушка не стреляла повторно по остановившейся цели.
+- Ponder: в сцене радарного монитора — работающая карта, в сцене ракет — фюзеляжи ракеты.

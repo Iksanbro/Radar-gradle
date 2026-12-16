@@ -72,11 +72,12 @@ SCENES = {
          'Lists tab: the whitelist is always engaged, regardless of types; the blacklist never. Entries: an id '
          '(minecraft:zombie), a tag (#minecraft:undead), a whole mod (create:*) or a player, ship or name-tagged mob name. '
          '16 entries + 16 per Memory Block'),
-        ('Вкладка «Сброс» — когда цель бросить: статичные (стоят дольше «времени стояния»; короткая остановка не в счёт), '
-         'движущиеся, после N выстрелов — каждое орудие делает по цели свои N выстрелов. Сохранение настроек возвращает '
-         'сброшенные цели',
-         'Drop tab: when to give up a target: static ones (standing longer than the "standing time"; a short stop does not '
-         'count), moving ones, or after N shots — each gun fires its own N shots. Saving the settings restores dropped targets'),
+        ('Вкладка «Сброс» — своя строка у каждого типа цели: сбрасывать стоящие (стоят дольше «времени стояния»; '
+         'короткая остановка не в счёт), сбрасывать движущиеся и после N выстрелов — цель уходит в конец своей группы '
+         'приоритета для всех пушек, но остаётся целью. Сохранение настроек это отменяет',
+         'Drop tab: a row for each target type: drop static ones (standing longer than the "standing time"; a short stop '
+         'does not count), drop moving ones, and after N shots the target goes to the end of its priority group for all '
+         'guns but stays a target. Saving the settings resets this'),
         ('Вкладка «Выбор» — какая цель главная: ближайшая, наиболее ранняя, дальняя, крупнейшая, наименьшая, быстрая, '
          'медленная. «Переключаться на цель выше по приоритету» и правило смены цели: после N выстрелов, через время, '
          'при остановке или никогда',
@@ -495,13 +496,13 @@ SCENES['orbit_beacon'] = (('Маяк орбиты (Create: Flight Control)', 'Or
 
 SCENES['rocket_noses'] = (('Носы ракет', 'Rocket Noses'), [
     ('Носы ракет есть только с CBC Enchanced Shells: нос ставится последним в стек стартовой площадки — площадка, '
-     'заряды, снаряд, нос. Сигнал на площадку — пуск, как обычно',
-     'Rocket noses exist only with CBC Enchanced Shells: the nose goes last on a launchpad stack — launchpad, charges, '
-     'shell, nose. A signal on the launchpad launches it as usual'),
+     'фюзеляжи ракеты, снаряд, нос. Сигнал на площадку — пуск, как обычно',
+     'Rocket noses exist only with CBC Enchanced Shells: the nose goes last on a launchpad stack — launchpad, rocket '
+     'fuselages, shell, nose. A signal on the launchpad launches it as usual'),
     ('Тепловая головка: после пуска сама ищет впереди цель выбранных типов и ведёт ракету к ней; захваченную цель не '
-     'меняет. ПКМ — типы целей: корабли Sable, игроки, мобы (враждебные), другое, снаряды, ракеты',
+     'меняет. ПКМ — типы целей: корабли Sable, игроки, мобы (враждебные), другие сущности',
      'Heat seeker: after launch it finds a target of the chosen types ahead and steers the rocket to it, never switching '
-     'the locked target. Right-click to choose target types: Sable ships, players, (hostile) mobs, other, shells, rockets'),
+     'the locked target. Right-click to choose target types: Sable ships, players, (hostile) mobs, other entities'),
     ('Программируемый нос — в радарной сети, как камера: ПКМ предметом носа по передатчику сети (или камере, носу этой '
      'сети), потом поставить на ракету — свой передатчик не нужен',
      'The programmable nose joins a radar network like a camera: right-click a network link (or a camera or nose of that '

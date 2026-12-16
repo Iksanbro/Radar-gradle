@@ -168,15 +168,15 @@ public final class CameraPayloads {
             if (!p.exclude()) PacketDistributor.sendToPlayer(sp, new dev.radarfcs.net.DesignatorPayloads.Result(ok));
         }));
         r.playToServer(Stop.TYPE, Stop.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
-            if (ctx.player() instanceof ServerPlayer sp && sp.level().isLoaded(p.camera())
-                    && sp.level().getBlockEntity(p.camera()) instanceof CameraBlockEntity cam) cam.stopControl(sp.getUUID());
+            if (!(ctx.player() instanceof ServerPlayer sp)) return;
+            if (sp.level().isLoaded(p.camera()) && sp.level().getBlockEntity(p.camera()) instanceof CameraBlockEntity cam) cam.stopControl(sp.getUUID());
+            dev.radarfcs.link.CameraViews.end(sp.server, sp.getUUID(), p.camera());
         }));
         r.playToServer(Rename.TYPE, Rename.CODEC, CameraPayloads::handleRename);
         r.playToServer(Guns.TYPE, Guns.CODEC, (p, ctx) -> ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || sp.isSpectator() || !sp.mayBuild() || !nearMonitor(sp, p.monitor())) return;
-            ServerLevel level = sp.serverLevel();
-            if (!level.isLoaded(p.camera()) || !(level.getBlockEntity(p.camera()) instanceof CameraBlockEntity cam)) return;
-            if (!LinkRegistry.linked(level, p.monitor(), p.camera())) return;
+            CameraBlockEntity cam = camera(sp.serverLevel(), p.monitor(), p.camera());
+            if (cam == null) return;
             cam.setGuns(p.keys());
             openList(sp, p.monitor());
         }));
@@ -193,11 +193,31 @@ public final class CameraPayloads {
         return out;
     }
 
-    /** Открыть игроку список камер монитора. */
+    /**
+     * Камера сети монитора: загруженная - через работающие линки; выгруженная - по списку камер измерения
+     * ({@link dev.radarfcs.link.CameraIndex}), её чанк загружается здесь же (просмотр, имя, орудия). null - не камера сети.
+     */
+    @javax.annotation.Nullable
+    public static CameraBlockEntity camera(ServerLevel level, BlockPos monitor, BlockPos pos) {
+        if (level.isLoaded(pos)) {
+            return level.getBlockEntity(pos) instanceof CameraBlockEntity cam && LinkRegistry.linked(level, monitor, pos) ? cam : null;
+        }
+        dev.radarfcs.link.CameraIndex idx = dev.radarfcs.link.CameraIndex.get(level);
+        dev.radarfcs.link.CameraIndex.Entry e = idx.get(pos);
+        if (e == null || !LinkRegistry.networksOf(level, monitor).contains(e.network())) return null;
+        if (!(level.getBlockEntity(pos) instanceof CameraBlockEntity cam)) {                 // загрузка чанка
+            idx.remove(pos);                                                                  // камеры там больше нет
+            return null;
+        }
+        cam.ensureRegistered();
+        return cam;
+    }
+
+    /** Открыть игроку список камер монитора (и выгруженные камеры его сетей). */
     public static void openList(ServerPlayer sp, BlockPos monitor) {
         ServerLevel level = sp.serverLevel();
         if (!(level.getBlockEntity(monitor) instanceof CameraMonitorBlockEntity)) return;
-        ListTag list = new ListTag();
+        List<CompoundTag> entries = new ArrayList<>();
         long now = level.getGameTime();
         for (CameraBlockEntity cam : cameras(level, monitor)) {
             CompoundTag c = new CompoundTag();
@@ -208,8 +228,25 @@ public final class CameraPayloads {
             c.putBoolean("b", who != null && !who.equals(sp.getUUID()));
             c.putLongArray("g", cam.guns().stream().mapToLong(Long::longValue).toArray());
             c.putBoolean("d", cam.designator());
-            list.add(c);
+            entries.add(c);
         }
+        java.util.Set<java.util.UUID> nets = LinkRegistry.networksOf(level, monitor);
+        dev.radarfcs.link.CameraIndex.get(level).all().forEach((pos, e) -> {
+            if (level.isLoaded(pos) || !nets.contains(e.network())) return;
+            CompoundTag c = new CompoundTag();
+            c.putLong("p", pos.asLong());
+            c.putString("n", e.name().isEmpty()
+                    ? Component.translatable("radar_fcs.camera.default_name", pos.getX(), pos.getY(), pos.getZ()).getString() : e.name());
+            c.putString("r", e.name());
+            c.putBoolean("b", false);
+            c.putLongArray("g", e.guns());
+            c.putBoolean("d", e.designator());
+            c.putBoolean("u", true);                                                          // выгружена
+            entries.add(c);
+        });
+        entries.sort(java.util.Comparator.comparing(c -> c.getString("n")));
+        ListTag list = new ListTag();
+        list.addAll(entries);
         CompoundTag t = new CompoundTag();
         t.put("c", list);
         // орудия вычислителей сети монитора - для выбора, какими управляет каждая камера
@@ -239,19 +276,22 @@ public final class CameraPayloads {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || sp.isSpectator() || !nearMonitor(sp, p.monitor())) return;
             ServerLevel level = sp.serverLevel();
-            if (!level.isLoaded(p.camera()) || !(level.getBlockEntity(p.camera()) instanceof CameraBlockEntity cam)) return;
-            if (!LinkRegistry.linked(level, p.monitor(), p.camera())) {
-                sp.displayClientMessage(Component.translatable("radar_fcs.camera.not_linked").withStyle(ChatFormatting.RED), true);
-                return;
-            }
             if (level.getBlockEntity(p.monitor()) instanceof CameraMonitorBlockEntity mon && !mon.powered()) {
                 sp.displayClientMessage(Component.translatable("radar_fcs.camera_monitor.no_energy", mon.usage()).withStyle(ChatFormatting.RED), true);
+                return;
+            }
+            boolean wasLoaded = level.isLoaded(p.camera());
+            CameraBlockEntity cam = camera(level, p.monitor(), p.camera());               // выгруженная - загружается
+            if (cam == null) {
+                sp.displayClientMessage(Component.translatable("radar_fcs.camera.not_linked").withStyle(ChatFormatting.RED), true);
                 return;
             }
             if (!cam.startControl(sp, p.monitor())) {
                 sp.displayClientMessage(Component.translatable("radar_fcs.camera.busy").withStyle(ChatFormatting.RED), true);
                 return;
             }
+            // камера в выгруженных чанках или далеко: территория вокруг неё грузится и уходит игроку, как будто он там
+            if (dev.radarfcs.link.CameraViews.remote(sp, cam.eye(), wasLoaded)) dev.radarfcs.link.CameraViews.begin(sp, cam);
             Vec3 eye = cam.eye();
             float[] v = cam.view();
             CompoundTag d = new CompoundTag();
@@ -296,9 +336,8 @@ public final class CameraPayloads {
     private static void handleRename(Rename p, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             if (!(ctx.player() instanceof ServerPlayer sp) || sp.isSpectator() || !sp.mayBuild() || !nearMonitor(sp, p.monitor())) return;
-            ServerLevel level = sp.serverLevel();
-            if (!level.isLoaded(p.camera()) || !(level.getBlockEntity(p.camera()) instanceof CameraBlockEntity cam)) return;
-            if (!LinkRegistry.linked(level, p.monitor(), p.camera())) return;
+            CameraBlockEntity cam = camera(sp.serverLevel(), p.monitor(), p.camera());
+            if (cam == null) return;
             cam.setName(p.name());
             openList(sp, p.monitor());
         });

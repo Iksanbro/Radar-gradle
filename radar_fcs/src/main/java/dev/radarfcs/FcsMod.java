@@ -93,6 +93,15 @@ public final class FcsMod {
             dev.radarfcs.dock.DockingRegistry.clear();
             dev.radarfcs.compat.DockingPorts.clear();
             dev.radarfcs.dock.DockHold.clear();
+            dev.radarfcs.link.CameraViews.clear();
+        });
+        // дальние камеры: просмотр грузит территорию у камеры, мобы у неё не исчезают «без игрока рядом»
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
+                e -> dev.radarfcs.link.CameraViews.tick(e.getServer()));
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.living.MobDespawnEvent.class, e -> {
+            if (dev.radarfcs.link.CameraViews.nearView(e.getEntity().level(), e.getEntity().position())) {
+                e.setResult(net.neoforged.neoforge.event.entity.living.MobDespawnEvent.Result.DENY);
+            }
         });
         NeoForge.EVENT_BUS.addListener(dev.radarfcs.compat.DockingPorts::onLevelTick);
         NeoForge.EVENT_BUS.addListener(dev.radarfcs.compat.DockingPorts::onLevelTickEnd);

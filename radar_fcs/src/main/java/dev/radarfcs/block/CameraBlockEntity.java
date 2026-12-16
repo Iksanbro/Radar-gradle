@@ -55,6 +55,8 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
      */
     @Nullable private UUID network;
     private boolean registered;
+    /** Чанк выгружается (setRemoved после этого - не снятие блока: камера остаётся в {@link dev.radarfcs.link.CameraIndex}). */
+    private boolean unloading;
     /** Орудия, которыми управляет камера (ключи: станок или орудие), пустой набор - все орудия сети. */
     private java.util.Set<Long> guns = java.util.Set.of();
     @Nullable private UUID controller;
@@ -176,6 +178,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         s = s == null ? "" : s.strip();
         name = s.length() > NAME_MAX ? s.substring(0, NAME_MAX) : s;
         setChanged();
+        index();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
@@ -268,6 +271,8 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     }
 
     public void stopControl(UUID who) {
+        // дальний просмотр (загрузка у камеры) - закончен
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) dev.radarfcs.link.CameraViews.end(sl.getServer(), who, worldPosition);
         if (who.equals(controller)) {
             controller = null;
             controlMonitor = null;
@@ -461,6 +466,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     public void setGuns(java.util.Collection<Long> keys) {
         guns = java.util.Set.copyOf(keys);
         setChanged();
+        index();
     }
 
     public void setNetwork(@Nullable UUID net) {
@@ -469,6 +475,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         network = net;
         setChanged();
         refresh();
+        index();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
@@ -485,6 +492,27 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
             registered = true;
             notifyNetwork(network);
         }
+        index();
+    }
+
+    /**
+     * Камера только что загружена ради просмотра (монитор открыл выгруженную): в сети - сразу, а не со следующего тика
+     * (onLoad свежих блок-сущностей Minecraft зовёт позже - первые пакеты управления отклонились бы «не в сети»).
+     */
+    public void ensureRegistered() {
+        refresh();
+    }
+
+    /** Запись в списке камер измерения - монитор видит камеру и в выгруженных чанках (на корабле Sable - нет). */
+    private void index() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        dev.radarfcs.link.CameraIndex idx = dev.radarfcs.link.CameraIndex.get(sl);
+        if (network == null || SableCompat.containingId(sl, worldPosition) != null) {
+            idx.remove(worldPosition);
+            return;
+        }
+        long[] g = guns.stream().mapToLong(Long::longValue).sorted().toArray();
+        idx.put(worldPosition, new dev.radarfcs.link.CameraIndex.Entry(network, name, designator(), g));
     }
 
     private void unregister() {
@@ -510,11 +538,14 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     @Override
     public void setRemoved() {
         unregister();
+        // блок снят (не выгрузка чанка) - из списка камер
+        if (!unloading && level instanceof net.minecraft.server.level.ServerLevel sl) dev.radarfcs.link.CameraIndex.get(sl).remove(worldPosition);
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
+        unloading = true;
         unregister();
         super.onChunkUnloaded();
     }

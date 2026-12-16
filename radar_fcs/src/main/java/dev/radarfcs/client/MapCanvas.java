@@ -31,6 +31,19 @@ final class MapCanvas {
                     .createCompositeState(false));
 
     /**
+     * Тот же слой для сцен Ponder: там блоки рисуются после блок-сущностей, и грань блока затирала карту без записи
+     * глубины (оставалась только надпись). Здесь глубина пишется (слои одной глубины ложатся по порядку - LEQUAL),
+     * карта отодвинута сдвигом полигонов.
+     */
+    static final RenderType SCREEN_PONDER = RenderType.create("radar_fcs_screen_ponder", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 4096, false, false, RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setLayeringState(RenderStateShard.POLYGON_OFFSET_LAYERING)
+                    .createCompositeState(false));
+
+    /**
      * Карта в окне монитора: как заливки GUI, но без отсечения граней - у фигур карты обход вершин любой
      * (у RenderType.gui() квады «изнанкой» к экрану не рисуются).
      */
@@ -53,6 +66,16 @@ final class MapCanvas {
     /** +1 - y экрана вверх (мир), -1 - вниз (окно). */
     private final float ys;
     float z;
+    /**
+     * Подъём следующего слоя карты к зрителю ({@link #layer()}): в Ponder слой пишет глубину, и слои одной плоскости
+     * мерцали друг сквозь друга штриховкой; 0 - всё в одной плоскости (мир и окно - слои без записи глубины).
+     */
+    float layerStep;
+
+    /** Следующий слой карты (фон, сетка, зоны, значки, подложки) - чуть ближе к зрителю, если задан layerStep. */
+    void layer() {
+        z += layerStep;
+    }
 
     /**
      * Карта с центром (cx, cy), масштабом k (единиц экрана на блок) и видимым прямоугольником [x0, x1] x [y0, y1].

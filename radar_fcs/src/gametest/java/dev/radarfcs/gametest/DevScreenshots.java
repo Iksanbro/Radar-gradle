@@ -72,6 +72,10 @@ public final class DevScreenshots {
             noseShots(mc, server);
             return;
         }
+        if (Boolean.getBoolean("radar_fcs.screenshot.farcam")) {
+            farCamera(mc, server);
+            return;
+        }
         if (tick == 20) server.execute(() -> build(server.overworld(), server.getPlayerList().getPlayers().get(0)));
         if (husk != null && tick > 20) {
             final int t = tick;
@@ -1076,6 +1080,87 @@ public final class DevScreenshots {
                 lim.createBoard(mc.player, hit), lim.getValueSettings(), s -> { }, lim.netId()));
     }
 
+    private static BlockPos farCam, farMon;
+    private static java.util.UUID farZombie;
+
+    /**
+     * Дальняя камера (-PfcsFarCamera): камера за 1200 блоков в выгруженных чанках, монитор камер у игрока. Список
+     * монитора видит выгруженную камеру; просмотр грузит территорию у неё (экран загрузки), сервер считает чанки игрока
+     * от камеры, зомби у камеры виден и не исчезает; выход - снова чанки у игрока.
+     */
+    private static void farCamera(Minecraft mc, net.minecraft.server.MinecraftServer server) {
+        if (tick == 20) server.execute(() -> {
+            dev.radarfcs.FcsConfig.REQUIRE_POWER.set(false);                 // сцена без генераторов
+            ServerLevel level = server.overworld();
+            ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+            BlockPos at = p.blockPosition();
+            farMon = at.offset(2, 0, 0);
+            level.setBlock(farMon, FcsRegistry.CAMERA_MONITOR.get().defaultBlockState()
+                    .setValue(dev.radarfcs.block.CameraMonitorBlock.FACING, Direction.WEST), 3);
+            placeLink(level, farMon, Direction.UP, farMon);
+            farCam = at.offset(1200, 4, 0);
+            for (int dy = -4; dy < 0; dy++) level.setBlock(farCam.above(dy), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            for (int dx = 4; dx <= 8; dx++) for (int dz = -2; dz <= 2; dz++) level.setBlock(farCam.offset(dx, -4 + (dx + dz) % 3, dz), net.minecraft.world.level.block.Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+            level.setBlock(farCam, FcsRegistry.CAMERA.get().defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, Direction.EAST), 3);
+            if (level.getBlockEntity(farCam) instanceof dev.radarfcs.block.CameraBlockEntity c) {
+                c.setNetwork(SCENE_NET);
+                c.setName("Дальняя");
+            }
+            net.minecraft.world.entity.monster.Zombie z = EntityType.ZOMBIE.create(level);
+            if (z != null) {
+                z.moveTo(farCam.getX() + 6.5, farCam.getY() - 3, farCam.getZ() + 0.5, 90, 0);
+                z.setNoAi(true);
+                level.addFreshEntity(z);
+                farZombie = z.getUUID();
+            }
+            look(server, farMon.getCenter(), new Vec3(at.getX() + 0.5, at.getY() + 1.62, at.getZ() + 0.5));
+        });
+        if (tick == 200 || tick == 300) server.execute(() -> FcsMod.LOG.info("[radar_fcs dev] farcam: before view, far chunk loaded {}, indexed {}",
+                server.overworld().isLoaded(farCam), dev.radarfcs.link.CameraIndex.get(server.overworld()).get(farCam) != null));
+        if (tick == 310) dev.radarfcs.client.FcsClientHooks.openCameraList(farMon);
+        if (tick == 318) shot(mc, "farcam_list");
+        if (tick == 320 && mc.screen != null) mc.setScreen(null);
+        if (tick == 322) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.radarfcs.net.CameraPayloads.View(farMon, farCam));
+        if (tick == 324 && mc.player != null) {
+            mc.player.setYRot(-90f);                                             // на восток, к золоту и зомби
+            mc.player.setXRot(25f);
+        }
+        if (tick == 326) shot(mc, "farcam_loading");
+        if (tick == 326 || tick == 360 || tick == 420) {
+            final int t = tick;
+            boolean onClient = mc.level != null && mc.level.getChunkSource().hasChunk(farCam.getX() >> 4, farCam.getZ() >> 4);
+            int seen = mc.level == null ? 0 : mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,
+                    new net.minecraft.world.phys.AABB(farCam).inflate(24)).size();
+            server.execute(() -> {
+                ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+                Object center = p.getChunkTrackingView() instanceof net.minecraft.server.level.ChunkTrackingView.Positioned pv ? pv.center() : p.getChunkTrackingView();
+                var z = farZombie == null ? null : server.overworld().getEntity(farZombie);
+                FcsMod.LOG.info("[radar_fcs dev] farcam t={}: viewers {}, far chunk loaded {}, tracking center {} (camera chunk {}), "
+                                + "client has camera chunk {}, zombies seen by client {}, zombie alive {}, loading screen {}", t,
+                        dev.radarfcs.link.CameraViews.viewers().size(), server.overworld().isLoaded(farCam), center,
+                        new net.minecraft.world.level.ChunkPos(farCam), onClient, seen, z != null && z.isAlive(),
+                        dev.radarfcs.client.CameraClient.loading());
+            });
+        }
+        if (tick == 360 || tick == 420) FcsMod.LOG.info("[radar_fcs dev] farcam client t={}: block under camera {}, camera entity {}, rendered sections {}, render distance {}",
+                tick, mc.level.getBlockState(farCam.below()), mc.getCameraEntity() == null ? null : mc.getCameraEntity().position(),
+                mc.levelRenderer.countRenderedSections(), mc.options.getEffectiveRenderDistance());
+        if (tick == 420) shot(mc, "farcam_view");
+        if (tick == 430) dev.radarfcs.client.CameraClient.stop(true);
+        if (tick == 433) shot(mc, "farcam_return");
+        if (tick == 520) {
+            boolean home = mc.player != null && mc.level.getChunkSource().hasChunk(mc.player.chunkPosition().x, mc.player.chunkPosition().z);
+            server.execute(() -> {
+                ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+                Object center = p.getChunkTrackingView() instanceof net.minecraft.server.level.ChunkTrackingView.Positioned pv ? pv.center() : p.getChunkTrackingView();
+                FcsMod.LOG.info("[radar_fcs dev] farcam after: viewers {}, tracking center {} (player chunk {}), client has own chunk {}, loading screen {}",
+                        dev.radarfcs.link.CameraViews.viewers().size(), center, p.chunkPosition(), home, dev.radarfcs.client.CameraClient.loading());
+            });
+        }
+        if (tick == 522) shot(mc, "farcam_back");
+        if (tick == 530) mc.stop();
+    }
+
     /** Все линки сцены - в одной радарной сети, своей у каждого запуска (сцены прошлых запусков стоят в том же мире). */
     private static final java.util.UUID SCENE_NET = java.util.UUID.randomUUID();
 
@@ -1100,7 +1185,8 @@ public final class DevScreenshots {
             {"yaw_controller", "aim_controllers", "0"}, {"radar_link", "network", "0"},
             {"radar_monitor", "radar_monitor", "0"}, {"iff_transponder", "transponder", "0"}, {"camera", "camera", "0"},
             {"sight", "swivel_turret", "0"}, {"gun_bearing", "gun_bearing", "0"}, {"gun_drive", "gun_drive", "1"},
-            {"flight_bridge", "flight_bridge", "0"}};
+            {"flight_bridge", "flight_bridge", "0"}, {"docking_controller", "docking", "0"}, {"orbit_beacon", "orbit_beacon", "0"},
+            {"laser_designator", "designator", "0"}, {"heat_seeker_nose", "rocket_noses", "0"}};
 
     private static void ponderTour(Minecraft mc) {
         int start = 60, step = 70;

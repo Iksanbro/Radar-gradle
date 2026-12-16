@@ -54,6 +54,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 
 - Security-style cameras that rotate and remember their view. Look through a camera from the **Camera Monitor**: the guns follow your view, **left-click fires** (hold for continuous fire).
 - Choose which guns each camera controls. Works with targets on moving Sable ships, with lead. With the cursor in the air the guns point along your view.
+- **Cameras in unloaded chunks** stay on the monitor's list and load nothing while nobody watches. Looking through a far camera loads the terrain around it like a player standing there (server view distance, with a loading screen).
 - **Designator Camera** (black; camera + Laser Designator): look through it and designate targets for the network like with the Laser Designator (LMB — designate, wheel click — exclude); it never aims or fires the guns, so auto-aim keeps working.
 
 </details>
@@ -219,6 +220,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 
 - Поворотные камеры наблюдения, которые помнят последний взгляд. Смотрите через камеру с **монитора камер**: пушки наводятся туда, куда вы смотрите, **ЛКМ — огонь** (зажать — очередь).
 - Можно выбрать, какими орудиями управляет камера. Цели на движущихся кораблях Sable — с упреждением. Курсор в воздухе — орудия смотрят по направлению взгляда.
+- **Камеры в выгруженных чанках** остаются в списке монитора и, пока через них не смотрят, ничего не грузят. Просмотр через дальнюю камеру грузит территорию вокруг неё, как будто там стоит игрок (дальность прорисовки сервера, с экраном загрузки).
 - **Камера-целеуказатель** (чёрная; камера + лазерный целеуказатель): через неё назначают цели сети, как лазерным целеуказателем (ЛКМ — назначить, колесо — исключить); пушки она не наводит и не стреляет — автоприцеливание работает.
 
 </details>
