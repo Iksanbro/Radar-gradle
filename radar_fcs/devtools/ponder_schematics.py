@@ -276,18 +276,23 @@ def designator():
     s.save('designator')
 
 
-def gun_drive():
+def gun_drive(block='gun_drive', name='gun_drive'):
+    """Привод с выходом валом: вход сзади, выход спереди. Без Aeronautics - сам привод, с ним - вторая вариация."""
     s = Schematic(7, 5, 6).plate()
     mount(s, 3, 2, 2)
     motor(s, 3, 0, 2, 'up')
-    s.set(3, 1, 2, FCS + 'gun_drive', facing='up', pitch='false')
-    s.set(3, 2, 3, FCS + 'gun_drive', facing='north', pitch='true')
+    s.set(3, 1, 2, FCS + block, facing='up', pitch='false')
+    s.set(3, 2, 3, FCS + block, facing='north', pitch='true')
     motor(s, 3, 2, 4, 'north')
     autocannon(s, (3, 4, 2), 'east', 3)
     link(s, 2, 2, 2, 'west', gun=True)
     link(s, 2, 1, 2, 'west', gun=True)
     link(s, 4, 2, 3, 'east', gun=True)
-    s.save('gun_drive')
+    s.save(name)
+
+
+def gun_drive_inline():
+    gun_drive('gun_drive_inline', 'gun_drive_inline')
 
 
 def gun_drive_cog():
@@ -342,7 +347,7 @@ def rocket_noses():
 
 
 if __name__ == '__main__':
-    for f in (battery, computer, aim_controllers, network, radar_monitor, transponder, camera, swivel_turret, gun_drive, gun_drive_cog,
+    for f in (battery, computer, aim_controllers, network, radar_monitor, transponder, camera, swivel_turret, gun_drive, gun_drive_inline, gun_drive_cog,
               flight_bridge, gun_bearing, docking, orbit_beacon, designator, rocket_noses):
         f()
     sys.exit(0)

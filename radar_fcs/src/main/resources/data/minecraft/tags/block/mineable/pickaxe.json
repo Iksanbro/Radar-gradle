@@ -14,6 +14,7 @@
     "radar_fcs:sight",
     "radar_fcs:gun_link",
     "radar_fcs:gun_drive",
+    "radar_fcs:gun_drive_inline",
     {
       "id": "radar_fcs:flight_bridge",
       "required": false

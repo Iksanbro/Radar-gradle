@@ -1790,4 +1790,15 @@
      считает от глаза камеры. Проверка `-PfcsFarCamera` с модами игрока (Sodium 0.8.13, Lithium, ModernFix, Chunk
      Sending + Cupboard, betterfpsdist): без правки у камеры нет земли, с правкой - видна до горизонта; чанков у клиента
      вокруг камеры 505 из 529 (Chunk Sending, Lithium и ModernFix загрузку не ограничивают).
-
+108. (1.6-test, автор: «добавь 2 вид привода орудия: получает вращение с 1 стороны а выдаёт нужное с другой (как старый).
+     Его сделай как 2 вариацию, а создание через перекрафт 2 вариации (цикл крафтов как у угловых передач)».) Версия
+     `1.6-test`. `block/GunDriveInlineBlock` (`gun_drive_inline`, «Привод орудия (выход валом)» / «Gun Drive (Shaft
+     Output)») - наследник `GunDriveBlock` со своим типом блока-сущности `GUN_DRIVE_INLINE_BE` и прежним
+     `GunDriveBlockEntity` (вход сзади, выход спереди, выход - вал; та же логика наводки, что у привода без Aeronautics).
+     Модели - закрытый корпус привода 1.4 (`gun_drive_inline_{yaw,pitch}`), рендер - `GunDriveRenderer` (два полувала).
+     Перекрафт: бесформенные рецепты из одного блока `gun_drive` -> `gun_drive_inline` -> `gun_drive` (условие
+     `neoforge:mod_loaded simulated`: без Aeronautics основной привод и так с выходом валом). Во вкладке и в теге Ponder -
+     только с Aeronautics. Ponder - сцена привода `gunDrive` по схематике `gun_drive_inline`. Тесты:
+     `gunDriveInlineTurnsMountByShafts` (два привода с выходом валом на валах автопушки - 3 попадания),
+     `gunDriveVariantsCycleByCrafting` (рецепты в обе стороны; без Aeronautics рецептов нет) - проходят со всеми
+     аддонами и в минимальной сборке.

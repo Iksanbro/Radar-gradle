@@ -387,6 +387,8 @@
   "radar_fcs.report.sight_gun": "Прицел",
   "block.radar_fcs.gun_drive": "Привод орудия",
   "radar_fcs.tooltip.gun_drive": "Коробка передач сборного орудия: выход задаёт вычислитель, Shift+ПКМ — курс или наклон.",
+  "block.radar_fcs.gun_drive_inline": "Привод орудия (выход валом)",
+  "radar_fcs.tooltip.gun_drive_inline": "Коробка передач сборного орудия: вход с одной стороны, выход валом с другой задаёт вычислитель, Shift+ПКМ — курс или наклон.",
   "radar_fcs.drive.mode_yaw": "Привод курса (поворот)",
   "radar_fcs.drive.mode_pitch": "Привод наклона",
   "radar_fcs.drive.output": "Выход: %s %% входа",

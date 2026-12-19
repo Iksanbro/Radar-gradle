@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "simulated"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "radar_fcs:gun_drive_inline"
+    }
+  ],
+  "result": {
+    "id": "radar_fcs:gun_drive",
+    "count": 1
+  }
+}

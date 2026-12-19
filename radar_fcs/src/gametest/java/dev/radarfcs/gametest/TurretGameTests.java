@@ -165,15 +165,45 @@ public class TurretGameTests {
      */
     @GameTest(template = ARENA, batch = "turret", timeoutTicks = 600)
     public static void gunDrivesTurnMountByShafts(GameTestHelper h) {
+        drivesTurnMount(h, false);
+    }
+
+    /**
+     * То же вторым вариантом привода - выход валом (вход с одной стороны, выход с другой): приводы стоят на месте
+     * контроллеров, моторы за ними, выход - прямо в валы станка.
+     */
+    @GameTest(template = ARENA, batch = "turret", timeoutTicks = 600)
+    public static void gunDriveInlineTurnsMountByShafts(GameTestHelper h) {
+        drivesTurnMount(h, true);
+    }
+
+    private static void drivesTurnMount(GameTestHelper h, boolean inline) {
         floor(h);
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, mount, Direction.EAST, 4, 64);
         // контроллеры наводки -> приводы орудия (моторы на тех же валах остаются)
-        BlockPos yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
-        BlockPos pitchDrive = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
+        BlockPos yawDrive, pitchDrive;
+        Direction yawFace;
+        if (inline) {
+            yawDrive = mount.below();
+            pitchDrive = mount.south();
+            h.setBlock(yawDrive, FcsRegistry.GUN_DRIVE_INLINE.get().defaultBlockState()
+                    .setValue(DirectionalKineticBlock.FACING, Direction.UP).setValue(GunDriveBlock.PITCH, false));
+            h.setBlock(pitchDrive, FcsRegistry.GUN_DRIVE_INLINE.get().defaultBlockState()
+                    .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+            yawFace = Direction.WEST;
+            if (!(h.getLevel().getBlockEntity(h.absolutePos(yawDrive)) instanceof dev.radarfcs.block.GunDriveBlockEntity d)
+                    || d.outputCog() != null || d.getType() != FcsRegistry.GUN_DRIVE_INLINE_BE.get()) {
+                throw new GameTestAssertException("inline drive has a wrong block entity");
+            }
+        } else {
+            yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+            pitchDrive = FcsGameTests.gunDrive(h, mount.south(), Direction.NORTH, true, Direction.EAST, 64);
+            yawFace = FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST);
+        }
         UUID gun = UUID.randomUUID();
         gunLink(h, mount, Direction.NORTH, gun);
-        gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        gunLink(h, yawDrive, yawFace, gun);
         gunLink(h, pitchDrive, Direction.EAST, gun);
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.setDropStatic(false));
@@ -190,7 +220,8 @@ public class TurretGameTests {
             if (m.turret == null || !m.pos.equals(mAbs)) throw new GameTestAssertException("mount is not a gun with drives: " + describe(ms));
             if (Float.isNaN(yaw0[0])) yaw0[0] = (float) m.mount.yaw();
             if (hits.get() >= 3) {
-                FcsMod.LOG.info("[radar_fcs test] gun_drives: hits {} at t={}, yaw {} -> {}, pitch {}, status {}, miss {}", hits.get(),
+                FcsMod.LOG.info("[radar_fcs test] gun_drives{}: hits {} at t={}, yaw {} -> {}, pitch {}, status {}, miss {}",
+                        inline ? " (inline)" : "", hits.get(),
                         h.getTick(), yaw0[0], String.format(java.util.Locale.ROOT, "%.1f", m.mount.yaw()),
                         String.format(java.util.Locale.ROOT, "%.1f", m.mount.pitch()), m.status,
                         String.format(java.util.Locale.ROOT, "%.2f", m.predictedMiss));
@@ -200,6 +231,31 @@ public class TurretGameTests {
                         + m.status + ", yaw " + m.mount.yaw() + ", pitch " + m.mount.pitch() + ", err " + m.aimError);
             }
         });
+    }
+
+    /**
+     * Варианты привода переделываются друг в друга крафтом одного блока (как коробка передач Create и вертикальная):
+     * привод -> привод с выходом валом -> привод. Рецепты - только с Aeronautics (без него привод и так с выходом валом).
+     */
+    @GameTest(template = ARENA, batch = "turret", timeoutTicks = 20)
+    public static void gunDriveVariantsCycleByCrafting(GameTestHelper h) {
+        net.minecraft.world.item.Item drive = FcsRegistry.GUN_DRIVE_ITEM.get(), inline = FcsRegistry.GUN_DRIVE_INLINE_ITEM.get();
+        net.minecraft.world.item.ItemStack a = craftOne(h, drive), b = craftOne(h, inline);
+        if (dev.radarfcs.compat.Mods.SIMULATED) {
+            if (!a.is(inline) || !b.is(drive)) throw new GameTestAssertException("drive variants do not cycle: " + a + ", " + b);
+        } else if (!a.isEmpty() || !b.isEmpty()) {
+            throw new GameTestAssertException("drive variant recipes without Aeronautics: " + a + ", " + b);
+        }
+        h.succeed();
+    }
+
+    private static net.minecraft.world.item.ItemStack craftOne(GameTestHelper h, net.minecraft.world.item.Item item) {
+        java.util.List<net.minecraft.world.item.ItemStack> grid = new java.util.ArrayList<>(java.util.Collections.nCopies(9, net.minecraft.world.item.ItemStack.EMPTY));
+        grid.set(4, new net.minecraft.world.item.ItemStack(item));
+        var in = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
+        return h.getLevel().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, in, h.getLevel())
+                .map(r -> r.value().assemble(in, h.getLevel().registryAccess()))
+                .orElse(net.minecraft.world.item.ItemStack.EMPTY);
     }
 
     /**

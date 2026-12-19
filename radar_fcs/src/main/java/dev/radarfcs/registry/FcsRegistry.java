@@ -96,6 +96,12 @@ public final class FcsRegistry {
             () -> dev.radarfcs.compat.Mods.SIMULATED
                     ? dev.radarfcs.compat.sim.SimGunDrives.block(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion())
                     : new dev.radarfcs.block.GunDriveBlock(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion()));
+    /**
+     * Привод орудия с выходом валом (вход с одной стороны, выход с другой - как привод 1.4). Регистрируется всегда (без
+     * Aeronautics таков и основной привод), в творческой вкладке и в рецептах перекрафта - только с Aeronautics.
+     */
+    public static final DeferredBlock<dev.radarfcs.block.GunDriveInlineBlock> GUN_DRIVE_INLINE = BLOCKS.register("gun_drive_inline",
+            () -> new dev.radarfcs.block.GunDriveInlineBlock(metal(MapColor.COLOR_ORANGE, 3.0f).noOcclusion()));
 
     public static final DeferredItem<BlockItem> FIRE_CONTROL_ITEM = ITEMS.registerSimpleBlockItem(FIRE_CONTROL);
     public static final DeferredItem<dev.radarfcs.item.CameraItem> CAMERA_ITEM = ITEMS.register("camera",
@@ -109,6 +115,7 @@ public final class FcsRegistry {
     public static final DeferredItem<RadarLinkItem> RADAR_LINK_ITEM = ITEMS.register("radar_link",
             () -> new RadarLinkItem(RADAR_LINK.get(), new net.minecraft.world.item.Item.Properties()));
     public static final DeferredItem<BlockItem> GUN_DRIVE_ITEM = ITEMS.registerSimpleBlockItem(GUN_DRIVE);
+    public static final DeferredItem<BlockItem> GUN_DRIVE_INLINE_ITEM = ITEMS.registerSimpleBlockItem(GUN_DRIVE_INLINE);
     public static final DeferredItem<BlockItem> SIGHT_ITEM = ITEMS.registerSimpleBlockItem(SIGHT);
     public static final DeferredItem<dev.radarfcs.item.GunLinkItem> GUN_LINK_ITEM = ITEMS.register("gun_link",
             () -> new dev.radarfcs.item.GunLinkItem(GUN_LINK.get(), new net.minecraft.world.item.Item.Properties()));
@@ -154,6 +161,10 @@ public final class FcsRegistry {
                             ? dev.radarfcs.compat.sim.SimGunDrives.blockEntity(FcsRegistry.GUN_DRIVE_BE.get(), pos, state)
                             : new dev.radarfcs.block.GunDriveBlockEntity(FcsRegistry.GUN_DRIVE_BE.get(), pos, state),
                     GUN_DRIVE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.GunDriveBlockEntity>> GUN_DRIVE_INLINE_BE =
+            BLOCK_ENTITIES.register("gun_drive_inline", () -> BlockEntityType.Builder.of(
+                    (pos, state) -> new dev.radarfcs.block.GunDriveBlockEntity(FcsRegistry.GUN_DRIVE_INLINE_BE.get(), pos, state),
+                    GUN_DRIVE_INLINE.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.SightBlockEntity>> SIGHT_BE =
             BLOCK_ENTITIES.register("sight",
                     () -> BlockEntityType.Builder.of(dev.radarfcs.block.SightBlockEntity::new, SIGHT.get()).build(null));
@@ -181,6 +192,7 @@ public final class FcsRegistry {
                         out.accept(CAMERA_MONITOR_ITEM.get());
                         out.accept(LASER_DESIGNATOR.get());
                         out.accept(GUN_DRIVE_ITEM.get());
+                        if (dev.radarfcs.compat.Mods.SIMULATED) out.accept(GUN_DRIVE_INLINE_ITEM.get());
                         if (dev.radarfcs.compat.Mods.SIMULATED) out.accept(dev.radarfcs.block.GunBearings.ITEM.get());
                         out.accept(SIGHT_ITEM.get());
                         out.accept(GUN_LINK_ITEM.get());
@@ -244,6 +256,7 @@ public final class FcsRegistry {
         BlockStressValues.IMPACTS.register(YAW_CONTROLLER.get(), () -> FcsConfig.safe(FcsConfig.CONTROLLER_STRESS));
         BlockStressValues.IMPACTS.register(PITCH_CONTROLLER.get(), () -> FcsConfig.safe(FcsConfig.CONTROLLER_STRESS));
         BlockStressValues.IMPACTS.register(GUN_DRIVE.get(), () -> FcsConfig.safe(FcsConfig.CONTROLLER_STRESS));
+        BlockStressValues.IMPACTS.register(GUN_DRIVE_INLINE.get(), () -> FcsConfig.safe(FcsConfig.CONTROLLER_STRESS));
         // подшипник орудия, как поворотный подшипник Aeronautics, нагрузки на сеть не даёт
     }
 

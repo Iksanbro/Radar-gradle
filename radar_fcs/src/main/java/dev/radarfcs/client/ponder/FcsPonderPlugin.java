@@ -57,6 +57,9 @@ public final class FcsPonderPlugin implements PonderPlugin {
         // с Aeronautics выход привода - шестерня (вал питания насквозь), без него - вал спереди
         if (swivel) gun.addStoryBoard("gun_drive_cog", FcsScenes::gunDriveCog, TAG);
         else gun.addStoryBoard("gun_drive", FcsScenes::gunDrive, TAG);
+        // вторая вариация привода (выход валом) - та же сцена, что у привода без Aeronautics
+        if (swivel) helper.forComponents(id(FcsRegistry.GUN_DRIVE_INLINE.get()))
+                .addStoryBoard("gun_drive_inline", FcsScenes::gunDrive, TAG);
         if (swivel) {
             helper.forComponents(id(dev.radarfcs.block.GunBearings.ITEM.get()))
                     .addStoryBoard("gun_bearing", FcsScenes::gunBearing, TAG)
@@ -106,6 +109,7 @@ public final class FcsPonderPlugin implements PonderPlugin {
                 .add(id(FcsRegistry.GUN_DRIVE.get()));
         helper.addToTag(TAG).add(id(FcsRegistry.LASER_DESIGNATOR.get()));
         if (dev.radarfcs.compat.Mods.SIMULATED) helper.addToTag(TAG).add(id(dev.radarfcs.block.GunBearings.ITEM.get()));
+        if (dev.radarfcs.compat.Mods.SIMULATED) helper.addToTag(TAG).add(id(FcsRegistry.GUN_DRIVE_INLINE.get()));
         if (dev.radarfcs.compat.Mods.ENHANCED_SHELLS) {
             helper.addToTag(TAG).add(id(dev.radarfcs.compat.rocket.RocketNoses.HEAT_ITEM.get()))
                     .add(id(dev.radarfcs.compat.rocket.RocketNoses.NET_ITEM.get()));

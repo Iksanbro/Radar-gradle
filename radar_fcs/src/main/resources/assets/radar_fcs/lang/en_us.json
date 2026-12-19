@@ -387,6 +387,8 @@
   "radar_fcs.report.sight_gun": "Sight",
   "block.radar_fcs.gun_drive": "Gun Drive",
   "radar_fcs.tooltip.gun_drive": "A gearbox for assembled guns: the computer sets the output, Shift+right-click switches yaw or pitch.",
+  "block.radar_fcs.gun_drive_inline": "Gun Drive (Shaft Output)",
+  "radar_fcs.tooltip.gun_drive_inline": "A gearbox for assembled guns: input on one side, the output shaft on the other side is set by the computer, Shift+right-click switches yaw or pitch.",
   "radar_fcs.drive.mode_yaw": "Yaw drive",
   "radar_fcs.drive.mode_pitch": "Pitch drive",
   "radar_fcs.drive.output": "Output: %s%% of input",
