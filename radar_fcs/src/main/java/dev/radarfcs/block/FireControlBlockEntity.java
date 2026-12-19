@@ -100,6 +100,81 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     public FireControlBlockEntity(BlockPos pos, BlockState state) {
         super(FcsRegistry.FIRE_CONTROL_BE.get(), pos, state);
+        virtual = false;
+    }
+
+    // ---------------------------------------------------------------- встроенный вычислитель (без блока)
+
+    /**
+     * Встроенный вычислитель без блока: камера, через которую смотрят (пушки сети слушаются камеры и без вычислителя),
+     * и список орудий сети для монитора камер. Стоит на позиции камеры (монитора), ищет аппаратуру в её радарных сетях;
+     * питание, радары, цели, автоприцел и сводка - не его: управляет только орудиями, которыми сейчас управляет камера,
+     * остальные не трогает. Ранг - после всех настоящих вычислителей: станок, который видит вычислитель сети, остаётся за ним.
+     */
+    private final boolean virtual;
+
+    private FireControlBlockEntity(ServerLevel level, BlockPos pos) {
+        super(FcsRegistry.FIRE_CONTROL_BE.get(), pos.immutable(), FcsRegistry.FIRE_CONTROL.get().defaultBlockState());
+        virtual = true;
+        setLevel(level);
+        powered = true;
+    }
+
+    /** Встроенный вычислитель на позиции pos (камера или монитор камер). */
+    public static FireControlBlockEntity headless(ServerLevel level, BlockPos pos) {
+        return new FireControlBlockEntity(level, pos);
+    }
+
+    /** Ранг встроенного вычислителя - после всех настоящих (в том числе без питания). */
+    private static final int HEADLESS_RANK = 100_000;
+
+    public boolean isHeadless() {
+        return virtual;
+    }
+
+    /** Тик встроенного вычислителя камеры: пока через неё смотрят. */
+    public void tickHeadless(ServerLevel level) {
+        long now = level.getGameTime();
+        if (now - lastDiscover >= FcsConfig.DISCOVER_INTERVAL.get()) {
+            lastDiscover = now;
+            discover(level, now);
+            // сама камера (на её позиции стоит встроенный вычислитель) в поиске по сетям себя не находит
+            if (!cameras.contains(worldPosition) && level.getBlockEntity(worldPosition) instanceof CameraBlockEntity) {
+                cameras.add(worldPosition);
+            }
+        }
+        List<ManualAim> manuals = manualAims(level, now);
+        List<MountState> order = new ArrayList<>(mounts.size());
+        for (MountState m : mounts.values()) if (m.turret == null || m.pos.equals(m.turret.leader)) order.add(m);
+        for (MountState m : mounts.values()) if (m.turret != null && !m.pos.equals(m.turret.leader)) order.add(m);
+        boolean docked = dev.radarfcs.dock.DockHold.any(level, now);
+        for (MountState m : order) {
+            ManualAim a = manualFor(manuals, m);
+            if (a == null) {                                   // орудие не назначено камере - не трогаем
+                FcsControl.standDown(level, this, m, Status.IDLE);
+                continue;
+            }
+            if (docked && dev.radarfcs.dock.DockHold.held(level, SableCompat.containingId(level, m.pos), now)) {
+                FcsControl.cease(level, m, Status.DOCKED);
+                continue;
+            }
+            FcsControl.control(level, this, m, sensor, now, false, effectiveSettings().iffRule(), platformShips, null, a);
+        }
+    }
+
+    /** Орудия сети для монитора камер без вычислителя: ключ -> подпись (поиск аппаратуры, без управления). */
+    public static java.util.Map<Long, String> scanGuns(ServerLevel level, BlockPos pos) {
+        FireControlBlockEntity f = new FireControlBlockEntity(level, pos);
+        f.discover(level, level.getGameTime());
+        java.util.Map<Long, String> out = f.gunLabels(level);
+        for (MountState m : f.mounts.values()) m.stopListening();
+        f.mounts.clear();
+        return out;
+    }
+
+    @Override
+    public void setChanged() {
+        if (!virtual) super.setChanged();
     }
 
     // ---------------------------------------------------------------- приоритет в сети
@@ -128,6 +203,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     /** Номер для сравнения: не назначенный - после всех, без питания - после всех с питанием (главным стал бы запасной). */
     public int rank() {
+        if (virtual) return HEADLESS_RANK;
         return (netPriority <= 0 ? MAX_PRIORITY + 1 : netPriority) + (powered ? 0 : 1000);
     }
 
@@ -158,6 +234,11 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
      * его настройки ракет - залп сети.
      */
     private void updateNetworkPriority(ServerLevel level) {
+        if (virtual) {                                                     // встроенный: не главный, номера нет
+            networks = Set.copyOf(LinkRegistry.networksOf(level, worldPosition));
+            master = false;
+            return;
+        }
         Set<UUID> nets = Set.copyOf(LinkRegistry.networksOf(level, worldPosition));
         networks = nets;
         List<FireControlBlockEntity> others = new ArrayList<>();
@@ -621,7 +702,10 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     public void releaseAll() {
         if (level instanceof ServerLevel sl) {
-            for (MountState m : mounts.values()) FcsControl.release(sl, this, m);
+            for (MountState m : mounts.values()) {
+                if (virtual) FcsControl.releaseOwned(sl, this, m);
+                else FcsControl.release(sl, this, m);
+            }
         }
         mounts.clear();
     }

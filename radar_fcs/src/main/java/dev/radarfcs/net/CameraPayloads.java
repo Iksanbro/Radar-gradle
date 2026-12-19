@@ -249,13 +249,15 @@ public final class CameraPayloads {
         list.addAll(entries);
         CompoundTag t = new CompoundTag();
         t.put("c", list);
-        // орудия вычислителей сети монитора - для выбора, какими управляет каждая камера
+        // орудия сети монитора (через вычислители и без них) - для выбора, какими управляет каждая камера
         java.util.Map<Long, String> guns = new java.util.LinkedHashMap<>();
         for (BlockPos p : LinkRegistry.linkedTo(level, monitor)) {
             if (level.isLoaded(p) && level.getBlockEntity(p) instanceof dev.radarfcs.block.FireControlBlockEntity fcs) {
                 fcs.gunLabels(level).forEach(guns::putIfAbsent);
             }
         }
+        // и орудия сети без вычислителя: камера управляет ими сама (встроенный вычислитель)
+        dev.radarfcs.block.FireControlBlockEntity.scanGuns(level, monitor).forEach(guns::putIfAbsent);
         ListTag gl = new ListTag();
         guns.forEach((k, n) -> {
             CompoundTag g = new CompoundTag();

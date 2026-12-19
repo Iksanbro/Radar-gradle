@@ -482,6 +482,42 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, CameraBlockEntity be) {
         if (be.network != null && (!be.registered || level.getGameTime() % 20 == Math.floorMod(pos.hashCode(), 20))) be.refresh();
         if (state.getBlock() instanceof DesignatorCameraBlock) be.syncLaser();
+        else if (level instanceof net.minecraft.server.level.ServerLevel sl) be.tickHeadless(sl);
+    }
+
+    /**
+     * Встроенный вычислитель: пока через камеру смотрят, орудия её сети слушаются её и без вычислителя. Есть в сети
+     * вычислитель - не нужен: тот видит все орудия сети и сам ведёт их по камере. Не смотрят - орудия отпущены сразу.
+     */
+    @Nullable private FireControlBlockEntity headless;
+
+    private void tickHeadless(net.minecraft.server.level.ServerLevel sl) {
+        boolean viewed = controller(sl.getGameTime()) != null && !manualNets(sl).isEmpty();
+        if (viewed) {
+            if (headless == null) headless = FireControlBlockEntity.headless(sl, worldPosition);
+            headless.tickHeadless(sl);
+        } else {
+            releaseHeadless();
+        }
+    }
+
+    /** Сети камеры (своя и передатчиков на ней), если ни в одной нет вычислителя; иначе пусто. */
+    private java.util.Set<UUID> manualNets(net.minecraft.server.level.ServerLevel sl) {
+        java.util.Set<UUID> nets = dev.radarfcs.link.LinkRegistry.networksOf(sl, worldPosition);
+        for (UUID n : nets) if (!dev.radarfcs.fcs.NetworkTargets.computers(sl, n).isEmpty()) return java.util.Set.of();
+        return nets;
+    }
+
+    private void releaseHeadless() {
+        if (headless == null) return;
+        headless.releaseAll();
+        headless = null;
+    }
+
+    /** Встроенный вычислитель камеры (для тестов) или null, если через камеру не смотрят. */
+    @Nullable
+    public FireControlBlockEntity headless() {
+        return headless;
     }
 
     /** Камера сама - участник своей сети (как радарный линк на ней). */
@@ -537,6 +573,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
 
     @Override
     public void setRemoved() {
+        releaseHeadless();
         unregister();
         // блок снят (не выгрузка чанка) - из списка камер
         if (!unloading && level instanceof net.minecraft.server.level.ServerLevel sl) dev.radarfcs.link.CameraIndex.get(sl).remove(worldPosition);
@@ -546,6 +583,7 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
     @Override
     public void onChunkUnloaded() {
         unloading = true;
+        releaseHeadless();
         unregister();
         super.onChunkUnloaded();
     }

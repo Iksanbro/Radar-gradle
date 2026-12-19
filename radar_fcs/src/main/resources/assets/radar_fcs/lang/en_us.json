@@ -425,7 +425,7 @@
   "radar_fcs.camera_gui.guns_some": "Guns: %s of %s",
   "radar_fcs.camera_gui.guns_title": "Camera guns",
   "radar_fcs.camera_gui.guns_header": "Camera \"%s\" controls: %s",
-  "radar_fcs.camera_gui.guns_empty": "No fire control computers with cannons or guns in this monitor's network.",
+  "radar_fcs.camera_gui.guns_empty": "No cannons or guns in this monitor's network.",
   "radar_fcs.camera_gui.guns_hint": "Checked guns aim where this camera looks and fire on left-click; the others keep engaging targets on their own. Nothing checked — all guns. * — an assembled gun with drives.",
   "radar_fcs.camera_gui.back": "Back",
   "radar_fcs.angle_limit.title": "Rotation limit",

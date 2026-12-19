@@ -335,6 +335,112 @@ public class CameraGameTests {
     }
 
     /**
+     * Камера без вычислителя (схема автора): кастомное орудие (станок CBC на приводах орудия), обычный станок CBC с
+     * контроллерами наводки, монитор камер и камера в одной радарной сети, вычислителя нет. Пока через камеру смотрят,
+     * оба орудия наводятся на точку взгляда (статус «камера»), ЛКМ - стреляют и попадают. Список орудий монитора камер
+     * без вычислителя содержит оба; камере назначено одно - второе отпущено. Управление снято - встроенный вычислитель
+     * камеры убран, станки отпущены.
+     */
+    @GameTest(template = ARENA, batch = "camera", timeoutTicks = 600)
+    public static void cameraControlsGunsWithoutComputer(GameTestHelper h) {
+        floor(h);
+        BlockPos plain = new BlockPos(10, 1, 24), custom = new BlockPos(10, 1, 32), mon = new BlockPos(6, 1, 24),
+                camPos = new BlockPos(8, 3, 30);
+        autocannon(h, plain, Direction.EAST, 4, 64);
+        autocannon(h, custom, Direction.EAST, 4, 64);
+        BlockPos yawDrive = FcsGameTests.gunDrive(h, custom.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos pitchDrive = FcsGameTests.gunDrive(h, custom.south(), Direction.NORTH, true, Direction.EAST, 64);
+        UUID gun = UUID.randomUUID();
+        TurretGameTests.gunLink(h, custom, Direction.NORTH, gun);
+        TurretGameTests.gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        TurretGameTests.gunLink(h, pitchDrive, Direction.EAST, gun);
+        h.setBlock(mon, FcsRegistry.CAMERA_MONITOR.get().defaultBlockState());
+        FcsGameTests.CREATED.add(h.absolutePos(mon));
+        h.setBlock(camPos, FcsRegistry.CAMERA.get().defaultBlockState().setValue(CameraBlock.FACING, Direction.EAST));
+        FcsGameTests.CREATED.add(h.absolutePos(camPos));
+        link(h, camPos, Direction.UP, mon);                            // сеть: монитор, камера, оба станка
+        FcsGameTests.linkMount(h, plain, mon);
+        FcsGameTests.linkMount(h, custom, mon);
+        Mob target = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(30.5, 1, 28.5), 0, 0));
+        AtomicInteger hits = countHits(h, target);
+        BlockPos pAbs = h.absolutePos(plain), cAbs = h.absolutePos(custom), monAbs = h.absolutePos(mon);
+        UUID who = UUID.randomUUID();
+        AtomicInteger phase = new AtomicInteger(), since = new AtomicInteger();
+        long[] keys = new long[2];
+        boolean[] fired = new boolean[2];
+        List<String> log = new ArrayList<>();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (t < 20 || !(h.getLevel().getBlockEntity(h.absolutePos(camPos)) instanceof CameraBlockEntity cam)) return;
+            Vec3 eye = cam.eye(), aim = target.getBoundingBox().getCenter(), d = aim.subtract(eye);
+            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+            if (phase.get() < 3) cam.controlForTest(who, yaw, pitch, phase.get() == 1);
+            FireControlBlockEntity hl = cam.headless();
+            MountState mp = null, mc = null;
+            if (hl != null) for (MountState m : hl.mountStates()) {
+                if (m.pos.equals(pAbs)) mp = m;
+                if (m.pos.equals(cAbs)) mc = m;
+            }
+            switch (phase.get()) {
+                case 0 -> {                                                   // смотрим без огня: оба на камере
+                    if (t == 21 && (hl == null || !hl.isHeadless())) h.fail("camera without a computer has no built-in fire control");
+                    if (mp != null && mc != null && mp.status == Status.CAMERA && mc.status == Status.CAMERA
+                            && mc.turret != null && mp.turret == null) {
+                        log.add("both on camera at t=" + t + ", err " + String.format(java.util.Locale.ROOT, "%.1f/%.1f", mp.aimError, mc.aimError));
+                        keys[0] = FireControlBlockEntity.gunKey(mp);
+                        keys[1] = FireControlBlockEntity.gunKey(mc);
+                        since.set(t);
+                        phase.set(1);
+                    } else if (t > 260) {
+                        h.fail("guns did not follow the camera: " + (mp == null ? null : mp.status) + ", " + (mc == null ? null : mc.status));
+                    }
+                }
+                case 1 -> {                                                   // ЛКМ: оба стреляют
+                    // под камерой статус - «камера» и при огне: огонь - спуск станка зажат
+                    if (mp != null && mp.mount != null && mp.mount.firePowered()) fired[0] = true;
+                    if (mc != null && mc.mount != null && mc.mount.firePowered()) fired[1] = true;
+                    if (fired[0] && fired[1] && hits.get() >= 4) {
+                        log.add("fire: both triggers on, hits " + hits.get() + " at t=" + t);
+                        java.util.Map<Long, String> list = FireControlBlockEntity.scanGuns(h.getLevel(), monAbs);
+                        if (!list.containsKey(keys[0]) || !list.containsKey(keys[1]) || list.size() != 2) {
+                            h.fail("camera monitor gun list without a computer: " + list);
+                        }
+                        log.add("gun list " + list.values());
+                        cam.setGuns(List.of(keys[0]));                        // камере - только обычный станок
+                        since.set(t);
+                        phase.set(2);
+                    } else if (t - since.get() > 200) {
+                        h.fail("camera fire without a computer: fired " + fired[0] + "/" + fired[1] + ", hits " + hits.get()
+                                + ", status " + (mp == null ? null : mp.status) + "/" + (mc == null ? null : mc.status));
+                    }
+                }
+                case 2 -> {                                                   // назначен один станок
+                    if (t - since.get() == 10) {
+                        if (mp == null || mp.status != Status.CAMERA) h.fail("chosen gun left the camera: " + (mp == null ? null : mp.status));
+                        if (mc == null || mc.status != Status.IDLE) h.fail("gun not chosen still follows the camera: " + (mc == null ? null : mc.status));
+                        log.add("chosen guns: plain " + mp.status + ", custom " + mc.status);
+                        cam.stopControl(who);
+                        since.set(t);
+                        phase.set(3);
+                    }
+                }
+                case 3 -> {                                                   // управление снято
+                    if (t - since.get() == 2) {
+                        if (cam.headless() != null) h.fail("built-in fire control kept after the view ended");
+                        phase.set(4);
+                    }
+                }
+                default -> { }
+            }
+        });
+        h.succeedWhen(() -> {
+            if (phase.get() < 4) throw new GameTestAssertException("phase " + phase.get() + ": " + log);
+            FcsMod.LOG.info("[radar_fcs test] camera without computer: {}", log);
+        });
+    }
+
+    /**
      * Камера смотрит на само орудие (станок своей пушки): пушка не поворачивается (раньше она «гонялась» за точкой
      * взгляда, которая уезжала вместе с ней), статус CAMERA_SELF. Взгляд в сторону - пушка снова наводится.
      */

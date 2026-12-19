@@ -891,6 +891,29 @@ public final class FcsControl {
         m.stopListening();
     }
 
+    /**
+     * Отдать станок, не отключаясь от него (встроенный вычислитель камеры: орудие сейчас не её). Спуск и валы
+     * отпускаются, только пока станок ещё за этим вычислителем: перехвативший его вычислитель их не теряет.
+     */
+    public static void standDown(ServerLevel level, FireControlBlockEntity fcs, MountState m, Status status) {
+        if (MountClaims.heldBy(level, m.pos, fcs.getBlockPos())) {
+            yieldMount(level, fcs, m);
+        } else {
+            m.claimed = false;
+            m.locked = false;
+            m.triggerOn = false;
+        }
+        m.status = status;
+        m.targetId = null;
+        m.targetName = null;
+    }
+
+    /** Отпустить станок навсегда, не трогая его, если его уже перехватил другой вычислитель (встроенный вычислитель). */
+    public static void releaseOwned(ServerLevel level, FireControlBlockEntity fcs, MountState m) {
+        standDown(level, fcs, m, Status.IDLE);
+        m.stopListening();
+    }
+
     /** Временно отдать станок (им управляют контроллеры Create Radars и т.п.). */
     private static void yieldMount(ServerLevel level, FireControlBlockEntity fcs, MountState m) {
         releaseHardware(m);

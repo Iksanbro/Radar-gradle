@@ -32,6 +32,12 @@ final class MountClaims {
         return false;
     }
 
+    /** Станок сейчас за этим вычислителем. */
+    static boolean heldBy(Level level, BlockPos mount, BlockPos fcs) {
+        Claim c = CLAIMS.get(new Key(level.dimension(), mount));
+        return c != null && c.fcs().equals(fcs);
+    }
+
     static void release(Level level, BlockPos mount, BlockPos fcs) {
         Key k = new Key(level.dimension(), mount);
         Claim c = CLAIMS.get(k);

@@ -425,7 +425,7 @@
   "radar_fcs.camera_gui.guns_some": "Орудий: %s из %s",
   "radar_fcs.camera_gui.guns_title": "Орудия камеры",
   "radar_fcs.camera_gui.guns_header": "Камера «%s» управляет: %s",
-  "radar_fcs.camera_gui.guns_empty": "В сети этого монитора нет вычислителей с пушками или орудиями.",
+  "radar_fcs.camera_gui.guns_empty": "В сети этого монитора нет пушек и орудий.",
   "radar_fcs.camera_gui.guns_hint": "Отмеченные орудия наводятся по взгляду этой камеры и стреляют по ЛКМ; остальные в это время ведут цели сами. Ничего не отмечено — все орудия. * — орудие с приводами.",
   "radar_fcs.camera_gui.back": "Назад",
   "radar_fcs.angle_limit.title": "Предел поворота",
