@@ -17,11 +17,11 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Pseudo
 @Mixin(targets = "dev.wiremod.client.ConsoleClient")
-public abstract class WireTypewriterMixin {
+public abstract class WireCompatMixin {
     @WrapOperation(method = "onClientTick", remap = false, require = 0,
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;",
                     remap = false))
-    private static Screen radarFcs$keepTypingOnCameraScreens(Minecraft mc, Operation<Screen> original) {
+    private static Screen radarFcs$cameraMonitorUi(Minecraft mc, Operation<Screen> original) {
         Screen s = original.call(mc);
         return s instanceof dev.radarfcs.client.CameraMonitorScreen || s instanceof dev.radarfcs.client.CameraGunsScreen ? null : s;
     }

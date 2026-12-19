@@ -14,7 +14,7 @@
   "client": [
     "client.LevelRendererCameraMixin",
     "client.BetterFpsDistCameraMixin",
-    "client.WireTypewriterMixin"
+    "client.WireCompatMixin"
   ],
   "injectors": {
     "defaultRequire": 0
