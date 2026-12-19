@@ -139,10 +139,12 @@ SCENES = {
         ('Вся аппаратура одной сети связана, расстояние не ограничено (в пределах измерения). Взгляд на передатчик подсвечивает '
          'его сеть',
          'All devices of one network are connected at any distance within a dimension. Looking at a link highlights its network'),
-        ('ПКМ по передатчику и очки инженера — имя сети и сколько в ней вычислителей, пушек, радаров и мониторов. Аппаратура может '
+        ('ПКМ по передатчику и очки инженера — имя сети и сколько в ней вычислителей, пушек, радаров и мониторов (ПКМ по '
+         'передатчику на станке CBC собирает и разбирает пушку — разобранную так вычислитель сам не соберёт). Аппаратура может '
          'стоять в нескольких сетях — по передатчику на разных гранях',
          'Right-clicking a link and Engineer\'s Goggles show the network name and how many computers, guns, radars and monitors '
-         'it has. A device can join several networks with links on different faces'),
+         'it has (right-clicking a link on a CBC cannon mount assembles or disassembles the cannon — a cannon disassembled this '
+         'way is not reassembled by computers). A device can join several networks with links on different faces'),
         ('В сети — 16 передатчиков аппаратуры и ещё 16 за каждый блок памяти с питанием (240 FE/т). Блок памяти также добавляет 16 '
          'записей каждому списку вычислителя. Лишние передатчики пишут «сеть переполнена»',
          'A network holds 16 device links plus 16 per powered Memory Block (240 FE/t). Each Memory Block also adds 16 entries '
@@ -546,6 +548,16 @@ SCENES['designator'] = (('Лазерный целеуказатель', 'Laser D
 
 # ---------------------------------------------------------------- 1.5-beta: привод с выходной шестернёй (Aeronautics)
 _gd = SCENES['gun_drive'][1]
+_set('gun_drive', 4,
+     'Предел поворота — два значка на боковой грани привода, по одному на направление (удерживать ПКМ — ползунок), 1–360°, правый '
+     'край — без предела. Курс отсчитывается от направления орудия в момент, когда предел включили, наклон — от '
+     'горизонта. Через запретный сектор орудие не поворачивает — идёт в обход. Третий значок — скорость выхода: до скольких '
+     '% входа крутит привод (1–100 %), ряд «реверс» — выход в обратную сторону',
+     'Rotation limit: two boxes on the side of the drive, one per direction (hold right-click for a slider), 1-360°, the right end '
+     'means no limit. Yaw counts from where the gun pointed when the limit was enabled, pitch from the horizon. The gun '
+     'never turns through the forbidden arc — it goes the other way round. The third box is the output speed: up to what % '
+     'of the input the drive turns (1-100%), the "reverse" row turns the output the other way')
+
 SCENES['gun_drive_cog'] = (SCENES['gun_drive'][0], [
     ('Привод орудия — как коробка передач: вал питания проходит сквозь него насквозь (дальше можно питать другие '
      'механизмы), а выходная шестерня посередине крутится от −100 % до 100 % скорости вала. Выход задаёт вычислитель',

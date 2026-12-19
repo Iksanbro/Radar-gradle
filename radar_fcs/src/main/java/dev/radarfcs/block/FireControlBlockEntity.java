@@ -782,6 +782,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         long now = level == null ? 0 : level.getGameTime();
         for (MountState m : mounts.values()) {
             if (m.mount == null || !m.mount.isValid() || m.status == Status.OTHER_FCS) continue;
+            if (level instanceof ServerLevel sl) dev.radarfcs.fcs.MountHolds.release(sl, m.pos);   // и разобранные передатчиком
             total++;
             if (FcsControl.assemble(m, now)) ok++;
         }

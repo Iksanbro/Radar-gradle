@@ -575,8 +575,10 @@ public final class FcsControl {
         if (fresh && d.firePowered()) m.triggerOn = true;
         if (!d.isAssembled()) {
             setTrigger(m, false);
+            releaseHardware(m);                                    // собранную заново - блокировать заново
             m.cmdYaw = Double.NaN;
-            if (!fcs.assembleWanted()) {                           // разобрана кнопкой - не собирать
+            // разобрана кнопкой вычислителя или передатчиком на станке - не собирать
+            if (!fcs.assembleWanted() || MountHolds.held(level, m.pos)) {
                 m.note = null;
                 m.status = Status.DISASSEMBLED;
                 return false;

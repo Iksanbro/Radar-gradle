@@ -177,7 +177,21 @@ public class TurretGameTests {
         drivesTurnMount(h, true);
     }
 
+    /**
+     * Скорость выхода привода (значок на грани): 50 % и реверс у обоих приводов. Вычислитель не выходит за 50 %
+     * (выход в кинетике - обратный), всё равно доводит ствол и попадает. Реверс, переключённый посреди работы (и цель
+     * перешла на другое место), наведение не сбивает: выученный отклик переворачивается вместе с ним - попадания идут.
+     */
+    @GameTest(template = ARENA, batch = "turret", timeoutTicks = 900)
+    public static void gunDriveSpeedLimitAndReverse(GameTestHelper h) {
+        drivesTurnMount(h, false, 50, true);
+    }
+
     private static void drivesTurnMount(GameTestHelper h, boolean inline) {
+        drivesTurnMount(h, inline, 100, false);
+    }
+
+    private static void drivesTurnMount(GameTestHelper h, boolean inline, int speedPercent, boolean reverse) {
         floor(h);
         BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
         autocannon(h, mount, Direction.EAST, 4, 64);
@@ -205,6 +219,20 @@ public class TurretGameTests {
         gunLink(h, mount, Direction.NORTH, gun);
         gunLink(h, yawDrive, yawFace, gun);
         gunLink(h, pitchDrive, Direction.EAST, gun);
+        boolean limited = speedPercent < 100 || reverse;
+        dev.radarfcs.block.GunDriveBlockEntity[] drv = new dev.radarfcs.block.GunDriveBlockEntity[2];
+        if (limited) {
+            int i = 0;
+            for (BlockPos p : new BlockPos[]{yawDrive, pitchDrive}) {
+                if (!(h.getLevel().getBlockEntity(h.absolutePos(p)) instanceof dev.radarfcs.block.GunDriveBlockEntity d)) {
+                    throw new GameTestAssertException("no drive at " + p);
+                }
+                d.speed.set(speedPercent, reverse);
+                drv[i++] = d;
+            }
+        }
+        float cap = speedPercent / 100f + 0.001f;
+        int[] flip = {-1};                                                 // попаданий к переключению реверса
         FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
         SettingsGameTests.configure(be, st -> st.setDropStatic(false));
         // цель сбоку и выше: нужен и поворот, и подъём ствола
@@ -216,20 +244,113 @@ public class TurretGameTests {
         h.onEachTick(() -> {
             List<MountState> ms = be.mountStates();
             MountState m = ms.isEmpty() ? null : ms.get(0);
+            if (limited) for (var d : drv) {
+                if (Math.abs(d.output()) > cap) throw new GameTestAssertException("drive output " + d.output() + " above " + speedPercent + "%");
+                if (d.output() != 0 && Math.signum(d.kineticOutput()) != (d.speed.reversed() ? -1 : 1) * Math.signum(d.output())) {
+                    throw new GameTestAssertException("reverse not applied: output " + d.output() + ", kinetic " + d.kineticOutput());
+                }
+            }
             if (m == null || m.mount == null || !m.mount.isAssembled()) return;
             if (m.turret == null || !m.pos.equals(mAbs)) throw new GameTestAssertException("mount is not a gun with drives: " + describe(ms));
             if (Float.isNaN(yaw0[0])) yaw0[0] = (float) m.mount.yaw();
-            if (hits.get() >= 3) {
+            // реверс переключается посреди работы (после первых попаданий), цель переходит на другое место
+            if (limited && flip[0] < 0 && hits.get() >= 2) {
+                flip[0] = hits.get();
+                for (var d : drv) d.speed.set(speedPercent, !reverse);
+                h.setBlock(new BlockPos(24, 3, 52), Blocks.STONE.defaultBlockState());
+                Vec3 to = h.absoluteVec(new Vec3(24.5, 4, 52.5));
+                target.teleportTo(to.x, to.y, to.z);
+            }
+            if (limited ? flip[0] >= 0 && hits.get() >= flip[0] + 3 : hits.get() >= 3) {
                 FcsMod.LOG.info("[radar_fcs test] gun_drives{}: hits {} at t={}, yaw {} -> {}, pitch {}, status {}, miss {}",
-                        inline ? " (inline)" : "", hits.get(),
+                        inline ? " (inline)" : limited ? " (speed " + speedPercent + "%, reverse flipped after " + flip[0] + " hits)" : "", hits.get(),
                         h.getTick(), yaw0[0], String.format(java.util.Locale.ROOT, "%.1f", m.mount.yaw()),
                         String.format(java.util.Locale.ROOT, "%.1f", m.mount.pitch()), m.status,
                         String.format(java.util.Locale.ROOT, "%.2f", m.predictedMiss));
                 h.succeed();
-            } else if (h.getTick() > 560) {
-                throw new GameTestAssertException("gun drives did not bring the barrel on target: hits " + hits.get() + ", status "
+            } else if (h.getTick() > (limited ? 860 : 560)) {
+                throw new GameTestAssertException("gun drives did not bring the barrel on target: hits " + hits.get() + ", flip " + flip[0] + ", status "
                         + m.status + ", yaw " + m.mount.yaw() + ", pitch " + m.mount.pitch() + ", err " + m.aimError);
             }
+        });
+    }
+
+    /**
+     * Сборка и разборка станка CBC через передатчики на нём (ПКМ пустой рукой): радарный передатчик вычислителя и
+     * орудийный. Вычислитель собрал пушку; ПКМ по радарному - разобрана, и вычислитель её сам не собирает (статус
+     * «разобрана» 100 тиков); ПКМ по орудийному - собрана, вычислитель снова ею управляет; ещё раз по орудийному -
+     * разобрана, по радарному - собрана.
+     */
+    @GameTest(template = ARENA, batch = "turret", timeoutTicks = 400)
+    public static void linksAssembleAndDisassembleMount(GameTestHelper h) {
+        floor(h);
+        BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
+        autocannon(h, mount, Direction.EAST, 4, 64);
+        gunLink(h, mount, Direction.NORTH, UUID.randomUUID());
+        FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);            // радарный передатчик - на свободной грани
+        BlockPos mAbs = h.absolutePos(mount);
+        BlockPos radarLink = null, gunLinkPos = null;
+        for (Direction d : Direction.values()) {
+            var at = h.getLevel().getBlockEntity(mAbs.relative(d));
+            if (at instanceof dev.radarfcs.block.RadarLinkBlockEntity r && r.attached().equals(mAbs)) radarLink = mAbs.relative(d);
+            if (at instanceof GunLinkBlockEntity g && g.attached().equals(mAbs)) gunLinkPos = mAbs.relative(d);
+        }
+        if (radarLink == null || gunLinkPos == null) throw new GameTestAssertException("links on the mount not found");
+        BlockPos rl = radarLink, gl = gunLinkPos;
+        net.minecraft.world.entity.player.Player player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        java.util.function.Consumer<BlockPos> click = pos -> {
+            net.minecraft.world.level.block.state.BlockState st = h.getLevel().getBlockState(pos);
+            st.useWithoutItem(h.getLevel(), player, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        };
+        AtomicInteger phase = new AtomicInteger(), since = new AtomicInteger();
+        List<String> log = new java.util.ArrayList<>();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            MountState m = be.mountState(mAbs);
+            if (m == null || m.mount == null) return;
+            boolean assembled = m.mount.isAssembled();
+            switch (phase.get()) {
+                case 0 -> {                                            // вычислитель собрал - разобрать радарным
+                    if (assembled && t > 20) {
+                        click.accept(rl);
+                        if (m.mount.isAssembled()) h.fail("radar link did not disassemble the mount");
+                        log.add("radar link: disassembled at t=" + t);
+                        since.set(t);
+                        phase.set(1);
+                    } else if (t > 150) {
+                        h.fail("computer did not assemble the mount");
+                    }
+                }
+                case 1 -> {                                            // вычислитель сам не собирает
+                    if (assembled) h.fail("computer reassembled a mount disassembled by a link");
+                    if (t - since.get() >= 100) {
+                        if (m.status != Status.DISASSEMBLED) h.fail("status " + m.status + ", expected DISASSEMBLED");
+                        click.accept(gl);
+                        if (!m.mount.isAssembled()) h.fail("gun link did not assemble the mount: " + m.mount.assemblyError());
+                        log.add("held 100 ticks, gun link: assembled at t=" + t);
+                        since.set(t);
+                        phase.set(2);
+                    }
+                }
+                case 2 -> {                                            // снова под вычислителем
+                    if (!assembled) h.fail("mount fell apart after assembling by a link");
+                    if (m.status != Status.DISASSEMBLED && m.status != Status.NOT_ASSEMBLED && t - since.get() >= 10) {
+                        log.add("computer controls again: " + m.status);
+                        click.accept(gl);
+                        if (m.mount.isAssembled()) h.fail("gun link did not disassemble the mount");
+                        click.accept(rl);
+                        if (!m.mount.isAssembled()) h.fail("radar link did not assemble the mount");
+                        phase.set(3);
+                    } else if (t - since.get() > 60) {
+                        h.fail("computer did not take the mount back: " + m.status);
+                    }
+                }
+                default -> { }
+            }
+        });
+        h.succeedWhen(() -> {
+            if (phase.get() < 3) throw new GameTestAssertException("phase " + phase.get() + ": " + log);
+            FcsMod.LOG.info("[radar_fcs test] link assembly: {}", log);
         });
     }
 

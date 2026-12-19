@@ -40,9 +40,9 @@ public class GunLinkBlock extends RadarLinkBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof GunLinkBlockEntity be) {
-            // Shift+ПКМ - настройки орудия, ПКМ - сводка
+            // Shift+ПКМ - настройки орудия, ПКМ - на станке CBC собрать/разобрать его, иначе - сводка
             if (player.isShiftKeyDown() && player instanceof net.minecraft.server.level.ServerPlayer sp) dev.radarfcs.net.GunPayloads.open(sp, be);
-            else player.displayClientMessage(be.describe(), true);
+            else if (!toggleMount((net.minecraft.server.level.ServerLevel) level, be.attached(), player)) player.displayClientMessage(be.describe(), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

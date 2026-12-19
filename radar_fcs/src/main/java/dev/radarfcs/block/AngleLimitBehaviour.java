@@ -36,7 +36,12 @@ public class AngleLimitBehaviour extends ScrollValueBehaviour {
     private final Runnable onChange;
 
     public AngleLimitBehaviour(SmartBlockEntity be, int row, BooleanSupplier pitch, Runnable onChange) {
-        super(Component.translatable("radar_fcs.angle_limit.title"), be, new SideBox(row, pitch));
+        this(be, row, pitch, onChange, false);
+    }
+
+    /** spaced - значки сдвинуты, на грани есть место для третьего (скорость привода орудия). */
+    public AngleLimitBehaviour(SmartBlockEntity be, int row, BooleanSupplier pitch, Runnable onChange, boolean spaced) {
+        super(Component.translatable("radar_fcs.angle_limit.title"), be, new SideBox(row, pitch, spaced));
         this.row = row;
         this.pitch = pitch;
         this.onChange = onChange;
@@ -142,16 +147,22 @@ public class AngleLimitBehaviour extends ScrollValueBehaviour {
     static class SideBox extends ValueBoxTransform.Sided {
         private final int row;
         private final BooleanSupplier pitch;
+        private final boolean spaced;
 
-        SideBox(int row, BooleanSupplier pitch) {
+        SideBox(int row, BooleanSupplier pitch, boolean spaced) {
             this.row = row;
             this.pitch = pitch;
+            this.spaced = spaced;
         }
 
+        /**
+         * Обычно - посередине грани (курс - слева и справа, наклон - сверху и снизу). spaced (привод орудия: третий
+         * значок - скорость {@link DriveSpeedBehaviour}): курс - выше середины, наклон - левее, значки не перекрываются.
+         */
         @Override
         protected Vec3 getSouthLocation() {
-            if (pitch.getAsBoolean()) return VecHelper.voxelSpace(8, row == 0 ? 12 : 4, 15.5);
-            return VecHelper.voxelSpace(row == 0 ? 4 : 12, 8, 15.5);
+            if (pitch.getAsBoolean()) return VecHelper.voxelSpace(spaced ? 5.5 : 8, row == 0 ? 12 : 4, 15.5);
+            return VecHelper.voxelSpace(row == 0 ? 4 : 12, spaced ? 10.5 : 8, 15.5);
         }
 
         @Override

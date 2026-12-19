@@ -33,6 +33,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>📡 Radar Network & Radar Monitor</b></summary>
 
 - **Radar Links** work like Create's Stock Links: everything on one network is connected — at any distance. Create schematics keep the network of links, cameras and rocket noses.
+- **Right-click a Radar Link or Gun Link on a CBC cannon mount** with an empty hand to assemble or disassemble the cannon; computers do not reassemble a cannon disassembled this way.
 - Multiblock **Radar Monitor**: a live **map** with radar beams synced to the radar's rotation, target icons, names, friendly/hostile colors, player pins, range scale and a full GUI (designate a target, exclude a target, filters, scale up to 1,000,000 blocks; the mouse wheel zooms the map in the window towards the cursor, up to ×32).
 - Pick a target on your monitor (or on a Create: Radars monitor) — the guns engage it out of turn.
 - **Laser Target Designator**: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar — on a Sable ship the guns and rockets aim at **the exact block you pointed at**, and the point moves and turns with the ship. A mouse wheel click excludes the target from fire; left-click on an ordinary block or the sky clears the designation.
@@ -64,7 +65,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>🔧 Custom guns (Create Aeronautics / Sable)</b></summary>
 
 - Build your own turret on **Swivel Bearings** or this mod's **Gun Bearings**: a **Sight**, **Gun Drives** (yaw and pitch from any shafts, gear ratio learned automatically) and **Gun Links** that join all parts into one gun.
-- **Gun Drive** with Create Aeronautics: the power shaft passes straight through, the output is a cogwheel — put the drive right next to a bearing's cog ring or a cogwheel on a mount shaft. Its second variant, **Gun Drive (Shaft Output)**, takes rotation on one side and gives the output shaft on the other; craft one variant alone to get the other (like Create's gearbox and vertical gearbox). Without Aeronautics: input at the back, output at the front.
+- **Gun Drive** with Create Aeronautics: the power shaft passes straight through, the output is a cogwheel — put the drive right next to a bearing's cog ring or a cogwheel on a mount shaft. A third box on the drive sets its **output speed** (1–100%) and **reverse**. Its second variant, **Gun Drive (Shaft Output)**, takes rotation on one side and gives the output shaft on the other; craft one variant alone to get the other (like Create's gearbox and vertical gearbox). Without Aeronautics: input at the back, output at the front.
 - **Gun Bearing** (only with Create Aeronautics; crafted from an Aeronautics Swivel Bearing and 4 springs): works like the Aeronautics swivel bearing — cog ring, shaft through the plate, lock modes — but damps inertia, so the turret does not overshoot or sway even with a heavy barrel. 256 RPM = 15°/tick. Works on an assembled ship too: the turning part assembles right next to the bearing in the ship's orientation.
 - Gun settings: type (autocannon, medium, big, custom), auto-aim on/off, firing on/off, main cannon, name.
 
@@ -200,6 +201,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>📡 Радарная сеть и радарный монитор</b></summary>
 
 - **Передатчики радарной сети** работают как складские передатчики Create: вся аппаратура одной сети связана — на любом расстоянии. Схематики Create сохраняют сеть передатчиков, камер и носов ракет.
+- **ПКМ пустой рукой по передатчику** (радарному или орудийному) **на станке CBC** собирает и разбирает пушку; разобранную так пушку вычислитель сам не собирает.
 - Монитор-мультиблок: живая **карта** с лучами радаров (синхронно с вращением радара), значки целей, имена, цвета свой/чужой, метки игрока, шкала дальности и окно (назначение цели, исключение цели, фильтры, масштаб до 1 000 000 блоков; колесо мыши приближает карту в окне к курсору, до ×32).
 - Цель, выбранная на своём мониторе (или на мониторе Create: Radars), — вне очереди для всех пушек.
 - **Лазерный целеуказатель**: привяжите к монитору, цельтесь, как в подзорную трубу (приближение, лазерный луч, имя цели и дальность), и назначайте издалека моба, снаряд или блок корабля — по кораблю Sable пушки и ракеты целятся **в тот блок, в который ткнули**, точка движется и поворачивается вместе с кораблём. Нажатие колеса мыши исключает цель из огня; ЛКМ по обычному блоку или в небо снимает назначение.
@@ -231,7 +233,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>🔧 Свои орудия (Create Aeronautics / Sable)</b></summary>
 
 - Соберите башню на **подшипниках-шарнирах** Aeronautics или **подшипниках орудия** этого мода: **прицел**, **приводы орудия** (курс и наклон от любых валов, передаточное число выучивается само) и **передатчики орудийной сети**, объединяющие части в одно орудие.
-- **Привод орудия** с Create Aeronautics: вал питания проходит насквозь, выход — шестерня; ставьте привод вплотную к кольцу-шестерне подшипника или к шестерне на валу станка. Вторая вариация — **привод орудия (выход валом)**: вращение входит с одной стороны, выход валом — с другой; варианты переделываются друг в друга крафтом одного блока (как коробка передач и вертикальная коробка Create). Без Aeronautics — вход сзади, выход спереди.
+- **Привод орудия** с Create Aeronautics: вал питания проходит насквозь, выход — шестерня; ставьте привод вплотную к кольцу-шестерне подшипника или к шестерне на валу станка. Третий значок на приводе — **скорость выхода** (1–100 %) и **реверс**. Вторая вариация — **привод орудия (выход валом)**: вращение входит с одной стороны, выход валом — с другой; варианты переделываются друг в друга крафтом одного блока (как коробка передач и вертикальная коробка Create). Без Aeronautics — вход сзади, выход спереди.
 - **Подшипник орудия** (только с Create Aeronautics; крафт из поворотного подшипника Aeronautics и 4 пружин): работает как поворотный подшипник Aeronautics — кольцо-шестерня, вал через пластину, режимы блокировки, — но гасит инерцию, башня не перелетает угол и не раскачивается даже с тяжёлым стволом. 256 об/мин = 15°/тик. Работает и на собранном корабле: поворотная часть собирается прямо у подшипника, в ориентации корабля.
 - Настройки орудия: тип (автопушка, среднее, большая, кастом), автоприцеливание, стрельба, основная пушка, имя.
 

@@ -44,11 +44,39 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         super(type, pos, state);
     }
 
+    /**
+     * Скорость выхода (значок на боковой грани): наибольшая доля входа 1..100 % и реверс. Вычислитель задаёт выход в
+     * пределах этой доли; реверс крутит выход в обратную сторону - выученный отклик переворачивается вместе с ним.
+     */
+    public DriveSpeedBehaviour speed;
+    /** Реверс, уже учтённый в выученном отклике (смена с доски - переворот отклика и перестройка кинетики). */
+    private boolean appliedReverse;
+
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
         super.addBehaviours(behaviours);
-        limits = new AngleLimits(this, this::pitch, this::limitsChanged);
+        limits = new AngleLimits(this, this::pitch, this::limitsChanged, true);
         limits.addTo(behaviours);
+        speed = new DriveSpeedBehaviour(this, this::pitch);
+        speed.withCallback(v -> speedChanged());
+        behaviours.add(speed);
+    }
+
+    private void speedChanged() {
+        boolean r = speed.reversed();
+        if (r != appliedReverse) {
+            appliedReverse = r;
+            response.invert();
+            if (level != null && !level.isClientSide) changeOutput(output);     // выход крутится в другую сторону
+        }
+        float cap = speed.fraction();
+        if (Math.abs(output) > cap && level != null && !level.isClientSide) changeOutput(Math.copySign(cap, output));
+        setChanged();
+    }
+
+    /** Выход в кинетике: с реверсом - обратный (вычислитель и обучение работают с {@link #output}). */
+    public float kineticOutput() {
+        return speed != null && speed.reversed() ? -output : output;
     }
 
     /** Ограничение сняли совсем - ноль забывается; включат снова - ноль там, куда смотрит орудие в тот момент. */
@@ -107,7 +135,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
 
     @Override
     public float getRotationSpeedModifier(Direction face) {
-        if (hasSource() && face != getSourceFacing()) return output;
+        if (hasSource() && face != getSourceFacing()) return kineticOutput();
         return 1;
     }
 
@@ -140,7 +168,8 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
     public void command(float out) {
         if (level == null) return;
         commandUntil = level.getGameTime() + HOLD_TICKS;
-        apply(out);
+        float cap = speed == null ? 1 : speed.fraction();                  // скорость выхода (значок на грани)
+        apply(Math.max(-cap, Math.min(cap, out)));
     }
 
     /**
@@ -302,6 +331,8 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
                 .withStyle(ChatFormatting.GOLD)));
         if (limits.limited()) tooltip.add(Component.literal("    ").append(Component.translatable("radar_fcs.angle_limit.goggles",
                 limits.formatValue()).withStyle(ChatFormatting.GRAY)));
+        if (speed.reversed() || speed.fraction() < 1) tooltip.add(Component.literal("    ").append(Component.translatable(
+                "radar_fcs.drive.speed.goggles", speed.formatValue()).withStyle(ChatFormatting.GRAY)));
         super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         return true;
     }
@@ -323,6 +354,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         output = tag.getFloat("Output");
+        appliedReverse = speed != null && speed.reversed();          // сохранённый отклик - уже с этим реверсом
         if (!clientPacket && tag.contains("Gain")) {
             response.restore(tag.getDouble("Gain"), tag.getInt("GainSign"), tag.getInt("GainAgree"));
         }

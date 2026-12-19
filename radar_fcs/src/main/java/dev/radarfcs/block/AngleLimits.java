@@ -14,8 +14,13 @@ public final class AngleLimits {
     public final AngleLimitBehaviour firstBox, secondBox;
 
     public AngleLimits(SmartBlockEntity be, BooleanSupplier pitch, Runnable onChange) {
-        firstBox = new AngleLimitBehaviour(be, 0, pitch, onChange);
-        secondBox = new AngleLimitBehaviour(be, 1, pitch, onChange);
+        this(be, pitch, onChange, false);
+    }
+
+    /** spaced - значки сдвинуты, рядом помещается третий (скорость привода орудия). */
+    public AngleLimits(SmartBlockEntity be, BooleanSupplier pitch, Runnable onChange, boolean spaced) {
+        firstBox = new AngleLimitBehaviour(be, 0, pitch, onChange, spaced);
+        secondBox = new AngleLimitBehaviour(be, 1, pitch, onChange, spaced);
     }
 
     public void addTo(List<BlockEntityBehaviour> behaviours) {

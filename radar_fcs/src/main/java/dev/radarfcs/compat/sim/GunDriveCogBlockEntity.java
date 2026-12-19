@@ -42,7 +42,7 @@ public class GunDriveCogBlockEntity extends GunDriveBlockEntity implements Extra
         @Override
         public float propagateRotationTo(KineticBlockEntity target, BlockState stateFrom, BlockState stateTo, BlockPos diff,
                                          boolean connectedViaAxes, boolean connectedViaCogs) {
-            if (target == parent) return parent.output == 0 ? 0 : 1 / parent.output;
+            if (target == parent) return parent.kineticOutput() == 0 ? 0 : 1 / parent.kineticOutput();
             return super.propagateRotationTo(target, stateFrom, stateTo, diff, connectedViaAxes, connectedViaCogs);
         }
 
@@ -97,7 +97,7 @@ public class GunDriveCogBlockEntity extends GunDriveBlockEntity implements Extra
     @Override
     public float propagateRotationTo(KineticBlockEntity target, BlockState stateFrom, BlockState stateTo, BlockPos diff,
                                      boolean connectedViaAxes, boolean connectedViaCogs) {
-        if (target == cog) return output;
+        if (target == cog) return kineticOutput();
         return super.propagateRotationTo(target, stateFrom, stateTo, diff, connectedViaAxes, connectedViaCogs);
     }
 

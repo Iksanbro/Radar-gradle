@@ -122,9 +122,18 @@ public class RadarLinkBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof RadarLinkBlockEntity be) {
-            player.displayClientMessage(be.describe(), true);
+            // на станке CBC - собрать/разобрать его (сводка сети - в очках инженера), иначе - сводка
+            if (!toggleMount((net.minecraft.server.level.ServerLevel) level, be.attached(), player)) {
+                player.displayClientMessage(be.describe(), true);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** ПКМ пустой рукой по передатчику на станке CBC: собрать или разобрать станок; false - под передатчиком не станок. */
+    static boolean toggleMount(net.minecraft.server.level.ServerLevel level, BlockPos mount, Player player) {
+        if (player.isSpectator() || !player.mayBuild()) return false;
+        return dev.radarfcs.fcs.MountHolds.toggle(level, mount, player);
     }
 
     /**

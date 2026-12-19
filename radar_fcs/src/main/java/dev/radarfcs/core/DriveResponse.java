@@ -74,6 +74,15 @@ public final class DriveResponse {
         return agree;
     }
 
+    /**
+     * Выход привода перевёрнут (реверс): тот же выход теперь крутит орудие в другую сторону - выученный знак и
+     * направление упора меняются местами, вычислитель наводит без переучивания.
+     */
+    public void invert() {
+        gainSign = -gainSign;
+        stop = -stop;
+    }
+
     /** Восстановить сохранённый отклик. */
     public void restore(double magnitude, int sign, int agreement) {
         gainMag = Math.max(0.002, Math.min(3, Double.isFinite(magnitude) && magnitude > 0 ? magnitude : DEFAULT_GAIN));
