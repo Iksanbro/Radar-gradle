@@ -216,36 +216,6 @@ public final class CameraClient {
         if (send && cam != null && mc.getConnection() != null) PacketDistributor.sendToServer(new CameraPayloads.Stop(cam));
     }
 
-    /**
-     * Список камер монитора (и выбор орудий) - экран, а печатная машинка Wire Mod отпускает управление, если в её
-     * обработчике конца тика открыт любой экран: при входе в камеру она отключалась. Пока идут обработчики конца
-     * клиентского тика, наш экран монитора камер скрыт (первый обработчик) и возвращается последним - машинка его не
-     * видит. Клавиши и мышь приходят вне тика - экран для них открыт как обычно. Только если Wire Mod установлен.
-     */
-    @Nullable private static net.minecraft.client.gui.screens.Screen hiddenMonitorScreen;
-    private static Boolean keepControls;
-
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
-    public static void hideMonitorScreen(ClientTickEvent.Post event) {
-        if (keepControls == null) keepControls = net.neoforged.fml.ModList.get().isLoaded("wiremod");
-        if (!keepControls) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (hiddenMonitorScreen != null && mc.screen == null) mc.screen = hiddenMonitorScreen;   // прошлый тик прервался
-        hiddenMonitorScreen = null;
-        if (mc.screen instanceof CameraMonitorScreen || mc.screen instanceof CameraGunsScreen) {
-            hiddenMonitorScreen = mc.screen;
-            mc.screen = null;
-        }
-    }
-
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
-    public static void showMonitorScreen(ClientTickEvent.Post event) {
-        if (hiddenMonitorScreen == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen == null) mc.screen = hiddenMonitorScreen;          // другой экран за тик открыли - он и остаётся
-        hiddenMonitorScreen = null;
-    }
-
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
