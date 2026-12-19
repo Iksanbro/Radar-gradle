@@ -713,6 +713,40 @@ def orbit_beacon_front():
     return t
 
 
+def network_bridge():
+    """Мост сети: латунная рамка, тёмная панель, два узла радарных сетей (синие) соединены аркой моста."""
+    t = Tex()
+    bevel_frame(t, BRASS)
+    t.grad(4, 4, 27, 27, STEEL, 0.30, 0.10, jitter=0.03, seed=31, diag=0.2)
+    # арка моста между узлами: дуга и настил
+    for x in range(9, 23):
+        u = (x - 15.5) / 6.5
+        y = int(round(15 - 5 * (1 - u * u)))
+        t.px(x, y, ramp(STEEL, 0.92))
+        t.px(x, y + 1, ramp(STEEL, 0.6))
+    for x in range(7, 25):
+        t.px(x, 18, ramp(STEEL, 0.85))
+        t.px(x, 19, ramp(STEEL, 0.5))
+    for x in (11, 14, 17, 20):                                       # ванты от арки к настилу
+        u = (x - 15.5) / 6.5
+        y0 = int(round(15 - 5 * (1 - u * u))) + 2
+        for y in range(y0, 18):
+            t.px(x, y, ramp(STEEL, 0.7))
+    # узлы двух сетей со свечением
+    for cx, stops in ((7, BLUE), (24, BLUE)):
+        t.glow(cx + 0.5, 18.5, 5.0, stops[-2], 0.35)
+        for y in range(15, 23):
+            for x in range(cx - 3, cx + 5):
+                d = math.hypot(x - (cx + 0.5), y - 18.5)
+                if d <= 3.2:
+                    t.px(x, y, ramp(stops, 0.95 - 0.25 * d / 3.2 - (0.15 if x > cx + 1 and y > 19 else 0)))
+        t.px(cx - 1, 16, stops[-1])
+    # лампы-индикаторы внизу
+    for i, c in enumerate([BLUE, GREEN, BLUE]):
+        lamp(t, 11 + 4 * i, 24, c, True)
+    return t
+
+
 def main():
     textures = {
         'fcs_front': fcs_front(False),
@@ -746,6 +780,7 @@ def main():
         'camera_pan_top': camera_pan_top(),
         'camera_ball': camera_ball(),
         'camera_face': camera_face(),
+        'network_bridge': network_bridge(),
     }
     for name, t in textures.items():
         t.save(name)

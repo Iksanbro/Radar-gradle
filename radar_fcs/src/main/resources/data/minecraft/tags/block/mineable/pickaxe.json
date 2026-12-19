@@ -46,6 +46,7 @@
     {
       "id": "radar_fcs:liquid_rocket_charge",
       "required": false
-    }
+    },
+    "radar_fcs:network_bridge"
   ]
 }

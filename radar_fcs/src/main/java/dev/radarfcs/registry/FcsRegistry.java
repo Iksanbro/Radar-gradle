@@ -74,6 +74,10 @@ public final class FcsRegistry {
     public static final DeferredBlock<RadarLinkBlock> RADAR_LINK = BLOCKS.register("radar_link",
             () -> new RadarLinkBlock(metal(MapColor.COLOR_LIGHT_BLUE, 1.5f).noOcclusion().lightLevel(s -> 4)));
 
+    /** Мост сети: передатчики разных радарных сетей на его гранях объединяют эти сети. */
+    public static final DeferredBlock<dev.radarfcs.block.NetworkBridgeBlock> NETWORK_BRIDGE = BLOCKS.register("network_bridge",
+            () -> new dev.radarfcs.block.NetworkBridgeBlock(metal(MapColor.COLOR_LIGHT_BLUE, 2.5f)));
+
     public static final DeferredBlock<MemoryBlock> MEMORY = BLOCKS.register("memory_block",
             () -> new MemoryBlock(metal(MapColor.TERRACOTTA_BROWN, 2.5f).lightLevel(s -> s.getValue(MemoryBlock.POWERED) ? 5 : 0)));
 
@@ -110,6 +114,7 @@ public final class FcsRegistry {
             () -> new dev.radarfcs.item.CameraItem(DESIGNATOR_CAMERA.get(), new net.minecraft.world.item.Item.Properties()));
     public static final DeferredItem<BlockItem> CAMERA_MONITOR_ITEM = ITEMS.registerSimpleBlockItem(CAMERA_MONITOR);
     public static final DeferredItem<BlockItem> MEMORY_ITEM = ITEMS.registerSimpleBlockItem(MEMORY);
+    public static final DeferredItem<BlockItem> NETWORK_BRIDGE_ITEM = ITEMS.registerSimpleBlockItem(NETWORK_BRIDGE);
     public static final DeferredItem<BlockItem> YAW_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(YAW_CONTROLLER);
     public static final DeferredItem<BlockItem> PITCH_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(PITCH_CONTROLLER);
     public static final DeferredItem<RadarLinkItem> RADAR_LINK_ITEM = ITEMS.register("radar_link",
@@ -146,6 +151,9 @@ public final class FcsRegistry {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MemoryBlockEntity>> MEMORY_BE =
             BLOCK_ENTITIES.register("memory_block",
                     () -> BlockEntityType.Builder.of(MemoryBlockEntity::new, MEMORY.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.NetworkBridgeBlockEntity>> NETWORK_BRIDGE_BE =
+            BLOCK_ENTITIES.register("network_bridge",
+                    () -> BlockEntityType.Builder.of(dev.radarfcs.block.NetworkBridgeBlockEntity::new, NETWORK_BRIDGE.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<dev.radarfcs.block.CameraBlockEntity>> CAMERA_BE =
             BLOCK_ENTITIES.register("camera",
@@ -183,6 +191,7 @@ public final class FcsRegistry {
                         out.accept(FIRE_CONTROL_ITEM.get());
                         out.accept(MEMORY_ITEM.get());
                         out.accept(RADAR_LINK_ITEM.get());
+                        out.accept(NETWORK_BRIDGE_ITEM.get());
                         out.accept(YAW_CONTROLLER_ITEM.get());
                         out.accept(PITCH_CONTROLLER_ITEM.get());
                         out.accept(IFF_TRANSPONDER_ITEM.get());

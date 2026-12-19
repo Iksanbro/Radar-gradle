@@ -81,6 +81,80 @@ public class LinkGameTests {
     }
 
     /**
+     * Мост сети: вычислитель и камера - в сети A, станок CBC и монитор камер - в сети B. Без моста вычислитель станка
+     * не видит, монитор - камеры. Мост с передатчиками A и B: вычислитель берёт станок, монитор видит камеру, у каждой
+     * сети свой лимит передатчиков. Мост сломан - сети снова раздельны.
+     */
+    @GameTest(template = ARENA, batch = "link_mount", timeoutTicks = 300)
+    public static void networkBridgeJoinsTwoNetworks(GameTestHelper h) {
+        floor(h);
+        BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28), cam = new BlockPos(6, 3, 30),
+                mon = new BlockPos(12, 1, 26), bridge = new BlockPos(8, 1, 24);
+        autocannon(h, mount, Direction.EAST, 4, 64);
+        FireControlBlockEntity be = fcsBare(h, fcsPos);
+        h.setBlock(cam, FcsRegistry.CAMERA.get().defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, Direction.EAST));
+        h.setBlock(mon, FcsRegistry.CAMERA_MONITOR.get().defaultBlockState());
+        FcsGameTests.CREATED.add(h.absolutePos(cam));
+        FcsGameTests.CREATED.add(h.absolutePos(mon));
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        FcsGameTests.placeLink(h, fcsPos, Direction.UP, a);
+        FcsGameTests.placeLink(h, cam, Direction.UP, a);
+        FcsGameTests.placeLink(h, mount, Direction.NORTH, b);
+        FcsGameTests.placeLink(h, mon, Direction.UP, b);
+        BlockPos fAbs = h.absolutePos(fcsPos), mAbs = h.absolutePos(mount), monAbs = h.absolutePos(mon), camAbs = h.absolutePos(cam),
+                bAbs = h.absolutePos(bridge);
+        AtomicInteger phase = new AtomicInteger(), since = new AtomicInteger();
+        java.util.List<String> log = new java.util.ArrayList<>();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel l = h.getLevel();
+            boolean seesMount = be.mountState(mAbs) != null;
+            boolean seesCam = dev.radarfcs.net.CameraPayloads.cameras(l, monAbs).stream().anyMatch(c -> c.getBlockPos().equals(camAbs));
+            switch (phase.get()) {
+                case 0 -> {                                                   // без моста - раздельно
+                    if (t < 30) return;
+                    if (seesMount || seesCam || LinkRegistry.linked(l, fAbs, mAbs)) h.fail("networks joined without a bridge");
+                    h.setBlock(bridge, FcsRegistry.NETWORK_BRIDGE.get().defaultBlockState());
+                    FcsGameTests.CREATED.add(bAbs);
+                    FcsGameTests.placeLink(h, bridge, Direction.WEST, a);
+                    FcsGameTests.placeLink(h, bridge, Direction.EAST, b);
+                    be.requestDiscover();
+                    log.add("separate at t=" + t);
+                    since.set(t);
+                    phase.set(1);
+                }
+                case 1 -> {                                                   // мост: одна сеть
+                    if (seesMount && seesCam && LinkRegistry.linked(l, fAbs, mAbs)) {
+                        if (!LinkRegistry.joined(l, a).equals(java.util.Set.of(a, b))) h.fail("joined set " + LinkRegistry.joined(l, a));
+                        int[] ua = LinkRegistry.usage(l, a), ub = LinkRegistry.usage(l, b);
+                        if (ua[0] != 3 || ub[0] != 3) h.fail("each network keeps its own link count: " + ua[0] + ", " + ub[0]);
+                        log.add("joined after " + (t - since.get()) + " ticks, usage " + ua[0] + "/" + ub[0]);
+                        h.setBlock(bridge, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                        be.requestDiscover();
+                        since.set(t);
+                        phase.set(2);
+                    } else if (t - since.get() > 100) {
+                        h.fail("bridge did not join: mount " + seesMount + ", camera " + seesCam);
+                    }
+                }
+                case 2 -> {                                                   // мост сломан - снова раздельно
+                    if (!seesMount && !seesCam && !LinkRegistry.linked(l, fAbs, mAbs)) {
+                        log.add("separate again after " + (t - since.get()) + " ticks");
+                        phase.set(3);
+                    } else if (t - since.get() > 100) {
+                        h.fail("networks stay joined without the bridge: mount " + seesMount + ", camera " + seesCam);
+                    }
+                }
+                default -> { }
+            }
+        });
+        h.succeedWhen(() -> {
+            if (phase.get() < 3) throw new GameTestAssertException("phase " + phase.get() + ": " + log);
+            FcsMod.LOG.info("[radar_fcs test] network bridge: {}", log);
+        });
+    }
+
+    /**
      * Сеть линков, как у складских передатчиков Create: ненастроенный линк на вычислителе начинает новую сеть, ПКМ по нему
      * настраивает предмет, линк на станке в 29 блоках встаёт в ту же сеть - вычислитель управляет только этим станком.
      * Станок рядом без линка не управляется никем (автоподключения нет), второй вычислитель без линков пушек не имеет.

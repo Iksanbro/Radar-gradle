@@ -38,7 +38,9 @@ public enum LinkKind {
     /** Стыковочный контроллер: порт стыковки или штекер корабля. */
     DOCKING,
     /** Маяк орбиты: центр орбиты моста без цели. */
-    BEACON;
+    BEACON,
+    /** Мост сети: объединяет радарные сети передатчиков на его гранях. */
+    BRIDGE;
 
     /** Вид аппаратуры в точке или null (не аппаратура, чанк не загружен). */
     @Nullable
@@ -60,6 +62,7 @@ public enum LinkKind {
         if (be instanceof dev.radarfcs.block.AutopilotBlockEntity) return AUTOPILOT;
         if (be instanceof dev.radarfcs.block.DockingControllerBlockEntity) return DOCKING;
         if (be instanceof dev.radarfcs.block.OrbitBeaconBlockEntity) return BEACON;
+        if (be instanceof dev.radarfcs.block.NetworkBridgeBlockEntity) return BRIDGE;
         if (CbcMount.of(be) != null) return MOUNT;
         try {
             if (RadarLink.isRadar(be)) return RADAR;

@@ -33,6 +33,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>📡 Radar Network & Radar Monitor</b></summary>
 
 - **Radar Links** work like Create's Stock Links: everything on one network is connected — at any distance. Create schematics keep the network of links, cameras and rocket noses.
+- **Network Bridge** joins radar networks: put Radar Links of two (or more) networks on its faces and their equipment works as one network (computers take the other network's guns and radars, camera monitors see its cameras). Each network keeps its own link limit.
 - **Right-click a Radar Link or Gun Link on a CBC cannon mount** with an empty hand to assemble or disassemble the cannon; computers do not reassemble a cannon disassembled this way.
 - Multiblock **Radar Monitor**: a live **map** with radar beams synced to the radar's rotation, target icons, names, friendly/hostile colors, player pins, range scale and a full GUI (designate a target, exclude a target, filters, scale up to 1,000,000 blocks; the mouse wheel zooms the map in the window towards the cursor, up to ×32).
 - Pick a target on your monitor (or on a Create: Radars monitor) — the guns engage it out of turn.
@@ -201,6 +202,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 <summary><b>📡 Радарная сеть и радарный монитор</b></summary>
 
 - **Передатчики радарной сети** работают как складские передатчики Create: вся аппаратура одной сети связана — на любом расстоянии. Схематики Create сохраняют сеть передатчиков, камер и носов ракет.
+- **Мост сети** объединяет радарные сети: передатчики двух (или больше) сетей на его гранях — и их аппаратура работает как одна сеть (вычислители берут пушки и радары другой сети, мониторы камер видят её камеры). Лимит передатчиков у каждой сети свой.
 - **ПКМ пустой рукой по передатчику** (радарному или орудийному) **на станке CBC** собирает и разбирает пушку; разобранную так пушку вычислитель сам не собирает.
 - Монитор-мультиблок: живая **карта** с лучами радаров (синхронно с вращением радара), значки целей, имена, цвета свой/чужой, метки игрока, шкала дальности и окно (назначение цели, исключение цели, фильтры, масштаб до 1 000 000 блоков; колесо мыши приближает карту в окне к курсору, до ×32).
 - Цель, выбранная на своём мониторе (или на мониторе Create: Radars), — вне очереди для всех пушек.
