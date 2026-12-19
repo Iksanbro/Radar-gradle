@@ -76,6 +76,10 @@ public final class DevScreenshots {
             farCamera(mc, server);
             return;
         }
+        if (Boolean.getBoolean("radar_fcs.screenshot.wire")) {
+            wireTypewriter(mc, server);
+            return;
+        }
         if (tick == 20) server.execute(() -> build(server.overworld(), server.getPlayerList().getPlayers().get(0)));
         if (husk != null && tick > 20) {
             final int t = tick;
@@ -1170,6 +1174,61 @@ public final class DevScreenshots {
         }
         if (tick == 522) shot(mc, "farcam_back");
         if (tick == 530) mc.stop();
+    }
+
+    /**
+     * Совместимость с Wire Mod (-PfcsWire, jar мода - в -PfcsExtraMods): печатная машинка включена, открывается список
+     * камер монитора, вход в камеру, выход - машинка всё время включена; затем обычный экран (чат) - машинка отключается
+     * (её собственное правило, проверка, что сценарий его видит). Итог - в журнале «wire t=...: typing ...».
+     */
+    private static void wireTypewriter(Minecraft mc, net.minecraft.server.MinecraftServer server) {
+        if (tick == 20) server.execute(() -> {
+            dev.radarfcs.FcsConfig.REQUIRE_POWER.set(false);
+            ServerLevel level = server.overworld();
+            ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+            BlockPos at = p.blockPosition();
+            farMon = at.offset(2, 0, 0);
+            level.setBlock(farMon, FcsRegistry.CAMERA_MONITOR.get().defaultBlockState()
+                    .setValue(dev.radarfcs.block.CameraMonitorBlock.FACING, Direction.WEST), 3);
+            placeLink(level, farMon, Direction.UP, farMon);
+            farCam = at.offset(6, 3, 0);
+            level.setBlock(farCam, FcsRegistry.CAMERA.get().defaultBlockState().setValue(dev.radarfcs.block.CameraBlock.FACING, Direction.EAST), 3);
+            if (level.getBlockEntity(farCam) instanceof dev.radarfcs.block.CameraBlockEntity c) {
+                c.setNetwork(SCENE_NET);
+                c.setName("Wire");
+            }
+            wirePos = at.offset(0, 0, 2);
+            level.setBlock(wirePos, block("wiremod:typewriter").defaultBlockState(), 3);
+            FcsMod.LOG.info("[radar_fcs dev] wire: typewriter block {}", level.getBlockState(wirePos));
+        });
+        // мир уже загружен (экран загрузки закрыт) - иначе машинка отключилась бы сразу
+        if (tick == 200) wireCall("start", wirePos);
+        if (tick == 205 || tick == 230 || tick == 270 || tick == 300 || tick == 330) {
+            FcsMod.LOG.info("[radar_fcs dev] wire t={}: typing {}, screen {}, camera view {}", tick, wireCall("isTyping", null),
+                    mc.screen == null ? null : mc.screen.getClass().getSimpleName(), dev.radarfcs.client.CameraClient.active());
+        }
+        if (tick == 210) dev.radarfcs.client.FcsClientHooks.openCameraList(farMon);     // список камер - экран
+        if (tick == 240 && mc.screen != null) mc.setScreen(null);
+        if (tick == 242) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.radarfcs.net.CameraPayloads.View(farMon, farCam));
+        if (tick == 280) dev.radarfcs.client.CameraClient.stop(true);
+        if (tick == 310) mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));   // обычный экран
+        if (tick == 335) mc.stop();
+    }
+
+    @org.jetbrains.annotations.Nullable private static BlockPos wirePos;
+
+    /** Метод клиента машинки Wire Mod рефлексией (класс есть только с модом). */
+    @org.jetbrains.annotations.Nullable
+    private static Object wireCall(String name, @org.jetbrains.annotations.Nullable BlockPos pos) {
+        try {
+            Class<?> c = Class.forName("dev.wiremod.client.ConsoleClient");
+            var m = pos == null ? c.getDeclaredMethod(name) : c.getDeclaredMethod(name, BlockPos.class);
+            m.setAccessible(true);
+            return pos == null ? m.invoke(null) : m.invoke(null, pos);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            FcsMod.LOG.warn("[radar_fcs dev] wire: {} failed: {}", name, e.toString());
+            return null;
+        }
     }
 
     /** Все линки сцены - в одной радарной сети, своей у каждого запуска (сцены прошлых запусков стоят в том же мире). */
