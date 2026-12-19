@@ -13,8 +13,7 @@
   ],
   "client": [
     "client.LevelRendererCameraMixin",
-    "client.BetterFpsDistCameraMixin",
-    "client.WireCompatMixin"
+    "client.BetterFpsDistCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 0

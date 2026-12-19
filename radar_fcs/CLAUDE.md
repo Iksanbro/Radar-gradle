@@ -170,10 +170,13 @@ CBC-AT 0.1.4c на CBC 5.11.7 без cbcatfix роняет сервер (выс�
   в журнале - центр отслеживания, чанк у клиента, зомби виден и жив; снимки `farcam_*`).
 - Wire Mod (печатная машинка, 1.6-test): машинка отпускает управление при любом открытом экране
   (`dev.wiremod.client.ConsoleClient.onClientTick`: `Minecraft.screen != null`), а список камер монитора - экран.
-  `mixin/client/WireCompatMixin` (@Pseudo, `@WrapOperation` чтения `Minecraft.screen` в `onClientTick`): наши
-  `CameraMonitorScreen`/`CameraGunsScreen` для этой проверки - «нет экрана». Проверка - клиентский сценарий
+  Без миксина (миксин в класс Wire Mod Windows Defender принимал за троян `Trojan:Script/Ulthar.A!ml`, сборки без него -
+  нет): `CameraClient.hideMonitorScreen` (ClientTickEvent.Post, HIGHEST) прячет наш `CameraMonitorScreen`/`CameraGunsScreen`
+  из `Minecraft.screen`, `showMonitorScreen` (LOWEST) возвращает - обработчик машинки (NORMAL) экрана не видит; только при
+  моде `wiremod`; классы Wire Mod не упоминаются. Правильнее - правка в самом Wire Mod (при экране не отключать машинку,
+  а приостанавливать перехват), после неё этот обход убрать. Проверка - клиентский сценарий
   `-PfcsScreenshot -PfcsWire -PfcsExtraMods=<папка с jar Wire Mod>` (`DevScreenshots.wireTypewriter`: в журнале
-  «wire t=...: typing ...»; без миксина машинка отключается на списке камер).
+  «wire t=...: typing ...»; без обхода машинка отключается на списке камер).
 - Мост сети (1.6-test): `block/NetworkBridgeBlock(Entity)` (`LinkKind.BRIDGE`, ничего не хранит; сводка раз в секунду -
   `radar_fcs.bridge.*`). Объединение - в `LinkRegistry`: `bridges` (мосты с работающими линками хотя бы двух сетей, кэш
   тика вместе с `ACTIVE` - `freshen`), `joined(сеть)` (сети, связанные мостами, цепочкой; кэш тика), `joinedAll`;

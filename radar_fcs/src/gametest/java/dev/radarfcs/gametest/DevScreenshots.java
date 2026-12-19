@@ -1208,6 +1208,7 @@ public final class DevScreenshots {
                     mc.screen == null ? null : mc.screen.getClass().getSimpleName(), dev.radarfcs.client.CameraClient.active());
         }
         if (tick == 210) dev.radarfcs.client.FcsClientHooks.openCameraList(farMon);     // список камер - экран
+        if (tick == 228) shot(mc, "wire_list");                                         // список виден, хотя в тике скрыт
         if (tick == 240 && mc.screen != null) mc.setScreen(null);
         if (tick == 242) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.radarfcs.net.CameraPayloads.View(farMon, farCam));
         if (tick == 280) dev.radarfcs.client.CameraClient.stop(true);
