@@ -61,6 +61,14 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
     /** Повтор неудачного автопуска - не чаще раза в 2 с. */
     private static final int RETRY_TICKS = 40;
 
+    /**
+     * Через сколько тиков после старта включается наведение (1-15 с): до этого ракета летит прямо по направлению пуска -
+     * например, вверх из шахты, а не разворачивается к цели в стенку. Раньше 1 с ракета ES и так не доворачивает
+     * ({@link RocketGuidance#ARM_TICKS}) - это и прежнее поведение (по умолчанию).
+     */
+    public static final int GUIDE_MIN = 20, GUIDE_MAX = 300, GUIDE_DEFAULT = 20;
+    private int guideDelay = GUIDE_DEFAULT;
+
     @Nullable private UUID network;
     private Mode mode = Mode.REDSTONE;
     /** Допустимая цель автопуска: -1 - любая, иначе номер типа целей вычислителя. */
@@ -102,9 +110,23 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
         return state;
     }
 
+    /** Наведение через столько тиков после старта. */
+    public int guideDelay() {
+        return guideDelay;
+    }
+
+    public static int clampGuide(int ticks) {
+        return Math.max(GUIDE_MIN, Math.min(GUIDE_MAX, ticks));
+    }
+
     public void apply(Mode m, int trig) {
+        apply(m, trig, guideDelay);
+    }
+
+    public void apply(Mode m, int trig, int delay) {
         mode = m == null ? Mode.REDSTONE : m;
         trigger = validTrigger(trig);
+        guideDelay = clampGuide(delay);
         changed();
     }
 
@@ -123,7 +145,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
 
     /** Настройки для ракеты: сеть и цель, захваченная при пуске (если пуск был этим носом). */
     public NoseData noseData() {
-        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, 0, pendingPoint);
+        return new NoseData(NoseData.Kind.NETWORK, 0, network, pendingLock, guideDelay, pendingPoint);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState st, NetNoseBlockEntity be) {
@@ -208,6 +230,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
         if (network != null) tag.putUUID("RadarNetwork", network);
         tag.putString("Mode", mode.name());
         tag.putInt("Trigger", trigger);
+        tag.putInt("GuideDelay", guideDelay);
     }
 
     private void read(CompoundTag tag) {
@@ -218,6 +241,7 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
             mode = Mode.REDSTONE;
         }
         trigger = validTrigger(tag.contains("Trigger") ? tag.getInt("Trigger") : -1);
+        guideDelay = clampGuide(tag.contains("GuideDelay") ? tag.getInt("GuideDelay") : GUIDE_DEFAULT);
     }
 
     @Override
@@ -284,6 +308,8 @@ public class NetNoseBlockEntity extends BlockEntity implements IHaveGoggleInform
                 : Component.translatable("radar_fcs.gui.type_short." + Category.values()[trigger].name().toLowerCase(Locale.ROOT));
         tooltip.add(Component.literal("    ").append(mode.auto() ? Component.translatable(mode.key() + "_with", trig)
                 : Component.translatable(mode.key())).withStyle(ChatFormatting.AQUA));
+        if (guideDelay > GUIDE_DEFAULT) tooltip.add(Component.literal("    ").append(Component.translatable("radar_fcs.rocket_nose.guide_delay",
+                HeatNoseBlockEntity.seconds(guideDelay))).withStyle(ChatFormatting.AQUA));
         ChatFormatting color = state == State.READY ? ChatFormatting.GREEN : state == State.NO_TARGET ? ChatFormatting.GRAY : ChatFormatting.GOLD;
         tooltip.add(Component.literal("    ").append(Component.translatable(state.key(), targetName)).withStyle(color));
         return true;

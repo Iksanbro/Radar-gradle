@@ -50,12 +50,15 @@ public final class RocketNosePayloads {
         }
     }
 
-    /** Программируемый нос: режим (0 - автопуск, 1 - по редстоуну), допустимая цель (-1 - любая), сеть (имя). */
-    public record OpenNet(BlockPos pos, int mode, int trigger, String network) implements CustomPacketPayload {
+    /**
+     * Программируемый нос: режим (0 - автопуск, 1 - по редстоуну), допустимая цель (-1 - любая), сеть (имя), через
+     * сколько тиков после старта включается наведение.
+     */
+    public record OpenNet(BlockPos pos, int mode, int trigger, String network, int delay) implements CustomPacketPayload {
         public static final Type<OpenNet> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "net_nose_open"));
         public static final StreamCodec<ByteBuf, OpenNet> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, OpenNet::pos, ByteBufCodecs.VAR_INT, OpenNet::mode, ByteBufCodecs.VAR_INT, OpenNet::trigger,
-                ByteBufCodecs.stringUtf8(64), OpenNet::network, OpenNet::new);
+                ByteBufCodecs.stringUtf8(64), OpenNet::network, ByteBufCodecs.VAR_INT, OpenNet::delay, OpenNet::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -63,10 +66,11 @@ public final class RocketNosePayloads {
         }
     }
 
-    public record SaveNet(BlockPos pos, int mode, int trigger) implements CustomPacketPayload {
+    public record SaveNet(BlockPos pos, int mode, int trigger, int delay) implements CustomPacketPayload {
         public static final Type<SaveNet> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FcsMod.MODID, "net_nose_save"));
         public static final StreamCodec<ByteBuf, SaveNet> CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, SaveNet::pos, ByteBufCodecs.VAR_INT, SaveNet::mode, ByteBufCodecs.VAR_INT, SaveNet::trigger, SaveNet::new);
+                BlockPos.STREAM_CODEC, SaveNet::pos, ByteBufCodecs.VAR_INT, SaveNet::mode, ByteBufCodecs.VAR_INT, SaveNet::trigger,
+                ByteBufCodecs.VAR_INT, SaveNet::delay, SaveNet::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -75,7 +79,7 @@ public final class RocketNosePayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var r = event.registrar("2");
+        var r = event.registrar("3");                       // 3: задержка наведения программируемого носа
         r.playToClient(OpenHeat.TYPE, OpenHeat.CODEC, (p, ctx) -> ctx.enqueueWork(() -> dev.radarfcs.client.FcsClientHooks.openHeatNose(p)));
         r.playToClient(OpenNet.TYPE, OpenNet.CODEC, (p, ctx) -> ctx.enqueueWork(() -> dev.radarfcs.client.FcsClientHooks.openNetNose(p)));
         r.playToServer(SaveHeat.TYPE, SaveHeat.CODEC, RocketNosePayloads::handleHeat);
@@ -88,7 +92,7 @@ public final class RocketNosePayloads {
 
     public static void openNet(ServerPlayer sp, NetNoseBlockEntity be) {
         PacketDistributor.sendToPlayer(sp, new OpenNet(be.getBlockPos(), be.mode().ordinal(), be.trigger(),
-                be.network() == null ? "" : RadarLinkBlockEntity.shortName(be.network())));
+                be.network() == null ? "" : RadarLinkBlockEntity.shortName(be.network()), be.guideDelay()));
     }
 
     private static boolean near(ServerPlayer sp, BlockPos pos) {
@@ -111,7 +115,7 @@ public final class RocketNosePayloads {
             if (!(ctx.player() instanceof ServerPlayer sp) || !near(sp, p.pos())) return;
             if (!(sp.level().getBlockEntity(p.pos()) instanceof NetNoseBlockEntity be)) return;
             NetNoseBlockEntity.Mode[] modes = NetNoseBlockEntity.Mode.values();
-            be.apply(modes[Math.floorMod(p.mode(), modes.length)], p.trigger());
+            be.apply(modes[Math.floorMod(p.mode(), modes.length)], p.trigger(), p.delay());
             sp.displayClientMessage(Component.translatable("radar_fcs.rocket_nose.saved").withStyle(ChatFormatting.GREEN), true);
         });
     }

@@ -41,6 +41,7 @@ public final class RocketNoseScreen extends Screen {
         mode = p.mode();
         trigger = p.trigger();
         network = p.network();
+        delay = p.delay();
     }
 
     /** Типы целей носов: без снарядов и ракет (ракеты их не перехватывают). */
@@ -53,7 +54,7 @@ public final class RocketNoseScreen extends Screen {
     @Override
     protected void init() {
         Category[] cats = CATS;
-        h = heat ? 58 + ((cats.length + 1) / 2) * 24 + 30 + 28 : 150;
+        h = heat ? 58 + ((cats.length + 1) / 2) * 24 + 30 + 28 : 180;
         left = (width - W) / 2;
         top = (height - h) / 2;
         clearWidgets();
@@ -89,10 +90,20 @@ public final class RocketNoseScreen extends Screen {
                 trigger = k + 1 >= cats.length ? -1 : cats[k + 1].ordinal();
                 b.setMessage(triggerLabel());
             }).bounds(left + 8, top + 76, W - 16, 20).build());
+            // через сколько после старта включается наведение: 1-15 с, шаг 0.1 с (с Shift - 1 с); до этого ракета летит прямо
+            int dy = top + 102;
+            NumberField f = new NumberField(left + W - 8 - 76, dy, 52, 20, () -> delay,
+                    v -> delay = NetNoseBlockEntity.clampGuide((int) Math.round(v)),
+                    (v, dir, shift) -> NetNoseBlockEntity.clampGuide((int) Math.round(v) + dir * (shift ? 20 : 2)),
+                    v -> Component.literal(dev.radarfcs.compat.rocket.HeatNoseBlockEntity.seconds((int) Math.round(v)) + " s"));
+            f.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("radar_fcs.rocket_nose.guide_delay_hint")));
+            addRenderableWidget(Button.builder(Component.literal("−"), b -> f.nudge(-1)).bounds(left + W - 8 - 98, dy, 20, 20).build());
+            addRenderableWidget(f);
+            addRenderableWidget(Button.builder(Component.literal("+"), b -> f.nudge(1)).bounds(left + W - 8 - 20, dy, 20, 20).build());
         }
         addRenderableWidget(Button.builder(Component.translatable("radar_fcs.gun.save"), b -> {
             if (heat) PacketDistributor.sendToServer(new RocketNosePayloads.SaveHeat(pos, mask, delay));
-            else PacketDistributor.sendToServer(new RocketNosePayloads.SaveNet(pos, mode, trigger));
+            else PacketDistributor.sendToServer(new RocketNosePayloads.SaveNet(pos, mode, trigger, delay));
             onClose();
         }).bounds(left + W / 2 - 104, top + h - 26, 100, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("radar_fcs.gui.close"), b -> onClose())
@@ -136,12 +147,13 @@ public final class RocketNoseScreen extends Screen {
         } else {
             g.drawString(font, network.isEmpty() ? Component.translatable("radar_fcs.rocket_nose.no_network")
                     : Component.translatable("radar_fcs.rocket_nose.network", network), left + 8, top + 24, network.isEmpty() ? 0xFF8060 : 0x80D0FF, false);
+            g.drawString(font, Component.translatable("radar_fcs.rocket_nose.guide_delay_label"), left + 8, top + 108, 0xD0D4DA, false);
             g.drawWordWrap(font, Component.translatable(switch (modeOf()) {
                         case AUTO -> "radar_fcs.rocket_nose.auto_hint";
                         case AUTO_DESIGNATED -> "radar_fcs.rocket_nose.auto_designated_hint";
                         case REDSTONE -> "radar_fcs.rocket_nose.redstone_hint";
                     }),
-                    left + 8, top + 102, W - 16, 0x8A9098);
+                    left + 8, top + 130, W - 16, 0x8A9098);
         }
     }
 

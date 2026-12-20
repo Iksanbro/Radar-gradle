@@ -515,10 +515,11 @@ SCENES['rocket_noses'] = (('Носы ракет', 'Rocket Noses'), [
      'settings, even beyond gun range). The target is locked at launch and never changes, even if the network drops it'),
     ('ПКМ по носу — режим: автопуск (ракета уходит сама, как только у сети есть цель допустимого типа — любая или '
      'один тип), автопуск только по цели, назначенной вручную (на мониторе или целеуказателем), или пуск по сигналу '
-     'редстоуна на нос',
+     'редстоуна на нос. «Наведение через» — сколько секунд ракета летит прямо по направлению пуска (из шахты — вверх)',
      'Right-click the nose for the mode: automatic launch (the rocket leaves by itself once the network has a target of '
      'the allowed type — any or one type), automatic launch only on a target designated by hand (on a monitor or with '
-     'the Laser Designator), or launch by a redstone signal on the nose'),
+     'the Laser Designator), or launch by a redstone signal on the nose. "Guidance after" sets how many seconds the rocket '
+     'flies straight along the launch direction (up out of a silo)'),
     ('Вкладка «Ракеты» вычислителя сети — как пускать автопуском: одиночными (одна ракета на цель, время между '
      'пусками) или очередью (ракет в очереди, задержка между ракетами, пауза между очередями)',
      'The Rockets tab of the network\'s computer sets automatic launches: single (one rocket per target, time between '

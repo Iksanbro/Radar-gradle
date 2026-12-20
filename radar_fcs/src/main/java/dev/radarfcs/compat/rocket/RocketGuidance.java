@@ -219,7 +219,7 @@ public final class RocketGuidance {
             if (!(ace.getContraption() instanceof AbstractMountedCannonContraption mc)) continue;
             for (BlockEntity be : mc.presentBlockEntities.values()) {
                 if (kind == NoseData.Kind.HEAT && be instanceof HeatNoseBlockEntity h) return new NoseData(kind, h.categories(), null, null, h.seekDelay());
-                if (kind == NoseData.Kind.NETWORK && be instanceof NetNoseBlockEntity n) return new NoseData(kind, 0, n.network(), null, 0);
+                if (kind == NoseData.Kind.NETWORK && be instanceof NetNoseBlockEntity n) return new NoseData(kind, 0, n.network(), null, n.guideDelay());
             }
         }
         return null;
@@ -249,6 +249,9 @@ public final class RocketGuidance {
     }
 
     private static void steer(ServerLevel level, Guided g, long now) {
+        // программируемый нос: наведение включается через заданное время после старта, до этого ракета летит прямо
+        // по направлению пуска (из шахты - вверх, а не разворачивается к цели в стенку)
+        if (g.data.kind() == NoseData.Kind.NETWORK && g.rocket.tickCount < g.data.seekDelay()) return;
         if (g.lock == null) {
             // тепловизор включается через заданное в носе время после старта (0.1-10 с); до этого целей не ищет
             if (g.data.kind() != NoseData.Kind.HEAT || g.rocket.tickCount < Math.max(HeatNoseBlockEntity.SEEK_MIN, g.data.seekDelay())) return;

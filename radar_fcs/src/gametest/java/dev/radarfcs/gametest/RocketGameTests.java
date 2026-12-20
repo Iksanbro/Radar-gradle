@@ -74,6 +74,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_warhead") public static void a15(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_salvo_reset") public static void b9(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_salvo_reset") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_silo") public static void b16(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
+    @AfterBatch(batch = "rocket_silo") public static void a16(ServerLevel l) { FcsGameTests.cleanup(l); }
 
     private static Block block(String id) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
@@ -689,6 +691,90 @@ public class RocketGameTests {
                 h.succeed();
             } else if (t - signalAt[0] > 200) {
                 h.fail("redstone-launched rocket missed: closest " + f(w.min));
+            }
+        });
+    }
+
+    /**
+     * Программируемый нос в шахте: ракета стартует вверх, цель сбоку и выше. Наведение через 1.4 с (настройка носа): до
+     * этого ракета летит строго вверх по оси шахты (не разворачивается к цели в стенку), наведения нет; потом доворачивает и
+     * попадает. Долгая задержка разгоняет ракету: на скорости 4 бл/тик радиус её разворота - десятки блоков, близкую цель
+     * она облетает (свойство ракет Enchanced Shells).
+     */
+    @GameTest(template = ARENA, batch = "rocket_silo", timeoutTicks = 500)
+    public static void networkNoseGuidanceDelayClearsSilo(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 120, 70));  // ракета уходит вверх
+        BlockPos fcsPos = new BlockPos(6, 1, 50), mount = new BlockPos(10, 1, 50);
+        FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 64);
+        SettingsGameTests.configure(FcsGameTests.fcs(h, fcsPos), st -> st.setDropStatic(false));
+        UUID net = FcsGameTests.networkAt(h, fcsPos);
+        Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(140.5, 80, 20.5), 0, 0));
+        // шахта: ракета вверх (3 заряда - больше Enchanced Shells не берёт, 4.5 с тяги), стенки вокруг до высоты 14
+        BlockPos base = new BlockPos(40, 2, 20);
+        BlockPos nose = rocket(h, base, Direction.UP, RocketNoses.NET.get(), 3);
+        for (int y = 2; y <= 14; y++) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx != 0 || dz != 0) h.setBlock(new BlockPos(40 + dx, y, 20 + dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(nose)) instanceof NetNoseBlockEntity be) || net == null) {
+            h.fail("no network nose or network");
+            return;
+        }
+        int delay = 28;                                                    // 1.4 с: только выйти из шахты
+        be.setNetwork(net);
+        be.apply(NetNoseBlockEntity.Mode.REDSTONE, -1, delay);
+        Watch w = new Watch();
+        int[] signalAt = {-1}, guidedFrom = {-1};
+        double[] axis = {Double.NaN, Double.NaN}, maxOff = {0}, topY = {Double.NEGATIVE_INFINITY};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            w.tick(level, husk, t);
+            if (signalAt[0] < 0) {
+                if (be.state() == NetNoseBlockEntity.State.READY && t > 60) {
+                    h.setBlock(nose.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());     // в стенке шахты у носа
+                    signalAt[0] = t;
+                } else if (t > 250) {
+                    h.fail("network has no target for the nose: " + be.state());
+                }
+                return;
+            }
+            for (RocketGuidance.Guided g : RocketGuidance.guided(level)) {
+                if (g.rocket().getId() != w.rocketId) continue;
+                Vec3 p = g.rocket().position();
+                int age = g.rocket().tickCount;
+                if (Double.isNaN(axis[0])) {
+                    axis[0] = p.x;
+                    axis[1] = p.z;
+                }
+                if (age < delay) {                                          // до наведения - строго вверх, без цели
+                    maxOff[0] = Math.max(maxOff[0], Math.hypot(p.x - axis[0], p.z - axis[1]));
+                    topY[0] = Math.max(topY[0], p.y);
+                    if (g.aim() != null) h.fail("network nose guided before its delay: age " + age);
+                } else if (guidedFrom[0] < 0 && g.aim() != null) {
+                    guidedFrom[0] = age;
+                }
+                if (age % 5 == 0) FcsMod.LOG.info("[radar_fcs test] rocket_silo age {}: pos {} {} {}, vel {}, thrust {}, aim {}", age,
+                        f(p.x - axis[0]), f(p.y), f(p.z - axis[1]), f(g.rocket().getDeltaMovement().length()), Es.thrust(g.rocket()), g.aim());
+            }
+            if (t - signalAt[0] == 3 && w.rocketId < 0) h.fail("redstone signal did not launch the rocket");
+            if (maxOff[0] > 0.3) h.fail("rocket left the silo axis before guidance: " + f(maxOff[0]) + " blocks");
+            if (w.min < HIT) {
+                double rise = topY[0] - h.absolutePos(nose).getY();
+                if (guidedFrom[0] < delay) h.fail("guidance started at age " + guidedFrom[0] + ", expected " + delay);
+                if (rise < 5) h.fail("rocket did not clear the silo before guidance: rose " + f(rise));
+                FcsMod.LOG.info("[radar_fcs test] rocket_silo: straight up {} blocks (off axis {}), guided from age {}, hit, closest {}",
+                        f(rise), f(maxOff[0]), guidedFrom[0], f(w.min));
+                h.succeed();
+            } else if (t - signalAt[0] > 300) {
+                h.fail("silo rocket missed: closest " + f(w.min) + ", guided from " + guidedFrom[0] + ", rose " + f(topY[0]));
             }
         });
     }

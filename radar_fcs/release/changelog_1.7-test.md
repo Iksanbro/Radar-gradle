@@ -1,0 +1,9 @@
+# 1.7-test — changes since 1.6
+
+## English
+**New**
+- Programmable Rocket Nose: **Guidance after** (1–15 s, default 1 s as before). Until then the rocket flies straight along the launch direction — e.g. up out of a silo instead of turning into the wall. Keep it just long enough to clear the silo: a long boost makes the rocket fast and its turns wide.
+
+## Русский
+**Новое**
+- Программируемый нос ракеты: **«Наведение через»** (1–15 с, по умолчанию 1 с, как раньше). До этого ракета летит прямо по направлению пуска — например, вверх из шахты, а не разворачивается в стенку. Ставьте ровно столько, чтобы выйти из шахты: долгий разгон делает ракету быстрой, и она разворачивается широко.
