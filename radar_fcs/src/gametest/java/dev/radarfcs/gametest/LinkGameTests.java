@@ -55,6 +55,8 @@ public class LinkGameTests {
 
     private static final String ARENA = "arena";
 
+    @BeforeBatch(batch = "radar_dish") public static void bDish(ServerLevel l) { FcsGameTests.direct(l); }
+    @AfterBatch(batch = "radar_dish") public static void aDish(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "link_mount") public static void b1(ServerLevel l) { FcsGameTests.direct(l); }
     @AfterBatch(batch = "link_mount") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "link_crmonitor") public static void b2(ServerLevel l) { FcsGameTests.beforeRadar(l); }
@@ -78,6 +80,61 @@ public class LinkGameTests {
         BlockPos abs = h.absolutePos(rel);
         Vec3 at = Vec3.atCenterOf(abs).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
         return p.getMainHandItem().getItem().useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, new BlockHitResult(at, face, abs, false)));
+    }
+
+    /**
+     * Радарный подшипник Create Radars (отчёт автора о прилипании блоков к антенне): камень у приёмника и булыжник у
+     * тарелки - антенна собирается без них, они остаются на месте (рамки и приёмник Create Radars «липкие», но сборка
+     * радарного подшипника берёт только детали антенны). Прилипание не воспроизвелось ни на Create Radars 5.0.1, ни на
+     * 5.1.3 (`-PfcsNoFpc -PfcsNoCbcAt -Pradars_runtime_version=5.1.3-1.21.1`); при ошибке сборки она в журнале.
+     */
+    @GameTest(template = ARENA, batch = "radar_dish", timeoutTicks = 100)
+    public static void radarDishDoesNotGlueNeighbours(GameTestHelper h) {
+        dishOnBearing(h, "create_radar:radar_bearing");
+    }
+
+    private static void dishOnBearing(GameTestHelper h, String bearing) {
+        floor(h);
+        BlockPos rb = new BlockPos(10, 2, 20);
+        h.setBlock(rb.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        h.setBlock(rb, block(bearing).defaultBlockState().trySetValue(BlockStateProperties.FACING, Direction.UP));
+        BlockPos rec = rb.above(), dishN = rec.north(), dishS = rec.south(), stone = rec.east(), cobble = dishN.north();
+        h.setBlock(rec, block("create_radar:radar_receiver_block").defaultBlockState());
+        h.setBlock(dishN, block("create_radar:radar_dish_block").defaultBlockState());
+        h.setBlock(dishS, block("create_radar:radar_dish_block").defaultBlockState());
+        h.setBlock(stone, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        h.setBlock(cobble, net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState());
+        h.runAfterDelay(5, () -> {
+            BlockEntity be = h.getLevel().getBlockEntity(h.absolutePos(rb));
+            if (be == null) throw new GameTestAssertException("no radar bearing");
+            try {
+                be.getClass().getMethod("assemble").invoke(be);
+            } catch (ReflectiveOperationException e) {
+                throw new GameTestAssertException("radar bearing has no assemble(): " + e);
+            }
+        });
+        h.runAfterDelay(10, () -> {
+            boolean assembled = h.getBlockState(rec).isAir() && h.getBlockState(dishN).isAir() && h.getBlockState(dishS).isAir();
+            boolean kept = h.getBlockState(stone).is(net.minecraft.world.level.block.Blocks.STONE)
+                    && h.getBlockState(cobble).is(net.minecraft.world.level.block.Blocks.COBBLESTONE);
+            String error = "-";
+            BlockEntity bbe = h.getLevel().getBlockEntity(h.absolutePos(rb));
+            for (Class<?> c = bbe == null ? null : bbe.getClass(); c != null; c = c.getSuperclass()) {
+                try {
+                    var f = c.getDeclaredField("lastException");
+                    f.setAccessible(true);
+                    Object ex = f.get(bbe);
+                    if (ex instanceof com.simibubi.create.content.contraptions.AssemblyException ae) error = ae.component.getString();
+                    break;
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+            FcsMod.LOG.info("[radar_fcs test] radar_dish on {}: dish assembled {}, neighbours kept {}, assembly error {}", bearing,
+                    assembled, kept, error);
+            if (!assembled) throw new GameTestAssertException("radar dish did not assemble (neighbour blocks glued to it)");
+            if (!kept) throw new GameTestAssertException("neighbour blocks moved with the radar dish");
+            h.succeed();
+        });
     }
 
     /**

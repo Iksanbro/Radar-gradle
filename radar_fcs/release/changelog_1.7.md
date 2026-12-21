@@ -1,4 +1,4 @@
-# 1.7-test — changes since 1.6
+# 1.7 — changes since 1.6
 
 ## English
 **New**
