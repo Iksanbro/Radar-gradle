@@ -9,6 +9,7 @@
     "BigCannonProjectileMixin",
     "CannonProjectileMixin",
     "ChunkMapCameraMixin",
+    "RadarDishStickMixin",
     "TrackedEntityCameraMixin"
   ],
   "client": [

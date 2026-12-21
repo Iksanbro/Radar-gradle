@@ -20,3 +20,15 @@
 | coreTest | все проверки прошли |
 | Без `-PfcsExtraMods` CBC-AT 0.1.4c на CBC 5.11.7 роняет сервер - известно (нужен cbcatfix) | - |
 
+### Выпуск 1.7 (полная матрица, новый контейнер: jar'ы CurseForge и модов топлива скачаны заново)
+| Прогон | Итог |
+|---|---|
+| Все аддоны (`-PfcsExtraMods`: cbcatfix 1.1.4, Neo Warfare 0.0.6v, CBC Interception 1.0) | до правки прилипания 210/210; с правкой 209/210 - `interceptSpreadsGunsOverSalvo` (залп под нагрузкой), отдельно проходит |
+| Без ES (`-PfcsNoEs`) | 210/210 |
+| Моды топлива (TFMG 1.2.0, Diesel Generators 1.3.16, Petrochem 1.3.3, `-Pneo_version=21.1.230`) | 210/210 |
+| Минимальная | 210/210 (и с правкой) |
+| Aeronautics 1.3.3 (`-Pneo_version=21.1.247`) | 210/210 |
+| CBC 5.11.3 + CR 0.4.9.4 (`-PfcsNoFpc -PfcsNoCbcAt -PfcsNoEs`: ES 1.5.1 требует CBC 5.11.4+) | до правки 8 падений: 5 известных (станки на кораблях Sable), 2 нестабильных и `radarDishDoesNotGlueNeighbours` (блоки уезжали с антенной - баг); с правкой 6: 5 известных и `shellsFromOwnZoneAreFriendly`, отдельно проходит |
+| Create Radars 5.1.3 (`-PfcsNoFpc -PfcsNoCbcAt`) | `radarDishDoesNotGlueNeighbours` - проходит |
+| speedsweep, нагрузочная сцена, coreTest | 4/4, прошла, все проверки |
+
