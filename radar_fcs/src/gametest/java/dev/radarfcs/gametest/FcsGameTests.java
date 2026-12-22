@@ -1475,7 +1475,7 @@ public class FcsGameTests {
             if (hitsB.get() > 0 && t > 60) {
                 if (be[0].mountStates().size() < 2) h.fail("expected two guns in the network, got " + be[0].mountStates().size());
                 // пушка B (без заряда) ведёт чужую цель - проверка «не свой корабль» не пустая. Обычно это корабль A, но
-                // тесты партии стоят рядом, и ближе может оказаться корабль соседнего теста - тоже чужой
+                // тесты партии стоят рядом, и с CBC Interception пушка переключается на летящий снаряд соседнего теста
                 boolean bEngaged = false;
                 for (MountState m : be[0].mountStates()) {
                     if (idB.equals(dev.radarfcs.compat.SableCompat.containingId(level, m.pos)) && m.targetId != null

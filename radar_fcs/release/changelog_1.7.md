@@ -5,7 +5,6 @@
 - Programmable Rocket Nose: **Guidance after** (1–15 s, default 1 s as before). Until then the rocket flies straight along the launch direction — e.g. up out of a silo instead of turning into the wall. Keep it just long enough to clear the silo: a long boost makes the rocket fast and its turns wide.
 
 **Fixed**
-- Blocks touching a Create: Radars dish (reflector frames, receiver) no longer stick to it and ride away with it when the radar bearing (Create: Radars 0.4.9.x) or any Create contraption assembles. Dish parts now stick only to each other, like Create: Radars' own sonar sensors; Super Glue works as before.
 - Custom gun on shafts no longer crawls towards the target in jerks after violent manoeuvres.
 - Reversing or re-speeding the motor of a Gun Drive no longer confuses it (the turret used to rock in place with the target behind it).
 - The Fire Control Computer no longer aims at its own turret's rotating part right after a Gun Bearing is re-assembled.
@@ -18,7 +17,6 @@
 - Программируемый нос ракеты: **«Наведение через»** (1–15 с, по умолчанию 1 с, как раньше). До этого ракета летит прямо по направлению пуска — например, вверх из шахты, а не разворачивается в стенку. Ставьте ровно столько, чтобы выйти из шахты: долгий разгон делает ракету быстрой, и она разворачивается широко.
 
 **Исправлено**
-- Блоки, касающиеся антенны Create: Radars (рамок отражателя, приёмника), больше не прилипают к ней и не уезжают вместе с ней при сборке вращателя антенны радара (Create: Radars 0.4.9.x) и любой сборки Create. Детали антенны теперь липнут только друг к другу, как датчики сонара в самом Create: Radars; суперклей работает как раньше.
 - Сборное орудие на валах больше не доворачивает до цели рывками после резких манёвров.
 - Разворот или смена скорости мотора привода орудия больше не сбивает привод (раньше при цели позади турель качалась на месте).
 - Вычислитель больше не наводится на поворотную часть собственной турели сразу после пересборки подшипника орудия.

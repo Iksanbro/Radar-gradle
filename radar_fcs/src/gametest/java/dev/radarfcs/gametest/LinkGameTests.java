@@ -636,9 +636,8 @@ public class LinkGameTests {
     }
 
     /**
-     * Отражатель Create Radars «липкий», но липнет только к деталям антенны (1.7, `RadarDishStickMixin`): на механическом
-     * подшипнике Create обе тарелки собираются, а наблюдатель и радарный линк под отражателем остаются на месте (до 1.7
-     * наблюдатель уезжал с антенной - к ней прилипал любой блок; линк не прилипал и раньше).
+     * Радарный линк не уезжает с антенной: отражатель Create Radars «липкий» и при сборке забирает соседние блоки
+     * (контроль - наблюдатель под отражателем на втором подшипнике уезжает), а линк под отражателем остаётся на месте.
      */
     @GameTest(template = ARENA, batch = "link_sticky", timeoutTicks = 100)
     public static void radarLinkDoesNotStickToDish(GameTestHelper h) {
@@ -681,13 +680,11 @@ public class LinkGameTests {
                 }
                 h.fail("dishes were not assembled onto the bearings: " + err);
             }
-            if (!h.getBlockState(ctrlBearing.east()).is(net.minecraft.world.level.block.Blocks.OBSERVER)) {
-                h.fail("an observer was carried away with the dish: " + h.getBlockState(ctrlBearing.east()));
-            }
+            if (!h.getBlockState(ctrlBearing.east()).isAir()) h.fail("control: the observer did not stick to the dish (no sticky dish?)");
             if (!(h.getBlockState(linkBearing.east()).getBlock() instanceof dev.radarfcs.block.RadarLinkBlock)) {
                 h.fail("radar link was carried away with the dish: " + h.getBlockState(linkBearing.east()));
             }
-            FcsMod.LOG.info("[radar_fcs test] link_sticky: dishes assembled, observer and radar link stayed");
+            FcsMod.LOG.info("[radar_fcs test] link_sticky: dish assembled, observer carried away, radar link stayed");
             h.succeed();
         });
     }
