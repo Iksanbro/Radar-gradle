@@ -20,6 +20,7 @@ import dev.radarfcs.link.LinkKind;
 import dev.radarfcs.link.LinkRegistry;
 import dev.radarfcs.registry.FcsRegistry;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -71,6 +72,15 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
      * этого вычислителя - свои, не цели и не помеха (как в 1.0). Корабль, на котором орудие стоит, сюда не входит.
      */
     private Set<UUID> turretShips = Set.of();
+    /**
+     * Бывшие поворотные части своих орудий (подшипник разобран или пересобран - постройка удалена, у новой другой id):
+     * id -> до какого тика ещё свои. Трек удалённой постройки живёт ещё до 2 с (таймаут трека, отметка радара), и без
+     * этого вычислитель наводился на место собственной поворотной части (стресс-тест: подшипник курса щёлкают ПКМ).
+     */
+    private final Map<UUID, Long> formerTurretShips = new HashMap<>();
+    private static final int FORMER_TURRET_TICKS = 200;
+    /** Свои для целей: поворотные части орудий и недавно бывшие ими. */
+    private Set<UUID> ownTurretShips = Set.of();
     @Nullable private UUID ownShip;
     /** Настройки этого вычислителя (экран настроек). */
     private EngageSettings settings = new EngageSettings();
@@ -135,8 +145,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
     /** Тик встроенного вычислителя камеры: пока через неё смотрят. */
     public void tickHeadless(ServerLevel level) {
         long now = level.getGameTime();
-        if (now - lastDiscover >= FcsConfig.DISCOVER_INTERVAL.get()) {
-            lastDiscover = now;
+        if (discoverDue(now)) {
             discover(level, now);
             // сама камера (на её позиции стоит встроенный вычислитель) в поиске по сетям себя не находит
             if (!cameras.contains(worldPosition) && level.getBlockEntity(worldPosition) instanceof CameraBlockEntity) {
@@ -271,10 +280,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
 
     private void tick(ServerLevel level) {
         long now = level.getGameTime();
-        if (now - lastDiscover >= FcsConfig.DISCOVER_INTERVAL.get()) {
-            lastDiscover = now;
-            discover(level, now);
-        }
+        if (discoverDue(now)) discover(level, now);
         // питание: без электричества вычислитель не видит целей и не управляет пушками
         int usage = FcsConfig.safe(FcsConfig.FCS_USAGE);
         energy.fit(usage);
@@ -377,7 +383,7 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         }
         // корабли для вычислителя - свой-чужой только по транспондеру (свой корабль каждой пушки - MountState.ownShips);
         // свои - только постройки самих сборных орудий (их поворотные части)
-        return new TargetSensor.Context(owner, ownerTeam, effectiveSettings().iffRule(), turretShips, o, guard, worldPosition,
+        return new TargetSensor.Context(owner, ownerTeam, effectiveSettings().iffRule(), ownTurretShips, o, guard, worldPosition,
                 interceptAllowed());
     }
 
@@ -508,6 +514,49 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
         lastDiscover = Long.MIN_VALUE / 2;
     }
 
+    /** Перестройка сборного орудия: измерение и точка в мире. */
+    private record HardwareChange(net.minecraft.resources.ResourceKey<Level> dim, Vec3 at) {}
+    /** Последние перестройки (кольцо) и их общее число. */
+    private static final HardwareChange[] CHANGES = new HardwareChange[64];
+    private static int hardwareEpoch;
+    /** Перестройки ближе этого (блоков) - повод пересмотреть аппаратуру сразу. */
+    private static final double CHANGE_RADIUS = 512;
+    /** Перестройка, которую этот вычислитель уже видел. */
+    private int seenEpoch;
+
+    /**
+     * Поворотная часть сборного орудия собрана, разобрана или перенесена в другой под-уровень (pos - подшипник, в плоте
+     * или в мире): позиции частей орудия в плотах и id его построек сменились - вычислители поблизости пересматривают
+     * аппаратуру в ближайший тик. Иначе до 2 с (интервал поиска) вычислитель держал старые позиции, а новую поворотную
+     * часть своего орудия видел чужим кораблём и наводился на неё (стресс-тест: подшипник курса щёлкают ПКМ). Дальние
+     * вычислители не пересматривают: на большом сервере щелчки подшипника не должны будить всех.
+     */
+    public static void hardwareChanged(Level level, BlockPos pos) {
+        Vec3 at = SableCompat.toWorld(level, Vec3.atCenterOf(pos));
+        CHANGES[hardwareEpoch % CHANGES.length] = new HardwareChange(level.dimension(), at);
+        hardwareEpoch++;
+    }
+
+    /** Пора пересмотреть аппаратуру: по таймеру или после перестройки орудия поблизости. */
+    private boolean discoverDue(long now) {
+        boolean due = now - lastDiscover >= FcsConfig.DISCOVER_INTERVAL.get();
+        int e = hardwareEpoch;
+        if (!due && e != seenEpoch && level != null) {
+            if (e - seenEpoch > CHANGES.length) {
+                due = true;
+            } else {
+                Vec3 me = SableCompat.toWorld(level, Vec3.atCenterOf(worldPosition));
+                for (int i = seenEpoch; i < e && !due; i++) {
+                    HardwareChange c = CHANGES[i % CHANGES.length];
+                    due = c != null && c.dim() == level.dimension() && c.at().distanceToSqr(me) < CHANGE_RADIUS * CHANGE_RADIUS;
+                }
+            }
+        }
+        seenEpoch = e;
+        if (due) lastDiscover = now;
+        return due;
+    }
+
     /** Подключённая аппаратура - только на радарных линках: станки CBC, радары Create Radars, мониторы. */
     private void discover(ServerLevel level, long now) {
         updateNetworkPriority(level);
@@ -587,7 +636,17 @@ public class FireControlBlockEntity extends BlockEntity implements IHaveGoggleIn
             ships.addAll(own);
         }
         platformShips = Set.copyOf(ships);
+        for (UUID old : turretShips) if (!turretParts.contains(old)) formerTurretShips.put(old, now + FORMER_TURRET_TICKS);
+        formerTurretShips.keySet().removeAll(turretParts);
+        formerTurretShips.values().removeIf(until -> until < now);
         turretShips = Set.copyOf(turretParts);
+        if (formerTurretShips.isEmpty()) {
+            ownTurretShips = turretShips;
+        } else {
+            Set<UUID> all = new HashSet<>(turretParts);
+            all.addAll(formerTurretShips.keySet());
+            ownTurretShips = Set.copyOf(all);
+        }
         updateCapacity(level);
     }
 

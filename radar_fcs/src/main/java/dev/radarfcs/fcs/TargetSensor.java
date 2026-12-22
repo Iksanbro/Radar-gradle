@@ -327,7 +327,21 @@ public final class TargetSensor {
             if (t.handle instanceof Entity e && (!e.isAlive() || e.isRemoved())) gone.add(t.id);
         }
         gone.forEach(table::remove);
-        for (SableCompat.Ship ship : SableCompat.shipsIn(level, box)) observeShip(level, ship, now, s);
+        Set<String> ships = new HashSet<>();
+        for (SableCompat.Ship ship : SableCompat.shipsIn(level, box)) {
+            observeShip(level, ship, now, s);
+            ships.add(ship.id().toString());
+        }
+        // корабли, которых больше нет (разобрали, сломали, подшипник пересобрал поворотную часть): постройки в области
+        // Sable отдаёт все, и пропавшая - удалена. Иначе её трек ещё до таймаута вёл пушки в пустое место
+        List<String> goneShips = new ArrayList<>();
+        AABB inner = box.deflate(4);
+        for (Track t : table.all()) {
+            if (t.handle instanceof SableCompat.Ship && !ships.contains(t.id) && inner.contains(t.pos.x(), t.pos.y(), t.pos.z())) {
+                goneShips.add(t.id);
+            }
+        }
+        goneShips.forEach(table::remove);
     }
 
     /** Может ли сущность быть целью вообще: живые, игроки, контрапшены, снаряды, транспорт и прочее, кроме служебных. */

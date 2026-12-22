@@ -410,6 +410,9 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
 
     // ---- сборка ----
 
+    /** Радиус, в котором перед сборкой и разборкой разбираются собранные пушки CBC (см. CannonGuard). */
+    private static final int GUARD_RADIUS = 12;
+
     /** Собрать сейчас, если ещё не собран (игровые тесты; в игре - ПКМ или закрутившееся кольцо, в следующем тике). */
     public void assembleNow() {
         if (level instanceof ServerLevel sl && !assembled()) assemble(sl);
@@ -418,6 +421,10 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     private void assemble(ServerLevel sl) {
         holdDisassembled = false;
         Direction f = facing();
+        // собранные пушки CBC перед подшипником (в том же мире или плоте) - разобрать: сборка переносит только блоки
+        UUID here = SableRotor.containingId(sl, worldPosition);
+        dev.radarfcs.compat.CannonGuard.disassembleNear(sl, worldPosition.relative(f), GUARD_RADIUS,
+                p -> java.util.Objects.equals(SableRotor.containingId(sl, p), here));
         BlockState plate = GunBearings.PLATE.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, f);
         SableRotor.Assembled a;
         try {
@@ -436,6 +443,7 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         if (sl.getBlockEntity(platePos) instanceof GunBearingPlateBlockEntity p) p.setParent(worldPosition);
         sl.setBlock(worldPosition, getBlockState().setValue(GunBearingBlock.ASSEMBLED, true), 3);
         reattach(sl);
+        FireControlBlockEntity.hardwareChanged(sl, worldPosition);
         // вал насквозь: соседом стала пластина в плоте
         detachKinetics();
         attachKinetics();
@@ -452,6 +460,11 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         }
         UUID id = subLevel;
         BlockPos plate = platePos;
+        // собранные пушки CBC на поворотной части - разобрать: разборка возвращает только блоки, пушка-сущность
+        // осталась бы без станка
+        if (plate != null && sl.isLoaded(plate)) {
+            dev.radarfcs.compat.CannonGuard.disassembleNear(sl, plate, GUARD_RADIUS, p -> id.equals(SableRotor.containingId(sl, p)));
+        }
         SableRotor.remove(handle);
         handle = null;
         ACTIVE.remove(this);
@@ -467,6 +480,7 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
 
     /** Подшипник больше не собран (разобрали, пластину потеряли). */
     private void forgetAssembly(ServerLevel sl) {
+        FireControlBlockEntity.hardwareChanged(sl, worldPosition);
         SableRotor.remove(handle);
         handle = null;
         ACTIVE.remove(this);
@@ -494,6 +508,7 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
     /** Подшипник переехал (собрали то, на чём он стоит): пластина узнаёт новое место, шарнир - сразу на новое основание. */
     void afterMove(ServerLevel sl) {
         moving = false;
+        FireControlBlockEntity.hardwareChanged(sl, worldPosition);
         if (platePos != null && sl.isLoaded(platePos) && sl.getBlockEntity(platePos) instanceof GunBearingPlateBlockEntity p) {
             p.setParent(worldPosition);
         }
@@ -526,6 +541,7 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         if (real != null && !real.equals(subLevel)) {
             dev.radarfcs.FcsMod.LOG.info("[radar_fcs] gun bearing at {}: its plate is now on sub-level {} (was {})", worldPosition, real, subLevel);
             subLevel = real;
+            FireControlBlockEntity.hardwareChanged(sl, worldPosition);
             setChanged();
         }
     }

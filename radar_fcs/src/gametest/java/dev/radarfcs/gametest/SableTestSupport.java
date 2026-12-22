@@ -182,6 +182,32 @@ final class SableTestSupport {
         return sub.getUniqueId();
     }
 
+    /**
+     * То же, что {@link #splitOff}, но как раскол Sable целиком: сначала обработчики раскола (Simulated, radar_fcs)
+     * добавляют к переносу свои блоки (разобранные контрапшены), затем перенос.
+     */
+    @SuppressWarnings("unchecked")
+    static java.util.UUID splitOffLikeSable(net.minecraft.server.level.ServerLevel level, java.util.List<BlockPos> plotBlocks) {
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos p : plotBlocks) {
+            x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
+            x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+        }
+        BoundingBox3i bounds = new BoundingBox3i(x0, y0, z0, x1, y1, z1);
+        java.util.List<BlockPos> blocks = new java.util.ArrayList<>(plotBlocks);
+        try {
+            var f = dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager.class.getDeclaredField("LISTENERS");
+            f.setAccessible(true);
+            for (var l : (java.util.Collection<dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager.SplitListener>) f.get(null)) {
+                l.addBlocks(level, bounds, blocks);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        ServerSubLevel sub = track(SubLevelAssemblyHelper.assembleBlocks(level, blocks.get(0), blocks, bounds));
+        return sub.getUniqueId();
+    }
+
     /** Положение под-уровня в мире (его поза) или null. */
     static org.joml.Vector3dc subPosition(net.minecraft.server.level.ServerLevel level, java.util.UUID id) {
         if (id == null) return null;
@@ -220,6 +246,27 @@ final class SableTestSupport {
 
     static java.util.UUID subId(Object handle) {
         return ((ServerSubLevel) handle).getUniqueId();
+    }
+
+    /** Диагностика: где под-уровень id, его габарит и блоки его плота (куб r вокруг его плота по границам). */
+    static String describeSub(net.minecraft.server.level.ServerLevel level, java.util.UUID id) {
+        var s = id == null ? null : dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level).getSubLevel(id);
+        if (!(s instanceof ServerSubLevel ss) || ss.isRemoved()) return "none";
+        var b = ss.boundingBox();
+        java.util.Map<String, Integer> blocks = new java.util.TreeMap<>();
+        var plot = ss.getPlot();
+        BlockPos c = plot.getCenterBlock();
+        for (int dx = -24; dx <= 24; dx++) for (int dy = -24; dy <= 24; dy++) for (int dz = -24; dz <= 24; dz++) {
+            BlockPos q = c.offset(dx, dy, dz);
+            if (!level.isLoaded(q)) continue;
+            var st = level.getBlockState(q);
+            if (st.isAir()) continue;
+            if (!java.util.Objects.equals(dev.radarfcs.compat.SableCompat.containingId(level, q), id)) continue;
+            blocks.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath() + "@" + q.toShortString(), 1, Integer::sum);
+        }
+        return String.format(java.util.Locale.ROOT, "pos %.1f %.1f %.1f box %.1f..%.1f/%.1f..%.1f/%.1f..%.1f blocks %s",
+                ss.logicalPose().position().x(), ss.logicalPose().position().y(), ss.logicalPose().position().z(),
+                b.minX(), b.maxX(), b.minY(), b.maxY(), b.minZ(), b.maxZ(), blocks);
     }
 
     /** Имя транспондера следующего корабля (для теста имён). */

@@ -34,6 +34,12 @@ public final class DriveResponse {
     static final double SATURATED = 0.95;
     /** Упор забывается через столько тиков (вдруг орудие освободили). */
     static final int STOP_MEMORY = 100;
+    /**
+     * Выход, об/мин, при котором стоящее орудие - уже упор, даже если доля выхода меньше 0.3: на быстром входе малая доля -
+     * это десятки об/мин (стресс-тест: ствол в зените, привод давил в предел станка долей 0.225 от 256 об/мин, упор не
+     * признавался, и знак не переучивался - орудие так и стояло стволом вверх).
+     */
+    static final double STALL_RPM = 16;
 
     private double gainMag = DEFAULT_GAIN;
     private int gainSign = 1, against, stall, agree, steady, flips;
@@ -132,7 +138,7 @@ public final class DriveResponse {
         }
         if (Math.abs(observedDeg) < 0.02) {
             // крутим, а орудие стоит
-            if (Math.abs(out) >= 0.3 && steady >= SETTLE_TICKS && ++stall >= STALL_TICKS) {
+            if ((Math.abs(out) >= 0.3 || Math.abs(drive) >= STALL_RPM) && steady >= SETTLE_TICKS && ++stall >= STALL_TICKS) {
                 stall = 0;
                 if (confirmed()) {
                     // знак проверен движением - это предел (наклон станка, препятствие): туда больше не давить

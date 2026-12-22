@@ -1474,12 +1474,14 @@ public class FcsGameTests {
             if (t % 40 == 0) FcsMod.LOG.info("[radar_fcs test] own_ship t={} mounts={}{}", t, be[0].mountStates().size(), sb);
             if (hitsB.get() > 0 && t > 60) {
                 if (be[0].mountStates().size() < 2) h.fail("expected two guns in the network, got " + be[0].mountStates().size());
-                // пушка B (без заряда) ведёт чужой корабль A - проверка «не свой корабль» не пустая
-                boolean bOnA = false;
+                // пушка B (без заряда) ведёт чужую цель - проверка «не свой корабль» не пустая. Обычно это корабль A, но
+                // тесты партии стоят рядом, и ближе может оказаться корабль соседнего теста - тоже чужой
+                boolean bEngaged = false;
                 for (MountState m : be[0].mountStates()) {
-                    if (idB.equals(dev.radarfcs.compat.SableCompat.containingId(level, m.pos)) && idA.toString().equals(m.targetId)) bOnA = true;
+                    if (idB.equals(dev.radarfcs.compat.SableCompat.containingId(level, m.pos)) && m.targetId != null
+                            && !idB.toString().equals(m.targetId)) bEngaged = true;
                 }
-                if (!bOnA) h.fail("gun on ship B does not target ship A:" + sb);
+                if (!bEngaged) h.fail("gun on ship B has no target:" + sb);
                 FcsMod.LOG.info("[radar_fcs test] own_ship: ship B hit by the gun on ship A{}", sb);
                 h.succeed();
             }

@@ -23,6 +23,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * блока).
  */
 public class GunDriveCogBlockEntity extends GunDriveBlockEntity implements ExtraKinetics {
+    static {
+        // обход сети от выхода любого привода узнаёт выходные шестерни этих приводов
+        GunDriveBlockEntity.cogOwner = n -> n instanceof OutputCog oc ? oc.parent : null;
+    }
+
     /** Выходная шестерня - вторая кинетика блока. */
     public static class OutputCog extends KineticBlockEntity implements ExtraKinetics.ExtraKineticsBlockEntity {
         private final GunDriveCogBlockEntity parent;
@@ -155,6 +160,17 @@ public class GunDriveCogBlockEntity extends GunDriveBlockEntity implements Extra
     public void tick() {
         super.tick();
         cog.tick();
+    }
+
+    /** Выход - шестерня: обход сети идёт от неё. */
+    @Override
+    protected List<KineticBlockEntity> outputStarts() {
+        return List.of(cog);
+    }
+
+    @Override
+    protected boolean ownPart(KineticBlockEntity n) {
+        return n == this || n == cog;
     }
 
     /**
