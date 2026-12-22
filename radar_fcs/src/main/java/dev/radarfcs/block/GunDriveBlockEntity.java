@@ -1,14 +1,24 @@
 package dev.radarfcs.block;
 
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.content.kinetics.RotationPropagator;
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
+import com.simibubi.create.content.kinetics.base.IRotate;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.transmission.SplitShaftBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import dev.radarfcs.compat.SableCompat;
 import dev.radarfcs.core.AngleLimit;
 import dev.radarfcs.core.Aim;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +28,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import rbasamoyai.createbigcannons.base.multiple_kinetic_interface.HasMultipleKineticInterfaces;
 
 /**
  * Привод орудия: выход = вход x {@link #output()} (от -1 до 1). Вычислитель задаёт выход каждый тик; без команды
@@ -139,9 +152,17 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
         return 1;
     }
 
-    /** Скорость входа, об/мин (0 - нет вращения или перегрузка). */
+    /** Скорость входа, об/мин (0 - нет вращения, перегрузка или вращение пришло через выход). */
     public double inputRpm() {
-        return isOverStressed() ? 0 : Math.abs(getSpeed());
+        return isOverStressed() || fedThroughOutput() ? 0 : Math.abs(getSpeed());
+    }
+
+    /**
+     * Вращение пришло со стороны выхода: свой вход стоит, а вал выхода крутит сцепленный привод. Это не питание - иначе
+     * привод без мотора считался главным, и тот, что с мотором, уступал ему. У привода с шестернёй вал насквозь: можно с обеих сторон.
+     */
+    private boolean fedThroughOutput() {
+        return outputCog() == null && worldPosition.relative(facing()).equals(source);
     }
 
     /** Оценка отклика: градусов/тик на единицу выхода при текущем входе (со знаком). */
@@ -302,13 +323,15 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
 
     // ---- приводы, сцепленные выходами ----
 
+    /** Выходная шестерня привода с Simulated -> её привод (ставит {@code GunDriveCogBlockEntity}; без Simulated их нет). */
+    public static Function<KineticBlockEntity, GunDriveBlockEntity> cogOwner = n -> null;
     /**
-     * Выходная шестерня привода с Simulated -> её привод (ставит {@code GunDriveCogBlockEntity} при загрузке класса;
-     * без Simulated шестерён нет).
+     * Соседи блока в кинетике Create - по её открытому API. С Simulated поиск ставит {@code GunDriveCogBlockEntity}:
+     * кольцо подшипника и шестерня привода - вторая кинетика блока, по позиции соседа их не найти.
      */
-    public static java.util.function.Function<com.simibubi.create.content.kinetics.base.KineticBlockEntity, GunDriveBlockEntity> cogOwner = n -> null;
+    public static Function<KineticBlockEntity, List<KineticBlockEntity>> neighbourLookup = GunDriveBlockEntity::plainNeighbours;
 
-    private java.util.Set<BlockPos> coupled = java.util.Set.of();
+    private Set<BlockPos> coupled = Set.of();
     private long coupledCheck = Long.MIN_VALUE / 2;
 
     /**
@@ -316,8 +339,8 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
      * привода с разными выходами - два источника в одном кольце сети, и Create ломает блок, как только они на долю тика
      * разойдутся (стресс-тест: два привода курса на одном кольце подшипника). Обход сети - раз в 2 с.
      */
-    public java.util.Set<BlockPos> coupledDrives() {
-        if (level == null || level.isClientSide) return java.util.Set.of();
+    public Set<BlockPos> coupledDrives() {
+        if (level == null || level.isClientSide) return Set.of();
         long now = level.getGameTime();
         if (now - coupledCheck < 40) return coupled;
         coupledCheck = now;
@@ -326,76 +349,78 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
     }
 
     /** Блоки выхода, с которых обходится сеть Create: вал спереди (с шестернёй - сама шестерня). */
-    protected List<com.simibubi.create.content.kinetics.base.KineticBlockEntity> outputStarts() {
-        BlockPos f = worldPosition.relative(facing());
-        List<com.simibubi.create.content.kinetics.base.KineticBlockEntity> out = new java.util.ArrayList<>();
-        for (var n : connectedNeighbours(this)) if (n.getBlockPos().equals(f)) out.add(n);
-        return out;
+    protected List<KineticBlockEntity> outputStarts() {
+        KineticBlockEntity n = kineticAt(level, worldPosition.relative(facing()), worldPosition);
+        return n != null && hasShaft(n, facing().getOpposite()) ? List.of(n) : List.of();
     }
 
     /** Своя кинетика привода (вал, шестерня) - обход через неё не идёт. */
-    protected boolean ownPart(com.simibubi.create.content.kinetics.base.KineticBlockEntity n) {
+    protected boolean ownPart(KineticBlockEntity n) {
         return n == this;
     }
 
-    private java.util.Set<BlockPos> findCoupled() {
-        java.util.Set<BlockPos> out = new java.util.HashSet<>();
-        java.util.ArrayDeque<com.simibubi.create.content.kinetics.base.KineticBlockEntity> queue = new java.util.ArrayDeque<>();
-        java.util.Set<com.simibubi.create.content.kinetics.base.KineticBlockEntity> seen =
-                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (var s : outputStarts()) {
-            // своя шестерня - начало обхода; вал спереди может оказаться выходом другого привода
-            if (seen.add(s) && (ownPart(s) || !reachedDrive(s, this, out))) queue.add(s);
+    private Set<BlockPos> findCoupled() {
+        Set<BlockPos> out = new HashSet<>();
+        ArrayDeque<KineticBlockEntity> queue = new ArrayDeque<>();
+        Set<KineticBlockEntity> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (KineticBlockEntity s : outputStarts()) {
+            // своя шестерня - начало обхода; спереди может стоять и другой привод, выходом к этому
+            if (seen.add(s) && (ownPart(s) || !reachedDrive(s, out))) queue.add(s);
         }
         while (!queue.isEmpty() && seen.size() < 512) {
-            var be = queue.poll();
-            for (var n : connectedNeighbours(be)) {
-                if (ownPart(n) || !seen.add(n)) continue;
-                if (!reachedDrive(n, be, out)) queue.add(n);
+            KineticBlockEntity be = queue.poll();
+            shaftDrivesAt(be, out);
+            for (KineticBlockEntity n : neighbourLookup.apply(be)) {
+                if (!ownPart(n) && seen.add(n) && !reachedDrive(n, out)) queue.add(n);
             }
         }
-        return java.util.Set.copyOf(out);
+        return Set.copyOf(out);
+    }
+
+    /** Обход дошёл до другого привода (через него не идёт); его выходная шестерня - сцепка. true - n это привод. */
+    private boolean reachedDrive(KineticBlockEntity n, Set<BlockPos> out) {
+        GunDriveBlockEntity owner = cogOwner.apply(n);
+        if (owner != null && owner != this) out.add(owner.getBlockPos());
+        if (n instanceof GunDriveBlockEntity d && d != this && d.outputCog() == null
+                && d.getBlockPos().relative(d.facing()).equals(worldPosition)) out.add(d.getBlockPos());
+        return owner != null || n instanceof GunDriveBlockEntity;
     }
 
     /**
-     * Обход дошёл до n (от from): n - другой привод или его шестерня. Его выход (шестерня, вал спереди у привода без
-     * шестерни) - сцепка; его вход - нет. Через привод обход не идёт. true - n это привод.
+     * Приводы с выходом валом, упёртым в блок be. По положению, а не по связям Create: у стоящего привода передаточное
+     * число выхода 0, и Create не считает его связанным с валом перед ним. Вал должен быть у самой be: у шестерни
+     * привода и кольца подшипника (вторые кинетики блока) валов нет, у станка CBC курс и наклон не сцеплены.
      */
-    private boolean reachedDrive(com.simibubi.create.content.kinetics.base.KineticBlockEntity n,
-                                 com.simibubi.create.content.kinetics.base.KineticBlockEntity from, java.util.Set<BlockPos> out) {
-        GunDriveBlockEntity owner = cogOwner.apply(n);
-        if (owner != null) {
-            if (owner != this) out.add(owner.getBlockPos());
-            return true;
+    private void shaftDrivesAt(KineticBlockEntity be, Set<BlockPos> out) {
+        for (Direction d : Direction.values()) {
+            BlockPos p = be.getBlockPos().relative(d);
+            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof GunDriveBlockEntity o && o != this && o.outputCog() == null
+                    && o.facing() == d.getOpposite() && kineticAt(level, be.getBlockPos(), p) == be && hasShaft(be, d)) out.add(o.getBlockPos());
         }
-        if (n instanceof GunDriveBlockEntity d) {
-            if (d != this && d.outputCog() == null && from.getBlockPos().equals(d.getBlockPos().relative(d.facing()))) out.add(d.getBlockPos());
-            return true;
-        }
-        return false;
     }
 
-    private static java.lang.reflect.Method connectedNeighbours;
-    private static boolean connectedFailed;
+    /** Кинетика блока at со стороны соседа from: у станка CBC их две (валы курса и наклона), у остальных - сам блок. */
+    private static KineticBlockEntity kineticAt(Level level, BlockPos at, BlockPos from) {
+        BlockEntity be = level.isLoaded(at) ? level.getBlockEntity(at) : null;
+        if (be instanceof HasMultipleKineticInterfaces m) return m.getInterfacingBlockEntity(from);
+        return be instanceof KineticBlockEntity k ? k : null;
+    }
 
-    /** Соседи, с которыми блок связан в кинетике Create (Create: {@code RotationPropagator.getConnectedNeighbours}). */
-    @SuppressWarnings("unchecked")
-    protected static List<com.simibubi.create.content.kinetics.base.KineticBlockEntity> connectedNeighbours(
-            com.simibubi.create.content.kinetics.base.KineticBlockEntity be) {
-        if (connectedFailed || be.getLevel() == null) return List.of();
-        try {
-            if (connectedNeighbours == null) {
-                var m = com.simibubi.create.content.kinetics.RotationPropagator.class.getDeclaredMethod("getConnectedNeighbours",
-                        com.simibubi.create.content.kinetics.base.KineticBlockEntity.class);
-                m.setAccessible(true);
-                connectedNeighbours = m;
-            }
-            return (List<com.simibubi.create.content.kinetics.base.KineticBlockEntity>) connectedNeighbours.invoke(null, be);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            connectedFailed = true;
-            dev.radarfcs.FcsMod.LOG.warn("[radar_fcs] gun drive: Create kinetics lookup not available, coupled drives are not detected: {}", e.toString());
-            return List.of();
+    private static boolean hasShaft(KineticBlockEntity be, Direction side) {
+        BlockState st = be.getBlockState();
+        return st.getBlock() instanceof IRotate r && r.hasShaftTowards(be.getLevel(), be.getBlockPos(), st, side);
+    }
+
+    protected static List<KineticBlockEntity> plainNeighbours(KineticBlockEntity be) {
+        if (be.getLevel() == null || !(be.getBlockState().getBlock() instanceof IRotate block)) return List.of();
+        List<BlockPos> at = new ArrayList<>();
+        for (Direction d : Direction.values()) at.add(be.getBlockPos().relative(d));
+        List<KineticBlockEntity> out = new ArrayList<>();
+        for (BlockPos p : be.addPropagationLocations(block, be.getBlockState(), at)) {
+            KineticBlockEntity n = kineticAt(be.getLevel(), p, be.getBlockPos());
+            if (n != null && (RotationPropagator.isConnected(be, n) || RotationPropagator.isConnected(n, be))) out.add(n);
         }
+        return out;
     }
 
     /** Простой вал (открытый или в корпусе); шестерня - тоже наследник вала в Create, но она не вал. */
@@ -437,7 +462,7 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
      * направления не учитываются - орудие качалось на месте (стресс-тест: моторы развернули и разогнали).
      */
     private void followInputDirection() {
-        if (isOverStressed()) return;
+        if (isOverStressed() || fedThroughOutput()) return;
         int s = (int) Math.signum(getSpeed());
         if (s == 0) return;
         if (inputSign != 0 && s != inputSign) {

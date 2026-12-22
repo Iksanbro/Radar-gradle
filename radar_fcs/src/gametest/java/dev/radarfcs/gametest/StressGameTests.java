@@ -765,6 +765,82 @@ public class StressGameTests {
         });
     }
 
+    @BeforeBatch(batch = "stress_twin_shaft") public static void bTwinShaft(ServerLevel l) { FcsGameTests.direct(l, 120); }
+    @AfterBatch(batch = "stress_twin_shaft") public static void aTwinShaft(ServerLevel l) { FcsGameTests.cleanup(l); }
+
+    /**
+     * Два привода наклона с выходом валом на одной линии (через пару шестерён: второму нужна обратная сторона), у каждого
+     * свой мотор; работает и без Aeronautics. Цель прыгает вверх-вниз - наклон разворачивается. Ничего не ломается,
+     * пушка попадает; у первого отняли мотор - подхватывает второй.
+     */
+    @GameTest(template = ARENA, batch = "stress_twin_shaft", timeoutTicks = 900)
+    public static void stressTwoShaftDrivesOnOneLine(GameTestHelper h) {
+        FcsGameTests.floor(h);
+        BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28);
+        FcsGameTests.autocannon(h, mount, Direction.EAST, 4, 1024);
+        BlockPos yawDrive = FcsGameTests.gunDrive(h, mount.below(), Direction.UP, false, Direction.EAST, 64);
+        BlockPos cog1 = mount.south(), cog2 = cog1.east(), drive1 = cog1.south(), drive2 = cog2.south();
+        var cog = FcsGameTests.block("create:cogwheel").defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, Direction.Axis.Z);
+        for (BlockPos c : List.of(cog1, cog2)) h.setBlock(c, cog);
+        for (BlockPos d : List.of(drive1, drive2)) {
+            h.setBlock(d, FcsRegistry.GUN_DRIVE_INLINE.get().defaultBlockState()
+                    .setValue(DirectionalKineticBlock.FACING, Direction.NORTH).setValue(GunDriveBlock.PITCH, true));
+            FcsGameTests.motor(h, d.south(), Direction.NORTH, 64);
+            FcsGameTests.CREATED.add(h.absolutePos(d));
+        }
+        UUID gun = UUID.randomUUID();
+        TurretGameTests.gunLink(h, mount, Direction.NORTH, gun);
+        TurretGameTests.gunLink(h, yawDrive, FcsGameTests.driveLinkFace(Direction.WEST, Direction.EAST), gun);
+        TurretGameTests.gunLink(h, drive1, Direction.WEST, gun);
+        TurretGameTests.gunLink(h, drive2, Direction.EAST, gun);
+        FireControlBlockEntity be = FcsGameTests.fcs(h, fcsPos);
+        SettingsGameTests.configure(be, st -> st.setDropStatic(false));
+        Mob husk = SettingsGameTests.tough(FcsGameTests.movingTarget(h, EntityType.HUSK, new Vec3(28.5, 4, 46.5), 0, 0));
+        husk.setNoGravity(true);
+        AtomicInteger hits = FcsGameTests.countHits(h, husk);
+        List<BlockPos> parts = List.of(cog1, cog2, drive1, drive2);
+        BlockPos mAbs = h.absolutePos(mount);
+        int[] mark = {0};
+        BlockPos[] stopped = {null};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            Vec3 at = h.absoluteVec(new Vec3(28.5, (t / 60) % 2 == 0 ? 4 : 16, 46.5));
+            husk.setPos(at.x, at.y, at.z);
+            husk.setDeltaMovement(Vec3.ZERO);
+            if (husk.getHealth() < 500) husk.setHealth(husk.getMaxHealth());
+            for (BlockPos q : parts) {
+                if (h.getBlockState(q).isAir()) throw new GameTestAssertException("t " + t + ": block broken at " + q + " (two drives on one shaft line)");
+            }
+            MountState m = be.mountState(mAbs);
+            if (t % 40 == 0 && m != null && m.turret != null) {
+                StringBuilder sb = new StringBuilder();
+                for (var d : m.turret.driveEntities(level)) if (d.pitch()) sb.append(String.format(Locale.ROOT, " [%s out %.3f flips %d coupled %d]",
+                        d.getBlockPos().toShortString(), d.output(), d.signFlips(), d.coupledDrives().size()));
+                FcsMod.LOG.info("[radar_fcs test] stress_twin_shaft t {} status {} hits {}{}", t, m.status, hits.get(), sb);
+            }
+            if (t == 400) {
+                if (hits.get() < 10) throw new GameTestAssertException("two shaft drives: only " + hits.get() + " hits, status " + (m == null ? null : m.status));
+                // мотор отнять у того, кто крутит: он раньше в списке орудия
+                for (var d : m.turret.driveEntities(level)) {
+                    if (!d.pitch()) continue;
+                    stopped[0] = d.getBlockPos();
+                    level.setBlock(d.getBlockPos().south(), Blocks.AIR.defaultBlockState(), 3);
+                    break;
+                }
+            }
+            if (t == 460) mark[0] = hits.get();                            // снаряды в полёте - не в счёт
+            if (t == 860) {
+                FcsMod.LOG.info("[radar_fcs test] stress_twin_shaft: hits {} with both, +{} after {} lost its motor", mark[0], hits.get() - mark[0],
+                        stopped[0]);
+                if (hits.get() - mark[0] < 10) throw new GameTestAssertException("the spare shaft drive did not take over: +" + (hits.get() - mark[0])
+                        + " hits, status " + (m == null ? null : m.status));
+                h.succeed();
+            }
+        });
+    }
+
     /** Мотор за приводом наклона (сборка FcsGameTests.gunDrive ставит его за приводом или рядом). */
     private static BlockPos pitchMotor(GameTestHelper h, BlockPos drive) {
         for (Direction d : Direction.values()) {

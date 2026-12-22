@@ -23,9 +23,24 @@ import net.minecraft.world.level.block.state.BlockState;
  * блока).
  */
 public class GunDriveCogBlockEntity extends GunDriveBlockEntity implements ExtraKinetics {
-    static {
-        // обход сети от выхода любого привода узнаёт выходные шестерни этих приводов
+    /** Обход сети от выхода любого привода узнаёт выходные шестерни этих приводов и кольца подшипников (вторые кинетики). */
+    static void initLookup() {
         GunDriveBlockEntity.cogOwner = n -> n instanceof OutputCog oc ? oc.parent : null;
+        GunDriveBlockEntity.neighbourLookup = GunDriveCogBlockEntity::connected;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<KineticBlockEntity> connected(KineticBlockEntity be) {
+        if (be.getLevel() == null) return List.of();
+        if (!reflectionFailed) {
+            try {
+                if (neighbours == null) initReflection();
+                return (List<KineticBlockEntity>) neighbours.invoke(null, be);
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // метода нет - предупреждение напишет resetCogSide при первой смене выхода; разовая ошибка - только этот поиск
+            }
+        }
+        return plainNeighbours(be);                                         // валы и шестерни, без колец подшипников
     }
 
     /** Выходная шестерня - вторая кинетика блока. */

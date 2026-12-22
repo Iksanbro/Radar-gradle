@@ -11,6 +11,7 @@ public final class SimGunDrives {
     private SimGunDrives() {}
 
     public static GunDriveBlock block(net.minecraft.world.level.block.state.BlockBehaviour.Properties props) {
+        GunDriveCogBlockEntity.initLookup();                                // и для приводов с выходом валом
         return new GunDriveCogBlock(props);
     }
 
