@@ -34,7 +34,7 @@ public final class BathConfig {
                 .defineInRange("sessionSeconds", 60, 5, 600);
         BUFF_DURATION_TICKS = b.comment("Base buff duration in ticks. 48000 = 40 minutes, the same as Hero of the Village after a raid.")
                 .defineInRange("buffDurationTicks", 48000, 200, 1_000_000);
-        GRAY_DURATION_MULTIPLIER = b.comment("Duration multiplier for baths heated 'gray' (smoke vented through a smoke vent).")
+        GRAY_DURATION_MULTIPLIER = b.comment("Duration multiplier for baths heated 'gray' (the stove has no chimney of its own, but there is one in the ceiling).")
                 .defineInRange("grayDurationMultiplier", 1.5, 1.0, 10.0);
         BLACK_BONUS_POINTS = b.comment("Quality points a bath heated 'black' adds towards the steam level.")
                 .defineInRange("blackBonusPoints", 1, 0, 6);

@@ -17,6 +17,17 @@ public final class ModTags {
     /** Wool and similar insulation keeps heat in. */
     public static final TagKey<Block> BATH_INSULATION = TagKey.create(Registries.BLOCK, Bathhouse.id("bath_insulation"));
 
+    private static volatile int epoch;
+
     private ModTags() {
+    }
+
+    /** Changes whenever tags are (re)loaded: whatever was remembered about them before is out of date then. */
+    public static int epoch() {
+        return epoch;
+    }
+
+    public static void onTagsLoaded() {
+        epoch = epoch + 1;
     }
 }

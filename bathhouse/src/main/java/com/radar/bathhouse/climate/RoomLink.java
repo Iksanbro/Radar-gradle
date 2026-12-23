@@ -1,0 +1,76 @@
+package com.radar.bathhouse.climate;
+
+import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The tie between a heat source and the gauge of its room: how warm the room is, and what the source has given off
+ * since the gauge last collected it.
+ */
+public final class RoomLink {
+    /** Ticks without a word from the gauge after which the source heats the street. */
+    private static final int TIMEOUT = 60;
+
+    @Nullable
+    private BlockPos gauge;
+    private boolean enclosed;
+    private long time = Long.MIN_VALUE / 2;
+    private double roomTemperature;
+    private double heat;
+    private double vapour;
+    private double smoke;
+
+    /**
+     * A gauge reports for the source. First come, first served — but a closed room takes the source over from a gauge
+     * that hangs in the open, such as one left behind by a demolished bath.
+     */
+    public void accept(BlockPos gauge, double roomTemperature, boolean enclosed, long gameTime) {
+        if (!gauge.equals(this.gauge)) {
+            if (isActive(gameTime) && (this.enclosed || !enclosed)) {
+                return;
+            }
+            this.gauge = gauge.immutable();
+        }
+        this.enclosed = enclosed;
+        this.roomTemperature = roomTemperature;
+        this.time = gameTime;
+    }
+
+    public boolean isActive(long gameTime) {
+        return gauge != null && gameTime - time <= TIMEOUT;
+    }
+
+    public boolean serves(BlockPos gauge) {
+        return gauge.equals(this.gauge);
+    }
+
+    public double roomTemperature() {
+        return roomTemperature;
+    }
+
+    /** Heat in kJ, vapour in g, smoke in percent of a small room. */
+    public void give(double heat, double vapour, double smoke) {
+        this.heat += heat;
+        this.vapour += vapour;
+        this.smoke += smoke;
+    }
+
+    public double heat() {
+        return heat;
+    }
+
+    public double vapour() {
+        return vapour;
+    }
+
+    public double smoke() {
+        return smoke;
+    }
+
+    /** The gauge has collected the output, or there is no room to give it to. */
+    public void clear() {
+        heat = 0.0;
+        vapour = 0.0;
+        smoke = 0.0;
+    }
+}

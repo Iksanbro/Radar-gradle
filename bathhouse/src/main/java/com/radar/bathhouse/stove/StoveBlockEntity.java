@@ -1,8 +1,9 @@
 package com.radar.bathhouse.stove;
 
 import com.radar.bathhouse.BathConfig;
-import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.HeatSource;
+import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.session.BathSessionTracker;
@@ -11,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -22,12 +24,10 @@ import net.minecraft.util.StringUtil;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * core (firebox + chamber + stones + cladding) and hands heat, steam and smoke to the room's gauge.
  */
 public class StoveBlockEntity extends BlockEntity implements HeatSource {
-    public static final int FUEL_EFFICIENCY = 4;
+    public static final int FUEL_EFFICIENCY = FuelBin.EFFICIENCY;
     public static final int MAX_FUEL = 24000;
     /** Fuel ticks that leave one portion of ash in the ash pit. */
     public static final int ASH_INTERVAL = 2400;
@@ -46,74 +46,35 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     /** Draft without an ash pit (or with a full one) — and with the damper shut while burning. */
     public static final double POOR_DRAFT = 0.6;
     public static final double SMOKE_RATE = 2.0;
-    /** Core cooling per gram of water evaporated, kJ. */
+    /** Core cooling per gram of water thrown on the stones, kJ. */
     public static final double LATENT_HEAT = 0.6;
-    private static final double BOILER_STEAM = 8.0;
-    private static final double BOILER_DRAW = 5.0;
-    private static final int LINK_TIMEOUT = 60;
+    /** A boiler steams the harder the hotter the stove is: grams per second for every degree above boiling. */
+    private static final double BOILING = 100.0;
+    private static final double BOILER_STEAM_PER_DEGREE = 0.25;
+    private static final double BOILER_MAX_STEAM = 14.0;
+    /** Heat the steam carries away from the boiler, kJ/g: most of the fire goes into steam, not into the room. */
+    private static final double BOILER_LATENT_HEAT = 1.7;
+    /** Grams of steam per millibucket of boiler water. */
+    private static final double GRAMS_PER_MB = 2.0;
+    /** The stove is written to disk again after it has changed this much, not every second. */
+    private static final double SAVED_CORE_TOLERANCE = 5.0;
+    private static final int SAVED_FUEL_TOLERANCE = 600;
 
+    private final int phase;
+    private final FuelBin fuel = new FuelBin(MAX_FUEL, this::setChanged);
+    private final RoomLink link = new RoomLink();
+    private final Ambient ambient = new Ambient();
     private double core = Double.NaN;
-    private int fuel;
     private int ashProgress;
     private boolean running;
+    private double savedCore = Double.NaN;
+    private int savedFuel;
     @Nullable
     private StoveStructure.Assembly assembly;
 
-    @Nullable
-    private BlockPos gauge;
-    private long linkTime = Long.MIN_VALUE / 2;
-    private double roomTemperature;
-    private double pendingHeat;
-    private double pendingVapour;
-    private double pendingSmoke;
-    private double drying;
-
-    private final IItemHandler fuelHandler = new IItemHandler() {
-        @Override
-        public int getSlots() {
-            return 1;
-        }
-
-        @Override
-        public ItemStack getStackInSlot(int slot) {
-            return ItemStack.EMPTY;
-        }
-
-        @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            int burn = burnTicks(stack);
-            if (burn <= 0 || stack.hasCraftingRemainingItem()) {
-                return stack;
-            }
-            int fits = Math.min(stack.getCount(), (MAX_FUEL - fuel) / burn);
-            if (fits <= 0) {
-                return stack;
-            }
-            if (!simulate) {
-                fuel += fits * burn;
-                setChanged();
-            }
-            return stack.copyWithCount(stack.getCount() - fits);
-        }
-
-        @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return ItemStack.EMPTY;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return 64;
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return burnTicks(stack) > 0;
-        }
-    };
-
     public StoveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOVE.get(), pos, state);
+        this.phase = Math.floorMod(pos.hashCode(), 20);
     }
 
     public FireboxType firebox() {
@@ -128,39 +89,36 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, StoveBlockEntity stove) {
-        stove.tickFuel(1);
-        if ((level.getGameTime() + Math.floorMod(pos.hashCode(), 20)) % 20 == 0) {
-            stove.step(1.0);
+        if ((level.getGameTime() + stove.phase) % 20 == 0) {
+            stove.advanceSecond();
         }
     }
 
-    /** One second at once (game tests). */
+    /** Everything happens once a second: the fire, the heat, the smoke. */
     public void advanceSecond() {
-        tickFuel(20);
-        step(1.0);
+        if (level != null) {
+            refresh();
+            burnFuel(20);
+            step(1.0);
+        }
     }
 
     private boolean burning() {
-        return firebox().burnsFuel() && fuel > 0;
+        return firebox().burnsFuel() && !fuel.isEmpty();
     }
 
-    private void tickFuel(int ticks) {
-        if (!burning() || level == null) {
+    private void burnFuel(int ticks) {
+        if (!burning()) {
             return;
         }
         boolean throttled = !Double.isNaN(core) && core >= firebox().maxCore();
-        int use = Math.min(fuel, throttled ? Math.max(1, ticks / 4) : ticks);
-        fuel -= use;
-        ashProgress += use;
+        ashProgress += fuel.burn(throttled ? ticks / 4 : ticks);
         if (ashProgress >= ASH_INTERVAL) {
             ashProgress -= ASH_INTERVAL;
-            StovePartBlockEntity ashPit = part(assembly() == null ? null : assembly().ashPit());
+            StovePartBlockEntity ashPit = part(assembly().ashPit());
             if (ashPit != null) {
                 ashPit.addAsh();
             }
-        }
-        if (fuel == 0) {
-            setChanged();
         }
     }
 
@@ -196,16 +154,12 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     }
 
     private void step(double seconds) {
-        if (level == null) {
-            return;
-        }
-        assembly = StoveStructure.assemble(level, worldPosition);
-        StoveStructure.Assembly asm = assembly;
+        StoveStructure.Assembly asm = assembly();
         FireboxType type = firebox();
         double dt = seconds * BathConfig.SIMULATION_SPEED.get();
         boolean linked = isLinked();
-        double ambient = Climate.ambientTemperature(level, worldPosition);
-        double environment = linked ? roomTemperature : ambient;
+        double outside = ambient.temperature(level, worldPosition);
+        double environment = linked ? link.roomTemperature() : outside;
         if (Double.isNaN(core)) {
             core = environment;
         }
@@ -223,86 +177,80 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
 
         double toRoom = transfer() * (core - environment);
-        double flueLoss = !burning && type.burnsFuel() && asm.chimney() && asm.damperOpen() ? 0.02 * (core - ambient) : 0.0;
-
-        double steam = 0.0;
-        double boilerDraw = 0.0;
-        StovePartBlockEntity chamber = part(asm.chamberPos());
-        if (asm.chamber() == ChamberType.BOILER && chamber != null && chamber.water() != null) {
-            int need = (int) Math.ceil(BOILER_STEAM / 2.0 * dt);
-            boolean boiling = core >= 105.0 && chamber.waterAmount() >= need;
-            if (boiling) {
-                chamber.water().drain(need, IFluidHandler.FluidAction.EXECUTE);
-                steam = BOILER_STEAM * dt;
-                boilerDraw = BOILER_DRAW;
-            }
-            chamber.setActive(boiling);
-        }
-
-        core += (power - toRoom - flueLoss - boilerDraw) * dt / mass();
+        double flueLoss = !burning && type.burnsFuel() && asm.chimney() && asm.damperOpen() ? 0.02 * (core - outside) : 0.0;
+        double steam = asm.chamber() == ChamberType.BOILER ? boil(part(asm.chamberPos()), dt) : 0.0;
+        core += ((power - toRoom - flueLoss) * dt - steam * BOILER_LATENT_HEAT) / mass();
 
         for (BlockPos tankPos : asm.tanks()) {
             StovePartBlockEntity tank = part(tankPos);
             if (tank != null) {
-                tank.heatWater(burning && core > 150.0, ambient, dt);
+                tank.heatWater(burning && core > 150.0, outside, dt);
             }
         }
 
-        boolean backdraft = burning && asm.damper() != null && !asm.damperOpen();
         if (linked) {
-            pendingHeat += toRoom * dt;
-            pendingVapour += steam;
-            if (burning && (!asm.chimney() || backdraft)) {
-                pendingSmoke += SMOKE_RATE * (draft < 1.0 ? 1.5 : 1.0) * dt;
-            }
+            boolean backdraft = burning && asm.damper() != null && !asm.damperOpen();
+            boolean smoky = burning && (!asm.chimney() || backdraft);
+            link.give(toRoom * dt, steam, smoky ? SMOKE_RATE * (draft < 1.0 ? 1.5 : 1.0) * dt : 0.0);
         } else {
-            pendingHeat = 0.0;
-            pendingVapour = 0.0;
-            pendingSmoke = 0.0;
+            link.clear();
         }
-        drying = burning ? type.drying() : 0.0;
 
         running = type.burnsFuel() ? burning : power > 0.0;
         BlockState state = getBlockState();
         if (state.getValue(FireboxBlock.LIT) != running) {
             level.setBlock(worldPosition, state.setValue(FireboxBlock.LIT, running), Block.UPDATE_ALL);
         }
+        saveIfChanged();
+    }
+
+    /** Turns boiler water into steam; returns grams. */
+    private double boil(@Nullable StovePartBlockEntity boiler, double dt) {
+        if (boiler == null) {
+            return 0.0;
+        }
+        double rate = Mth.clamp((core - BOILING) * BOILER_STEAM_PER_DEGREE, 0.0, BOILER_MAX_STEAM);
+        boolean boiling = rate > 0.0 && boiler.boilOff(rate * dt / GRAMS_PER_MB);
+        boiler.setActive(boiling);
+        return boiling ? rate * dt : 0.0;
+    }
+
+    /** Marks the chunk for saving only now and then: a stove at work changes a little every second. */
+    private void saveIfChanged() {
+        boolean burntOut = fuel.isEmpty() && savedFuel > 0;
+        if (Math.abs(core - savedCore) < SAVED_CORE_TOLERANCE && savedFuel - fuel.ticks() < SAVED_FUEL_TOLERANCE && !burntOut) {
+            return;
+        }
+        savedCore = core;
+        savedFuel = fuel.ticks();
         setChanged();
     }
 
     // ------------------------------------------------------------------------------------------- HeatSource
 
     @Override
-    public void link(BlockPos gaugePos, double roomTemperature, long gameTime) {
-        if (gauge != null && !gauge.equals(gaugePos) && isLinked()) {
-            return;
-        }
-        this.gauge = gaugePos.immutable();
-        this.roomTemperature = roomTemperature;
-        this.linkTime = gameTime;
+    public RoomLink link() {
+        return link;
     }
 
     public boolean isLinked() {
-        return level != null && gauge != null && level.getGameTime() - linkTime <= LINK_TIMEOUT;
+        return level != null && link.isActive(level.getGameTime());
     }
 
     @Override
-    public Output drainOutput(BlockPos gaugePos) {
-        if (gauge == null || !gauge.equals(gaugePos)) {
-            return Output.NONE;
+    public double drying() {
+        return burning() ? firebox().drying() : 0.0;
+    }
+
+    @Override
+    public void refresh() {
+        if (level != null) {
+            assembly = StoveStructure.assemble(level, worldPosition);
         }
-        Output out = new Output(pendingHeat, pendingVapour, pendingSmoke, drying);
-        pendingHeat = 0.0;
-        pendingVapour = 0.0;
-        pendingSmoke = 0.0;
-        return out;
     }
 
     @Override
     public SourceInfo info() {
-        if (level != null) {
-            assembly = StoveStructure.assemble(level, worldPosition); // parts may have changed since the last step
-        }
         StoveStructure.Assembly asm = assembly();
         StovePartBlockEntity chamber = part(asm.chamberPos());
         int stones = chamber == null ? 0 : chamber.stoneCount();
@@ -314,47 +262,32 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
 
     // ------------------------------------------------------------------------------------------- interaction
 
-    private static int burnTicks(ItemStack stack) {
-        return stack.isEmpty() ? 0 : stack.getBurnTime(RecipeType.SMELTING) * FUEL_EFFICIENCY;
-    }
-
     /** Loads fuel; directly through the door (not through a fuel tunnel) a puff of smoke enters the room. */
     public void addFuel(ItemStack stack, Player player, InteractionHand hand, boolean viaTunnel) {
-        int burn = burnTicks(stack);
-        if (burn <= 0 || level == null || !firebox().burnsFuel()) {
+        if (level == null || !firebox().burnsFuel() || FuelBin.burnTicks(stack) <= 0) {
             return;
         }
-        int fits = (MAX_FUEL - fuel) / burn;
-        if (fits <= 0) {
+        boolean wasCold = fuel.isEmpty();
+        if (fuel.load(stack, player, hand) == 0) {
             player.displayClientMessage(Component.translatable("bathhouse.appliance.fuel_full").withStyle(ChatFormatting.YELLOW), true);
             return;
         }
-        int count = player.isShiftKeyDown() && !stack.hasCraftingRemainingItem() ? Math.min(fits, stack.getCount()) : 1;
-        boolean wasCold = fuel <= 0;
-        fuel += burn * count;
-        if (!player.getAbilities().instabuild) {
-            ItemStack remainder = stack.getCraftingRemainingItem();
-            stack.shrink(count);
-            if (!remainder.isEmpty()) {
-                if (stack.isEmpty()) {
-                    player.setItemInHand(hand, remainder);
-                } else if (!player.addItem(remainder)) {
-                    player.drop(remainder, false);
-                }
-            }
-        }
         if (!viaTunnel && isLinked()) {
-            pendingSmoke += 1.5;
+            link.give(0.0, 0.0, 1.5);
         }
         level.playSound(null, worldPosition, wasCold ? SoundEvents.FIRECHARGE_USE : SoundEvents.WOOD_PLACE, SoundSource.BLOCKS,
                 0.7F, 0.9F + level.random.nextFloat() * 0.2F);
-        setChanged();
         player.displayClientMessage(statusLine(), true);
+    }
+
+    /** The stove is taken down: charcoal is all that is left of its fuel. */
+    public void dropContents(Level level, BlockPos pos) {
+        fuel.drop(level, pos);
     }
 
     /** Temperature of the stones of this stove's heater. */
     public double stoneTemperature() {
-        double environment = isLinked() ? roomTemperature : (level == null ? 15.0 : Climate.ambientTemperature(level, worldPosition));
+        double environment = isLinked() ? link.roomTemperature() : level == null ? 15.0 : ambient.temperature(level, worldPosition);
         double c = Double.isNaN(core) ? environment : core;
         return environment + assembly().chamber().stoneHeat() * (c - environment);
     }
@@ -370,7 +303,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             return false;
         }
         if (Double.isNaN(core)) {
-            core = Climate.ambientTemperature(level, worldPosition);
+            core = ambient.temperature(level, worldPosition);
         }
         double stones = stoneTemperature();
         double efficiency = Mth.clamp((stones - 100.0) / 150.0 + (hot ? 0.25 : 0.0), 0.0, 1.0);
@@ -388,7 +321,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         double steam = grams * efficiency;
         core -= steam * LATENT_HEAT * (hot ? 0.6 : 1.0) / mass();
         if (isLinked()) {
-            pendingVapour += steam;
+            link.give(0.0, steam, 0.0);
         }
         if (player instanceof ServerPlayer serverPlayer) {
             BathSessionTracker.recordThrow(serverPlayer, efficiency >= 0.95);
@@ -406,6 +339,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     }
 
     public Component statusLine() {
+        refresh();
         StoveStructure.Assembly asm = assembly();
         FireboxType type = firebox();
         MutableComponent line = Component.translatable(type.translationKey()).withStyle(ChatFormatting.GOLD);
@@ -417,8 +351,8 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         line.append(Component.translatable("bathhouse.appliance.core", Math.round(Double.isNaN(core) ? 0 : core)));
         sep(line);
         if (type.burnsFuel()) {
-            line.append(fuel > 0
-                    ? Component.translatable("bathhouse.appliance.fuel", StringUtil.formatTickDuration(fuel, 20f))
+            line.append(!fuel.isEmpty()
+                    ? Component.translatable("bathhouse.appliance.fuel", StringUtil.formatTickDuration(fuel.ticks(), 20f))
                     : Component.translatable("bathhouse.appliance.no_fuel").withStyle(ChatFormatting.RED));
             sep(line);
             StovePartBlockEntity ashPit = part(asm.ashPit());
@@ -466,11 +400,11 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     }
 
     public int fuel() {
-        return fuel;
+        return fuel.ticks();
     }
 
-    public void setFuel(int fuel) {
-        this.fuel = Mth.clamp(fuel, 0, MAX_FUEL);
+    public void setFuel(int ticks) {
+        fuel.set(ticks);
         setChanged();
     }
 
@@ -480,7 +414,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
 
     @Nullable
     public IItemHandler fuelHandler() {
-        return firebox().burnsFuel() ? fuelHandler : null;
+        return firebox().burnsFuel() ? fuel : null;
     }
 
     @Override
@@ -489,15 +423,16 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (!Double.isNaN(core)) {
             tag.putDouble("Core", core);
         }
-        tag.putInt("Fuel", fuel);
+        tag.putInt("Fuel", fuel.ticks());
         tag.putInt("AshProgress", ashProgress);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        core = tag.contains("Core") ? tag.getDouble("Core") : Double.NaN;
-        fuel = Mth.clamp(tag.getInt("Fuel"), 0, MAX_FUEL);
-        ashProgress = tag.getInt("AshProgress");
+        double savedCore = tag.contains("Core", Tag.TAG_DOUBLE) ? tag.getDouble("Core") : Double.NaN;
+        core = Double.isFinite(savedCore) ? Mth.clamp(savedCore, -50.0, 1000.0) : Double.NaN;
+        fuel.set(tag.getInt("Fuel"));
+        ashProgress = Mth.clamp(tag.getInt("AshProgress"), 0, ASH_INTERVAL);
     }
 }

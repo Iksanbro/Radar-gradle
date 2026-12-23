@@ -1,18 +1,24 @@
 package com.radar.bathhouse.event;
 
 import com.radar.bathhouse.Bathhouse;
+import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.plunge.PlungeRegistry;
 import com.radar.bathhouse.registry.ModEffects;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.neoforged.neoforge.common.Tags;
+import com.radar.bathhouse.registry.ModTags;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.session.PlungeTracker;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -53,6 +59,29 @@ public final class GameEvents {
         int now = event.getServer().getTickCount();
         if (now % 200 == 0) {
             BathSessionTracker.cleanup(now);
+            PlungeTracker.cleanup(now);
+        }
+    }
+
+    /**
+     * Sneaking with something in hand normally bypasses the clicked block. Stoves and heaters want that click: it loads
+     * the whole stack at once, and with an empty hand it takes a stone out.
+     */
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (!player.isSecondaryUseActive() || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof TakesItems block)) {
+            return;
+        }
+        if (event.getUseBlock().isDefault() && block.takesWhileSneaking(player.getItemInHand(block.usefulHand(player, event.getHand())))) {
+            event.setUseBlock(TriState.TRUE);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTagsUpdated(TagsUpdatedEvent event) {
+        if (event.shouldUpdateStaticData()) {
+            ModTags.onTagsLoaded();
         }
     }
 

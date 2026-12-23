@@ -1,8 +1,7 @@
 package com.radar.bathhouse.plunge;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import java.util.ArrayDeque;
-import java.util.EnumMap;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -11,9 +10,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -21,6 +22,8 @@ import net.minecraft.world.phys.AABB;
  * plunge walls (and stoves, chillers, the thermometer itself). The top stays open.
  */
 public final class PlungeScanner {
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     private PlungeScanner() {
     }
 
@@ -50,7 +53,7 @@ public final class PlungeScanner {
     public static boolean isInterior(BlockState state) {
         Block block = state.getBlock();
         return state.isAir() || block instanceof SawdustBlock || block instanceof PlungeBenchBlock
-                || (state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty());
+                || (state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty());
     }
 
     public static boolean isMedium(BlockState state) {
@@ -58,34 +61,44 @@ public final class PlungeScanner {
     }
 
     private static PlungeScan flood(Level level, int rimY, BlockPos start, int maxVolume) {
-        LongOpenHashSet interior = new LongOpenHashSet();
-        EnumMap<PlungeMaterial, Integer> faces = new EnumMap<>(PlungeMaterial.class);
-        Map<BlockPos, Integer> stoves = new HashMap<>();
-        Set<BlockPos> chillers = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        LongOpenHashSet interior = new LongOpenHashSet(16);
+        long[] cells = new long[16]; // the queue of the fill; in the end, everything inside the basin
+        int size = 0;
+        int[] faces = new int[PlungeMaterial.values().length];
+        Map<BlockPos, Integer> stoves = new HashMap<>(2);
+        Set<BlockPos> chillers = new HashSet<>(2);
         interior.add(start.asLong());
-        queue.add(start);
+        cells[size++] = start.asLong();
         int minX = start.getX(), minY = start.getY(), minZ = start.getZ();
         int maxX = minX, maxY = minY, maxZ = minZ;
+        LevelChunk chunk = null;
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
 
-        while (!queue.isEmpty()) {
-            BlockPos current = queue.poll();
-            for (Direction dir : Direction.values()) {
-                BlockPos next = current.relative(dir);
-                if (next.getY() > rimY || interior.contains(next.asLong())) {
+        for (int head = 0; head < size; head++) {
+            long current = cells[head];
+            for (Direction dir : DIRECTIONS) {
+                long key = BlockPos.offset(current, dir);
+                if (BlockPos.getY(key) > rimY || interior.contains(key)) {
                     continue;
                 }
-                if (!level.isLoaded(next)) {
-                    return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"));
+                next.set(key);
+                if (chunk == null || chunk.getPos().x != next.getX() >> 4 || chunk.getPos().z != next.getZ() >> 4) {
+                    chunk = level.getChunkSource().getChunkNow(next.getX() >> 4, next.getZ() >> 4);
+                    if (chunk == null) {
+                        return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"));
+                    }
                 }
-                BlockState state = level.getBlockState(next);
+                BlockState state = chunk.getBlockState(next);
                 Block block = state.getBlock();
                 if (isInterior(state)) {
-                    interior.add(next.asLong());
-                    if (interior.size() > maxVolume) {
+                    if (size >= maxVolume) {
                         return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.too_big", maxVolume));
                     }
-                    queue.add(next);
+                    interior.add(key);
+                    if (size == cells.length) {
+                        cells = Arrays.copyOf(cells, size * 2);
+                    }
+                    cells[size++] = key;
                     minX = Math.min(minX, next.getX());
                     minY = Math.min(minY, next.getY());
                     minZ = Math.min(minZ, next.getZ());
@@ -93,9 +106,9 @@ public final class PlungeScanner {
                     maxY = Math.max(maxY, next.getY());
                     maxZ = Math.max(maxZ, next.getZ());
                 } else if (block instanceof PlungeWallBlock wall) {
-                    faces.merge(wall.material(), 1, Integer::sum);
+                    faces[wall.material().ordinal()]++;
                 } else if (block instanceof PlungeThermometerBlock) {
-                    faces.merge(PlungeMaterial.WOOD, 1, Integer::sum);
+                    faces[PlungeMaterial.WOOD.ordinal()]++;
                 } else if (block instanceof PlungeStoveBlock) {
                     stoves.merge(next.immutable(), 1, Integer::sum);
                 } else if (block instanceof PlungeChillerBlock) {
@@ -111,10 +124,8 @@ public final class PlungeScanner {
         int sawdust = 0;
         int benches = 0;
         int surface = 0;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (long packed : interior) {
-            cursor.set(packed);
-            BlockState state = level.getBlockState(cursor);
+        for (int i = 0; i < size; i++) {
+            BlockState state = level.getBlockState(next.set(cells[i]));
             if (state.getBlock() instanceof PlungeBenchBlock) {
                 benches++;
             }
@@ -126,7 +137,7 @@ public final class PlungeScanner {
             } else {
                 water++;
             }
-            if (!isMedium(level.getBlockState(cursor.above()))) {
+            if (!isMedium(level.getBlockState(next.move(Direction.UP)))) {
                 surface++;
             }
         }

@@ -1,7 +1,6 @@
 package com.radar.bathhouse.plunge;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -25,30 +24,46 @@ public final class PlungeScan {
     private final int water;
     private final int sawdust;
     private final int benches;
-    private final int surface;
-    private final EnumMap<PlungeMaterial, Integer> faces;
     private final Map<BlockPos, Integer> stoves;
     private final Set<BlockPos> chillers;
     @Nullable
     private final AABB bounds;
+    private final int wallFaces;
+    private final double insulatedFraction;
+    private final double conductance;
 
+    /**
+     * @param surface number of water or shavings blocks open to the air above
+     * @param faces   number of wall faces by {@link PlungeMaterial} ordinal
+     */
     PlungeScan(boolean valid, @Nullable Component problem, LongSet interior, int water, int sawdust, int benches, int surface,
-               EnumMap<PlungeMaterial, Integer> faces, Map<BlockPos, Integer> stoves, Set<BlockPos> chillers, @Nullable AABB bounds) {
+               int[] faces, Map<BlockPos, Integer> stoves, Set<BlockPos> chillers, @Nullable AABB bounds) {
         this.valid = valid;
         this.problem = problem;
         this.interior = interior;
         this.water = water;
         this.sawdust = sawdust;
         this.benches = benches;
-        this.surface = surface;
-        this.faces = faces;
         this.stoves = stoves;
         this.chillers = chillers;
         this.bounds = bounds;
+
+        int total = 0;
+        int insulated = 0;
+        double ua = surface * (sawdust > 0 ? SAWDUST_SURFACE_LOSS : WATER_SURFACE_LOSS);
+        for (PlungeMaterial material : PlungeMaterial.values()) {
+            int count = faces[material.ordinal()];
+            total += count;
+            insulated += material.insulated() ? count : 0;
+            ua += material.conductance() * count;
+        }
+        this.wallFaces = total;
+        this.insulatedFraction = total == 0 ? 0.0 : (double) insulated / total;
+        this.conductance = ua;
     }
 
     static PlungeScan invalid(Component problem) {
-        return new PlungeScan(false, problem, LongSet.of(), 0, 0, 0, 0, new EnumMap<>(PlungeMaterial.class), Map.of(), Set.of(), null);
+        return new PlungeScan(false, problem, LongSet.of(), 0, 0, 0, 0, new int[PlungeMaterial.values().length], Map.of(), Set.of(), null);
     }
 
     public boolean valid() {
@@ -95,36 +110,20 @@ public final class PlungeScan {
     }
 
     public int wallFaces() {
-        int total = 0;
-        for (int count : faces.values()) {
-            total += count;
-        }
-        return total;
+        return wallFaces;
     }
 
     /** Share of wooden and composite walls, 0..1. */
     public double insulatedFraction() {
-        int total = wallFaces();
-        if (total == 0) {
-            return 0.0;
-        }
-        int insulated = 0;
-        for (Map.Entry<PlungeMaterial, Integer> e : faces.entrySet()) {
-            if (e.getKey().insulated()) {
-                insulated += e.getValue();
-            }
-        }
-        return (double) insulated / total;
+        return insulatedFraction;
     }
 
+    /** Heat loss to the outside, kW/°C. */
     public double conductance() {
-        double ua = 0.0;
-        for (Map.Entry<PlungeMaterial, Integer> e : faces.entrySet()) {
-            ua += e.getKey().conductance() * e.getValue();
-        }
-        return ua + surface * (sawdust > 0 ? SAWDUST_SURFACE_LOSS : WATER_SURFACE_LOSS);
+        return conductance;
     }
 
+    /** Heat capacity of what is in the basin, kJ/°C. */
     public double capacity() {
         return Math.max(1.0, water * WATER_CAPACITY + sawdust * SAWDUST_CAPACITY);
     }

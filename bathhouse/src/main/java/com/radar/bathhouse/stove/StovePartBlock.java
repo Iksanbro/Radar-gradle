@@ -3,6 +3,7 @@ package com.radar.bathhouse.stove;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.item.WaterPortions;
 import java.util.List;
@@ -25,7 +26,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -44,10 +44,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
 /** Every stove part except the firebox and the chimney. */
-public class StovePartBlock extends BaseEntityBlock {
+public class StovePartBlock extends BaseEntityBlock implements TakesItems {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     /** Heaters: has stones. Ash pit: full. Boiler: boiling. Water tank: hot. Damper: open. */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
@@ -118,8 +119,30 @@ public class StovePartBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
+    public boolean takes(ItemStack stack) {
+        if (type.chamber().hasStones()) {
+            return StoneQuality.of(stack) > 0 || WaterPortions.grams(stack) > 0;
+        }
+        return switch (type) {
+            case FUEL_TUNNEL -> FuelBin.burnTicks(stack) > 0;
+            case WATER_TANK -> stack.getItem() instanceof LadleItem && LadleItem.water(stack) < LadleItem.CAPACITY
+                    || FluidUtil.getFluidHandler(stack).isPresent();
+            case BOILER -> FluidUtil.getFluidHandler(stack).isPresent();
+            default -> false;
+        };
+    }
+
+    /** Sneaking loads all stones or fuel at once; sneaking with an empty hand takes a stone out. */
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return type.chamber().hasStones() ? stack.isEmpty() || takes(stack) : type == StovePartType.FUEL_TUNNEL && takes(stack);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack clicked, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand clickedHand, BlockHitResult hit) {
+        InteractionHand hand = usefulHand(player, clickedHand);
+        ItemStack stack = player.getItemInHand(hand);
         boolean client = level.isClientSide;
         StovePartBlockEntity part = level.getBlockEntity(pos) instanceof StovePartBlockEntity be ? be : null;
 
@@ -156,7 +179,7 @@ public class StovePartBlock extends BaseEntityBlock {
                     player.displayClientMessage(Component.translatable("bathhouse.stove.tank_empty").withStyle(ChatFormatting.YELLOW), true);
                 } else {
                     boolean hot = part.hotWater() && (LadleItem.water(stack) == 0 || LadleItem.isHot(stack));
-                    part.water().drain(portions * LadleItem.MB_PER_PORTION, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                    part.water().drain(portions * LadleItem.MB_PER_PORTION, IFluidHandler.FluidAction.EXECUTE);
                     LadleItem.setWater(stack, LadleItem.water(stack) + portions);
                     LadleItem.setHot(stack, hot);
                     level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.7F, hot ? 0.8F : 1.3F);
@@ -172,7 +195,7 @@ public class StovePartBlock extends BaseEntityBlock {
             return ItemInteractionResult.sidedSuccess(client);
         }
 
-        if (type == StovePartType.FUEL_TUNNEL && stack.getBurnTime(RecipeType.SMELTING) > 0) {
+        if (type == StovePartType.FUEL_TUNNEL && FuelBin.burnTicks(stack) > 0) {
             StoveBlockEntity stove = core(level, pos);
             if (stove != null && stove.firebox().burnsFuel()) {
                 if (!client) {

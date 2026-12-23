@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.radar.bathhouse.block.ChimneyBlock;
+import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -23,7 +24,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -43,7 +43,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /** The core of a multiblock stove. Feed it fuel (or redstone, for the heating element). */
-public class FireboxBlock extends BaseEntityBlock {
+public class FireboxBlock extends BaseEntityBlock implements TakesItems {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final Codec<FireboxType> TYPE_CODEC = StringRepresentable.fromEnum(FireboxType::values);
@@ -107,9 +107,21 @@ public class FireboxBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        if (type.burnsFuel() && stack.getBurnTime(RecipeType.SMELTING) > 0 && level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
+    public boolean takes(ItemStack stack) {
+        return type.burnsFuel() && FuelBin.burnTicks(stack) > 0;
+    }
+
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return takes(stack);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack clicked, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand clickedHand, BlockHitResult hit) {
+        InteractionHand hand = usefulHand(player, clickedHand);
+        ItemStack stack = player.getItemInHand(hand);
+        if (takes(stack) && level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
             if (!level.isClientSide) {
                 stove.addFuel(stack, player, hand, false);
             }
@@ -124,6 +136,14 @@ public class FireboxBlock extends BaseEntityBlock {
             player.displayClientMessage(stove.statusLine(), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
+            stove.dropContents(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

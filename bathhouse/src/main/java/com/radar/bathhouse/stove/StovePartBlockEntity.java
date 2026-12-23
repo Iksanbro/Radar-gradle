@@ -1,7 +1,9 @@
 package com.radar.bathhouse.stove;
 
+import com.radar.bathhouse.block.WaterTank;
 import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.registry.ModTags;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.Item;
@@ -21,8 +24,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.jetbrains.annotations.Nullable;
 
 /** Contents of a stove part: heater stones, boiler or tank water, ash. The firebox drives the rest. */
@@ -31,21 +32,22 @@ public class StovePartBlockEntity extends BlockEntity {
     /** Water this hot (°C) or more counts as hot water for the ladle. */
     public static final double HOT_WATER = 70.0;
 
+    /** A tank is written to disk again after its temperature has changed this much, not every second. */
+    private static final double SAVED_TEMPERATURE_TOLERANCE = 2.0;
+
     private final List<Item> stones = new ArrayList<>();
+    private double stoneQuality;
+    private int stoneQualityEpoch = -1;
     @Nullable
-    private final FluidTank water;
+    private final WaterTank water;
     private double waterTemperature = Double.NaN;
+    private double savedWaterTemperature = Double.NaN;
     private int ash;
 
     public StovePartBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STOVE_PART.get(), pos, state);
         int capacity = state.getBlock() instanceof StovePartBlock block ? block.type().waterCapacity() : 0;
-        this.water = capacity <= 0 ? null : new FluidTank(capacity, fluid -> fluid.is(Fluids.WATER)) {
-            @Override
-            protected void onContentsChanged() {
-                setChanged();
-            }
-        };
+        this.water = capacity <= 0 ? null : new WaterTank(capacity, this::setChanged);
     }
 
     public StovePartType type() {
@@ -64,14 +66,15 @@ public class StovePartBlockEntity extends BlockEntity {
 
     /** Average stone quality, 1..3; 0 when empty. */
     public double stoneQuality() {
-        if (stones.isEmpty()) {
-            return 0.0;
+        if (stoneQualityEpoch != ModTags.epoch()) {
+            stoneQualityEpoch = ModTags.epoch();
+            double sum = 0;
+            for (Item stone : stones) {
+                sum += StoneQuality.of(new ItemStack(stone));
+            }
+            stoneQuality = stones.isEmpty() ? 0.0 : sum / stones.size();
         }
-        double sum = 0;
-        for (Item stone : stones) {
-            sum += StoneQuality.of(new ItemStack(stone));
-        }
-        return sum / stones.size();
+        return stoneQuality;
     }
 
     /** Puts up to {@code count} stones from the stack into the heater; returns how many went in. */
@@ -146,8 +149,13 @@ public class StovePartBlockEntity extends BlockEntity {
     // ---------------------------------------------------------------------------------------------- water
 
     @Nullable
-    public FluidTank water() {
+    public WaterTank water() {
         return water;
+    }
+
+    /** Boils away some of the boiler's water; false if it is dry. */
+    public boolean boilOff(double millibuckets) {
+        return water != null && water.boilOff(millibuckets);
     }
 
     public int waterAmount() {
@@ -175,7 +183,10 @@ public class StovePartBlockEntity extends BlockEntity {
         }
         waterTemperature = t;
         setActive(hotWater());
-        setChanged();
+        if (!(Math.abs(t - savedWaterTemperature) < SAVED_TEMPERATURE_TOLERANCE)) {
+            savedWaterTemperature = t;
+            setChanged();
+        }
     }
 
     // ---------------------------------------------------------------------------------------------- state
@@ -189,6 +200,7 @@ public class StovePartBlockEntity extends BlockEntity {
     }
 
     private void changed() {
+        stoneQualityEpoch = -1;
         StovePartType type = type();
         if (type.chamber().hasStones()) {
             setActive(!stones.isEmpty());
@@ -232,16 +244,18 @@ public class StovePartBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         stones.clear();
+        stoneQualityEpoch = -1;
         for (Tag entry : tag.getList("Stones", Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(entry.getAsString());
-            if (id != null && BuiltInRegistries.ITEM.containsKey(id)) {
+            if (id != null && BuiltInRegistries.ITEM.containsKey(id) && stones.size() < stoneCapacity()) {
                 stones.add(BuiltInRegistries.ITEM.get(id));
             }
         }
         if (water != null && tag.contains("Water")) {
             water.readFromNBT(registries, tag.getCompound("Water"));
         }
-        waterTemperature = tag.contains("WaterTemperature") ? tag.getDouble("WaterTemperature") : Double.NaN;
-        ash = tag.getInt("Ash");
+        double temperature = tag.contains("WaterTemperature", Tag.TAG_DOUBLE) ? tag.getDouble("WaterTemperature") : Double.NaN;
+        waterTemperature = Double.isFinite(temperature) ? Mth.clamp(temperature, -50.0, 100.0) : Double.NaN;
+        ash = Mth.clamp(tag.getInt("Ash"), 0, MAX_ASH);
     }
 }

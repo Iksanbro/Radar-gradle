@@ -1,54 +1,78 @@
 package com.radar.bathhouse.plunge;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-/** Working plunges per dimension, so players can be matched to the basin they are sitting in. */
+/**
+ * Working plunges by the chunks they lie in. Every player is matched against them every tick, so for everybody who is
+ * nowhere near a plunge this has to be a single failed lookup.
+ */
 public final class PlungeRegistry {
-    private static final Map<ResourceKey<Level>, Set<BlockPos>> ACTIVE = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Long2ObjectMap<List<PlungeControllerBlockEntity>>> CHUNKS = new HashMap<>();
 
     private PlungeRegistry() {
     }
 
-    public static void register(Level level, BlockPos pos) {
-        ACTIVE.computeIfAbsent(level.dimension(), k -> new HashSet<>()).add(pos.immutable());
+    static void register(PlungeControllerBlockEntity plunge, Level level, AABB basin) {
+        Long2ObjectMap<List<PlungeControllerBlockEntity>> chunks = CHUNKS.computeIfAbsent(level.dimension(), k -> new Long2ObjectOpenHashMap<>());
+        forEachChunk(basin, chunk -> {
+            List<PlungeControllerBlockEntity> plunges = chunks.computeIfAbsent(chunk, k -> new ArrayList<>(1));
+            if (!plunges.contains(plunge)) {
+                plunges.add(plunge);
+            }
+        });
     }
 
-    public static void unregister(Level level, BlockPos pos) {
-        Set<BlockPos> set = ACTIVE.get(level.dimension());
-        if (set != null) {
-            set.remove(pos);
+    static void unregister(PlungeControllerBlockEntity plunge, Level level, AABB basin) {
+        Long2ObjectMap<List<PlungeControllerBlockEntity>> chunks = CHUNKS.get(level.dimension());
+        if (chunks == null) {
+            return;
+        }
+        forEachChunk(basin, chunk -> {
+            List<PlungeControllerBlockEntity> plunges = chunks.get(chunk);
+            if (plunges != null && plunges.remove(plunge) && plunges.isEmpty()) {
+                chunks.remove(chunk);
+            }
+        });
+    }
+
+    private static void forEachChunk(AABB basin, java.util.function.LongConsumer action) {
+        int maxX = SectionPos.blockToSectionCoord((int) basin.maxX - 1);
+        int maxZ = SectionPos.blockToSectionCoord((int) basin.maxZ - 1);
+        for (int x = SectionPos.blockToSectionCoord((int) basin.minX); x <= maxX; x++) {
+            for (int z = SectionPos.blockToSectionCoord((int) basin.minZ); z <= maxZ; z++) {
+                action.accept(ChunkPos.asLong(x, z));
+            }
         }
     }
 
     /** The plunge whose water or shavings the player is in, or null. */
     @Nullable
     public static PlungeControllerBlockEntity find(ServerPlayer player) {
-        Set<BlockPos> set = ACTIVE.get(player.level().dimension());
-        if (set == null || set.isEmpty()) {
-            return null;
-        }
-        for (BlockPos pos : List.copyOf(set)) {
-            if (player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof PlungeControllerBlockEntity plunge) {
-                if (plunge.isInMedium(player)) {
-                    return plunge;
+        Long2ObjectMap<List<PlungeControllerBlockEntity>> chunks = CHUNKS.get(player.level().dimension());
+        List<PlungeControllerBlockEntity> plunges = chunks == null ? null : chunks.get(player.chunkPosition().toLong());
+        if (plunges != null) {
+            for (int i = 0; i < plunges.size(); i++) {
+                if (plunges.get(i).isInMedium(player)) {
+                    return plunges.get(i);
                 }
-            } else {
-                set.remove(pos);
             }
         }
         return null;
     }
 
     public static void clear() {
-        ACTIVE.clear();
+        CHUNKS.clear();
     }
 }

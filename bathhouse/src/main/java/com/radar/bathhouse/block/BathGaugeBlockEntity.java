@@ -1,12 +1,14 @@
 package com.radar.bathhouse.block;
 
 import com.radar.bathhouse.BathConfig;
+import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.BathAssessment;
 import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.HeatSource;
+import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.SmokeVariant;
@@ -17,15 +19,15 @@ import com.radar.bathhouse.session.BathRewards;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.stove.ChamberType;
 import com.radar.bathhouse.stove.StoneQuality;
-import java.util.Collection;
-import java.util.LinkedHashMap;
+import com.radar.bathhouse.stove.StoveBlockEntity;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -42,19 +44,28 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The room controller. Once a second it:
  * <ol>
- *     <li>re-scans the room every other second (flood fill from the gauge),</li>
+ *     <li>re-scans the room (flood fill from the gauge): every other second, or every ten seconds with nobody around,</li>
  *     <li>collects heat, vapour and smoke from the appliances bordering the room,</li>
  *     <li>updates air temperature, absolute humidity and smoke,</li>
  *     <li>classifies the room as one of the {@link BathType}s and its {@link SmokeVariant},</li>
  *     <li>advances the bath session of every player inside.</li>
  * </ol>
+ * Of several gauges in one room one does all that; the others show the same.
  */
 public class BathGaugeBlockEntity extends BlockEntity {
     private static final double BASE_AIR_EXCHANGE = 0.003;
     private static final double BASE_SMOKE_EXCHANGE = 0.002;
     private static final double LEAK_AIR_EXCHANGE = 0.05;
     private static final double LEAK_SMOKE_EXCHANGE = 0.15;
+    private static final int SCAN_INTERVAL = 2;
+    private static final int IDLE_SCAN_INTERVAL = 10;
+    /** With no player this close (blocks) the room is idle: scanned rarely, and no particles. */
+    private static final double WATCHED_DISTANCE = 32.0;
+    /** The climate is written to disk again after it has changed this much, not every second. */
+    private static final double SAVED_TOLERANCE = 1.0;
 
+    private final int phase;
+    private final Ambient ambient = new Ambient();
     private double temperature = Double.NaN;
     private double vapour = Double.NaN;
     private double smoke;
@@ -62,33 +73,43 @@ public class BathGaugeBlockEntity extends BlockEntity {
     @Nullable
     private RoomScan scan;
     private boolean leaky = true;
-    private final Map<BlockPos, SourceInfo> sources = new LinkedHashMap<>();
+    private final List<SourceInfo> sources = new ArrayList<>(2);
     private SmokeVariant variant = SmokeVariant.WHITE;
     private BathAssessment assessment = BathAssessment.NONE;
     private int seconds;
     private int lastSignal = -1;
+    private double savedTemperature = Double.NaN;
+    private double savedVapour = Double.NaN;
+    private double savedSmoke;
 
     public BathGaugeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BATH_GAUGE.get(), pos, state);
+        this.phase = Math.floorMod(pos.hashCode(), 20);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BathGaugeBlockEntity gauge) {
-        if ((level.getGameTime() + Math.floorMod(pos.hashCode(), 20)) % 20 == 0 && level instanceof ServerLevel serverLevel) {
+        if ((level.getGameTime() + gauge.phase) % 20 == 0 && level instanceof ServerLevel serverLevel) {
             gauge.secondTick(serverLevel);
         }
     }
 
     private void secondTick(ServerLevel level) {
-        if (scan == null || seconds % 2 == 0) {
+        boolean watched = level.hasNearbyAlivePlayer(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5,
+                WATCHED_DISTANCE);
+        if (seconds % (watched ? SCAN_INTERVAL : IDLE_SCAN_INTERVAL) == 0) {
             rescan();
         }
         seconds++;
         simulate(1.0);
         reassess();
-        visitPlayers(level);
-        spawnAmbientParticles(level);
+        if (mainGauge() == this) {
+            visitPlayers(level);
+            if (watched) {
+                spawnAmbientParticles(level);
+            }
+        }
         updateBlockState();
-        setChanged();
+        saveIfChanged();
     }
 
     // ----------------------------------------------------------------------------------------------------------
@@ -105,28 +126,48 @@ public class BathGaugeBlockEntity extends BlockEntity {
         } else {
             leaky = true;
         }
-        refreshAppliances();
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source != null) {
+                source.refresh();
+            }
+        }
+        refreshSources();
     }
 
-    private void refreshAppliances() {
+    /** Looks at the sources again: stones, fuel and power change between scans. */
+    private void refreshSources() {
         sources.clear();
-        if (scan == null || level == null) {
-            variant = SmokeVariant.WHITE;
-            return;
-        }
         boolean smoky = false;
-        for (BlockPos pos : scan.sources()) {
-            if (level.getBlockEntity(pos) instanceof HeatSource source) {
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source != null) {
                 SourceInfo info = source.info();
-                sources.put(pos, info);
+                sources.add(info);
                 smoky |= info.smoky();
             }
         }
-        if (!smoky) {
+        if (scan == null || !smoky) {
             variant = SmokeVariant.WHITE;
         } else {
             variant = scan.draftFlues().isEmpty() ? SmokeVariant.BLACK : SmokeVariant.GRAY;
         }
+    }
+
+    private List<BlockPos> sourcePositions() {
+        return scan == null ? List.of() : scan.sources();
+    }
+
+    @Nullable
+    private HeatSource source(BlockPos pos) {
+        return level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HeatSource source ? source : null;
+    }
+
+    /** The gauge that runs this room: this one, unless there is another in the same room that comes first. */
+    public BathGaugeBlockEntity mainGauge() {
+        BlockPos pos = scan == null ? null : scan.mainGauge();
+        return pos == null || pos.equals(worldPosition) || level == null || !level.isLoaded(pos)
+                || !(level.getBlockEntity(pos) instanceof BathGaugeBlockEntity main) ? this : main;
     }
 
     // ----------------------------------------------------------------------------------------------------------
@@ -136,30 +177,42 @@ public class BathGaugeBlockEntity extends BlockEntity {
         if (level == null) {
             return;
         }
+        BathGaugeBlockEntity main = mainGauge();
+        if (main != this) {
+            if (!Double.isNaN(main.temperature)) {
+                temperature = main.temperature;
+                vapour = main.vapour;
+                smoke = main.smoke;
+            }
+            return;
+        }
         double dt = realSeconds * BathConfig.SIMULATION_SPEED.get();
-        double ambient = Climate.ambientTemperature(level, worldPosition);
-        double ambientVapour = Climate.ambientVapour(ambient);
+        double outside = ambient.temperature(level, worldPosition);
+        double outsideVapour = Climate.ambientVapour(outside);
         if (Double.isNaN(temperature)) {
-            temperature = ambient;
+            temperature = outside;
         }
         if (Double.isNaN(vapour)) {
-            vapour = ambientVapour;
+            vapour = outsideVapour;
         }
 
         double heat = 0.0;
         double steam = 0.0;
         double smokeIn = 0.0;
         double drying = 0.0;
-        if (scan != null && !scan.duplicateGauge()) { // only the room's main gauge runs the appliances
-            for (BlockPos pos : scan.sources()) {
-                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HeatSource source) {
-                    source.link(worldPosition, temperature, level.getGameTime());
-                    HeatSource.Output out = source.drainOutput(worldPosition);
-                    heat += out.heat();
-                    steam += out.vapour();
-                    smokeIn += out.smoke();
-                    drying += out.drying();
-                }
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source == null) {
+                continue;
+            }
+            RoomLink link = source.link();
+            link.accept(worldPosition, temperature, !leaky, level.getGameTime());
+            if (link.serves(worldPosition)) {
+                heat += link.heat();
+                steam += link.vapour();
+                smokeIn += link.smoke();
+                drying += source.drying();
+                link.clear();
             }
         }
 
@@ -174,50 +227,62 @@ public class BathGaugeBlockEntity extends BlockEntity {
             smokeExchange += LEAK_SMOKE_EXCHANGE;
         }
 
-        temperature += heat / capacity - Math.min(1.0, conductance * dt / capacity) * (temperature - ambient);
-        vapour += steam / volume - Math.min(1.0, airExchange * dt) * (vapour - ambientVapour);
+        temperature += heat / capacity - Math.min(1.0, conductance * dt / capacity) * (temperature - outside);
+        vapour += steam / volume - Math.min(1.0, airExchange * dt) * (vapour - outsideVapour);
         vapour = Mth.clamp(vapour, 0.0, Climate.saturation(temperature)); // the rest condenses on the walls
         smoke += smokeIn * Climate.REFERENCE_VOLUME / volume - Math.min(1.0, smokeExchange * dt) * smoke;
         smoke = Mth.clamp(smoke, 0.0, 100.0);
     }
 
     public void reassess() {
-        if (level != null && scan != null) {
-            // stones, fuel and power change between scans
-            for (BlockPos pos : List.copyOf(sources.keySet())) {
-                if (level.getBlockEntity(pos) instanceof HeatSource source) {
-                    sources.put(pos, source.info());
-                }
-            }
+        if (level == null) {
+            return;
         }
-        assessment = BathClassifier.assess(scan, leaky, temperature(), humidity(), smoke, variant, sources.values(),
+        refreshSources();
+        assessment = BathClassifier.assess(scan, leaky, temperature(), humidity(), smoke, variant, sources,
                 BathConfig.MIN_ROOM_VOLUME.get(), BathConfig.MAX_ROOM_VOLUME.get());
+    }
+
+    /** Marks the chunk for saving only when the climate has moved: most of the time it hardly does. */
+    private void saveIfChanged() {
+        if (Math.abs(temperature - savedTemperature) < SAVED_TOLERANCE && Math.abs(vapour - savedVapour) < SAVED_TOLERANCE
+                && Math.abs(smoke - savedSmoke) < SAVED_TOLERANCE) {
+            return;
+        }
+        savedTemperature = temperature;
+        savedVapour = vapour;
+        savedSmoke = smoke;
+        setChanged();
     }
 
     // ----------------------------------------------------------------------------------------------------------
     // Players
 
     private void visitPlayers(ServerLevel level) {
-        if (scan == null || scan.bounds() == null) {
+        AABB bounds = scan == null ? null : scan.bounds();
+        if (bounds == null) {
             return;
         }
-        AABB area = scan.bounds().inflate(0.5);
-        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, area)) {
-            if (!player.isSpectator() && isInside(player)) {
+        List<ServerPlayer> players = level.players();
+        for (int i = 0; i < players.size(); i++) {
+            ServerPlayer player = players.get(i);
+            if (player.getX() >= bounds.minX && player.getX() < bounds.maxX && player.getZ() >= bounds.minZ && player.getZ() < bounds.maxZ
+                    && player.isAlive() && !player.isSpectator() && isInside(player)) {
                 BathSessionTracker.visit(player, this);
             }
         }
     }
 
     public boolean isInside(Player player) {
-        return scan != null && (scan.contains(player.blockPosition()) || scan.contains(BlockPos.containing(player.getEyePosition())));
+        return scan != null && (scan.contains(player.getX(), player.getY(), player.getZ())
+                || scan.contains(player.getX(), player.getEyeY(), player.getZ()));
     }
 
     private void spawnAmbientParticles(ServerLevel level) {
         if (scan == null || leaky) {
             return;
         }
-        long[] cells = scan.interiorArray();
+        long[] cells = scan.cells();
         if (cells.length == 0) {
             return;
         }
@@ -293,14 +358,17 @@ public class BathGaugeBlockEntity extends BlockEntity {
 
         player.sendSystemMessage(Component.translatable("bathhouse.report.climate",
                         BathClassifier.fmt(temperature()), BathClassifier.fmt(humidity()), BathClassifier.fmt(smoke),
-                        BathClassifier.fmt(level == null ? 0 : Climate.ambientTemperature(level, worldPosition)))
+                        BathClassifier.fmt(level == null ? 0 : ambient.temperature(level, worldPosition)))
                 .withStyle(ChatFormatting.WHITE));
 
         if (sources.isEmpty()) {
             player.sendSystemMessage(Component.translatable("bathhouse.report.no_appliances").withStyle(ChatFormatting.YELLOW));
         }
-        for (Map.Entry<BlockPos, SourceInfo> entry : sources.entrySet()) {
-            player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(entry.getKey(), entry.getValue())));
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source != null) {
+                player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(source)));
+            }
         }
 
         player.sendSystemMessage(Component.translatable("bathhouse.report.variant",
@@ -337,7 +405,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
                 player.sendSystemMessage(Component.literal("   ✘ ").withStyle(ChatFormatting.RED).append(problem.copy().withStyle(ChatFormatting.GRAY)));
             }
             if (closest != null && BathConfig.FAILED_STEAM_DEBUFFS.get() && BathSessionTracker.isFailedAttempt(assessment, this)) {
-                int parts = Math.max(1, Math.min(3, assessment.problems().size()));
+                int parts = BathRewards.penaltyParts(assessment.problemCount());
                 player.sendSystemMessage(Component.translatable("bathhouse.report.fail_warning",
                         BathConfig.FAILED_STEAM_SECONDS.get(), Component.translatable(closest.translationKey()), parts)
                         .withStyle(ChatFormatting.RED));
@@ -345,7 +413,8 @@ public class BathGaugeBlockEntity extends BlockEntity {
         }
     }
 
-    private Component describe(BlockPos pos, SourceInfo info) {
+    private static Component describe(HeatSource source) {
+        SourceInfo info = source.info();
         if (info.kind() != SourceInfo.Kind.STOVE || info.firebox() == null) {
             String key = info.kind() == SourceInfo.Kind.STEAM_GENERATOR ? "block.bathhouse.steam_generator" : "block.bathhouse.warm_lounger";
             MutableComponent line = Component.translatable(key).withStyle(ChatFormatting.GOLD);
@@ -373,7 +442,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         if (info.cladding() > 0) {
             parts.append(Component.translatable("bathhouse.stove.cladding", info.cladding()).withStyle(ChatFormatting.GRAY)).append(" ");
         }
-        if (level != null && level.getBlockEntity(pos) instanceof com.radar.bathhouse.stove.StoveBlockEntity stove) {
+        if (source instanceof StoveBlockEntity stove) {
             double core = stove.coreTemperature();
             parts.append(Component.translatable("bathhouse.appliance.core", Double.isNaN(core) ? "?" : BathClassifier.fmt(core))
                     .withStyle(ChatFormatting.GRAY));
@@ -396,11 +465,11 @@ public class BathGaugeBlockEntity extends BlockEntity {
 
     /** The bath criteria of the steam level for the given type in this room right now. */
     public List<BathQuality.Criterion> bathCriteria(BathType type) {
-        return scan == null ? List.of() : BathQuality.bathCriteria(type, scan, sources.values());
+        return scan == null ? List.of() : BathQuality.bathCriteria(type, scan, sources);
     }
 
-    public Collection<SourceInfo> sources() {
-        return sources.values();
+    public List<SourceInfo> sources() {
+        return sources;
     }
 
     // ----------------------------------------------------------------------------------------------------------
@@ -463,8 +532,13 @@ public class BathGaugeBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        temperature = tag.contains("Temperature") ? tag.getDouble("Temperature") : Double.NaN;
-        vapour = tag.contains("Vapour") ? tag.getDouble("Vapour") : Double.NaN;
-        smoke = tag.getDouble("Smoke");
+        temperature = load(tag, "Temperature", -50.0, 500.0, Double.NaN);
+        vapour = load(tag, "Vapour", 0.0, 5000.0, Double.NaN);
+        smoke = load(tag, "Smoke", 0.0, 100.0, 0.0);
+    }
+
+    private static double load(CompoundTag tag, String key, double min, double max, double otherwise) {
+        double value = tag.contains(key, Tag.TAG_DOUBLE) ? tag.getDouble(key) : Double.NaN;
+        return Double.isFinite(value) ? Mth.clamp(value, min, max) : otherwise;
     }
 }

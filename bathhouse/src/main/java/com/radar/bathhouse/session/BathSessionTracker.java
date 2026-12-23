@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -40,6 +41,8 @@ public final class BathSessionTracker {
     public static final int RITUAL_MITT_USES = 2;
     /** Water throws on the stones (löyly) for the ember room ritual. */
     public static final int RITUAL_THROWS = 2;
+    /** Brooms and mitts can save this share of the session, no more: a buff takes some steaming, not just swinging. */
+    public static final double TOOL_SHARE = 0.5;
     public static final double OVERHEAT_TEMPERATURE = BathClassifier.DANGER_TEMPERATURE;
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
@@ -64,6 +67,7 @@ public final class BathSessionTracker {
         private int seconds;
         private int idealSeconds;
         private int toolUses;
+        private double toolProgress;
         private int steamThrows;
         private int loungerSeconds;
         private boolean interrupted;
@@ -71,17 +75,25 @@ public final class BathSessionTracker {
         private int failSeconds;
         @Nullable
         private BathType failType;
+        /** Debuff parts the player has already been told about in this wrong bath. */
+        private int toldParts;
 
         private void reset() {
-            failSeconds = 0;
-            failType = null;
+            forgive();
             progress = 0;
             seconds = 0;
             idealSeconds = 0;
             toolUses = 0;
+            toolProgress = 0;
             steamThrows = 0;
             loungerSeconds = 0;
             interrupted = false;
+        }
+
+        private void forgive() {
+            failSeconds = 0;
+            failType = null;
+            toldParts = 0;
         }
 
         @Nullable
@@ -145,7 +157,7 @@ public final class BathSessionTracker {
 
         int required = BathConfig.SESSION_SECONDS.get();
         if (assessment.ready()) {
-            session.failSeconds = 0;
+            session.forgive();
             BathType type = assessment.type();
             session.seconds++;
             if (type.ideal(gauge.temperature(), gauge.humidity())) {
@@ -187,8 +199,7 @@ public final class BathSessionTracker {
     public static boolean isFailedAttempt(BathAssessment assessment, BathGaugeBlockEntity gauge) {
         BathType closest = assessment.closest();
         return !assessment.ready() && closest != null && !gauge.leaky() && gauge.scan() != null
-                && !gauge.scan().duplicateGauge() && !gauge.scan().sources().isEmpty()
-                && gauge.temperature() >= closest.minTemperature();
+                && !gauge.scan().sources().isEmpty() && gauge.temperature() >= closest.minTemperature();
     }
 
     private static void trackFailure(ServerPlayer player, Session session, BathAssessment assessment, BathGaugeBlockEntity gauge) {
@@ -198,13 +209,16 @@ public final class BathSessionTracker {
         }
         BathType closest = assessment.closest();
         if (session.failType != closest) {
+            session.forgive();
             session.failType = closest;
-            session.failSeconds = 0;
         }
         session.failSeconds++;
         if (session.failSeconds >= BathConfig.FAILED_STEAM_SECONDS.get()) {
             session.failSeconds = 0;
-            BathRewards.penalize(player, closest, assessment.problems());
+            int parts = BathRewards.penaltyParts(assessment.problemCount());
+            // Told once: staying on only keeps the debuffs fresh, unless the bath gets even worse.
+            BathRewards.penalize(player, closest, parts, parts > session.toldParts ? assessment.problems() : null);
+            session.toldParts = Math.max(session.toldParts, parts);
         }
     }
 
@@ -315,12 +329,15 @@ public final class BathSessionTracker {
         return session;
     }
 
-    /** Broom or mitt: speeds up the session and counts towards the ritual. */
+    /** Broom or mitt: counts towards the ritual and speeds up the session, by at most {@link #TOOL_SHARE} of it. */
     public static void recordTool(ServerPlayer player, double seconds) {
         Session session = active(player);
         if (session != null && session.ready) {
             session.toolUses++;
-            session.progress = Math.min(session.progress + seconds, BathConfig.SESSION_SECONDS.get() - 1);
+            int required = BathConfig.SESSION_SECONDS.get();
+            double saved = Mth.clamp(required * TOOL_SHARE - session.toolProgress, 0.0, seconds);
+            session.toolProgress += saved;
+            session.progress = Math.min(session.progress + saved, required - 1);
         }
     }
 

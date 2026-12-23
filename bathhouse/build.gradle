@@ -46,6 +46,26 @@ neoForge {
             sourceSet = sourceSets.gametest
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
+        // Whole baths in real time, and abuse of every kind. Separate servers, so that everything can run at once.
+        sessionTests {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = project.file('run/sessions')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'bathhouse_sessions'
+        }
+        stressTests {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = project.file('run/stress')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'bathhouse_stress'
+        }
+        // Load benchmark (see Benchmark in the gametest source set).
+        benchmark {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = project.file('run/benchmark')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'bathhouse_bench'
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG
@@ -58,6 +78,12 @@ neoForge {
             sourceSet(sourceSets.gametest)
         }
     }
+}
+
+tasks.register('inGameTests') {
+    group = 'verification'
+    description = 'All in-game tests, on three servers at once.'
+    dependsOn 'runGameTestServer', 'runSessionTests', 'runStressTests'
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

@@ -1,5 +1,19 @@
 package com.radar.bathhouse.gametest;
 
+import static com.radar.bathhouse.gametest.TestWorld.EMPTY;
+import static com.radar.bathhouse.gametest.TestWorld.FIREBOX;
+import static com.radar.bathhouse.gametest.TestWorld.assess;
+import static com.radar.bathhouse.gametest.TestWorld.basin;
+import static com.radar.bathhouse.gametest.TestWorld.chamber;
+import static com.radar.bathhouse.gametest.TestWorld.describe;
+import static com.radar.bathhouse.gametest.TestWorld.expect;
+import static com.radar.bathhouse.gametest.TestWorld.fill;
+import static com.radar.bathhouse.gametest.TestWorld.gauge;
+import static com.radar.bathhouse.gametest.TestWorld.player;
+import static com.radar.bathhouse.gametest.TestWorld.remove;
+import static com.radar.bathhouse.gametest.TestWorld.shell;
+import static com.radar.bathhouse.gametest.TestWorld.stove;
+
 import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.Bathhouse;
 import com.radar.bathhouse.block.BathGaugeBlock;
@@ -8,12 +22,10 @@ import com.radar.bathhouse.climate.BathAssessment;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.item.WaterPortions;
-import com.radar.bathhouse.plunge.PlungeBenchBlock;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeKind;
 import com.radar.bathhouse.plunge.PlungeStoveBlock;
 import com.radar.bathhouse.plunge.PlungeStoveBlockEntity;
-import com.radar.bathhouse.plunge.PlungeThermometerBlock;
 import com.radar.bathhouse.registry.ModBlocks;
 import com.radar.bathhouse.registry.ModEffects;
 import com.radar.bathhouse.registry.ModTags;
@@ -36,7 +48,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,7 +55,6 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * In-game tests: build rooms, stoves and plunges in the test world and check assembly, classification, the climate
@@ -53,83 +63,6 @@ import org.jetbrains.annotations.Nullable;
 @GameTestHolder(Bathhouse.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class BathGameTests {
-    private static final String EMPTY = "empty";
-    /** Standard test room: interior x, y, z in 2..4 (3x3x3), shell in 1..5. The stove stands in the middle. */
-    private static final BlockPos FIREBOX = new BlockPos(3, 2, 3);
-    private static final BlockPos GAUGE = new BlockPos(4, 3, 2);
-
-    // ------------------------------------------------------------------------------------------------ helpers
-
-    private static void shell(GameTestHelper helper, Block wall) {
-        for (int x = 1; x <= 5; x++) {
-            for (int y = 1; y <= 5; y++) {
-                for (int z = 1; z <= 5; z++) {
-                    boolean boundary = x == 1 || x == 5 || y == 1 || y == 5 || z == 1 || z == 5;
-                    helper.setBlock(new BlockPos(x, y, z), boundary ? wall.defaultBlockState() : Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
-    }
-
-    /** Firebox at {@link #FIREBOX}, optional ash pit in the floor, optional chamber on top, optional chimney through the ceiling. */
-    private static StoveBlockEntity stove(GameTestHelper helper, Block firebox, boolean ashPit, @Nullable Block chamber, boolean chimney) {
-        helper.setBlock(FIREBOX, firebox.defaultBlockState().setValue(FireboxBlock.FACING, Direction.NORTH));
-        if (ashPit) {
-            helper.setBlock(FIREBOX.below(), ModBlocks.ASH_PIT.get().defaultBlockState());
-        }
-        int top = FIREBOX.getY();
-        if (chamber != null) {
-            helper.setBlock(FIREBOX.above(), chamber.defaultBlockState());
-            top++;
-        }
-        if (chimney) {
-            for (int y = top + 1; y <= 6; y++) {
-                helper.setBlock(new BlockPos(FIREBOX.getX(), y, FIREBOX.getZ()), ModBlocks.CHIMNEY.get());
-            }
-        }
-        return helper.getBlockEntity(FIREBOX);
-    }
-
-    private static StovePartBlockEntity chamber(GameTestHelper helper) {
-        return helper.getBlockEntity(FIREBOX.above());
-    }
-
-    private static BathGaugeBlockEntity gauge(GameTestHelper helper) {
-        helper.setBlock(GAUGE, ModBlocks.BATH_GAUGE.get().defaultBlockState().setValue(BathGaugeBlock.FACING, Direction.SOUTH));
-        BathGaugeBlockEntity gauge = helper.getBlockEntity(GAUGE);
-        gauge.rescan();
-        return gauge;
-    }
-
-    private static BathAssessment assess(BathGaugeBlockEntity gauge, double t, double rh, double smoke) {
-        gauge.setClimate(t, rh, smoke);
-        gauge.reassess();
-        return gauge.assessment();
-    }
-
-    private static void expect(GameTestHelper helper, boolean condition, String message) {
-        if (!condition) {
-            helper.fail(message);
-        }
-    }
-
-    private static String describe(BathAssessment a) {
-        return "type=" + a.type() + " variant=" + a.variant() + " closest=" + a.closest() + " problems="
-                + a.problems().stream().map(c -> c.getString()).toList();
-    }
-
-    private static ServerPlayer player(GameTestHelper helper, BlockPos relative, double dy) {
-        @SuppressWarnings("removal")
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        BlockPos abs = helper.absolutePos(relative);
-        player.moveTo(abs.getX() + 0.5, abs.getY() + dy, abs.getZ() + 0.5);
-        return player;
-    }
-
-    private static void remove(GameTestHelper helper, ServerPlayer player) {
-        helper.getLevel().getServer().getPlayerList().remove(player);
-    }
-
     // ------------------------------------------------------------------------------------------------ stove
 
     @GameTest(template = EMPTY)
@@ -518,7 +451,7 @@ public class BathGameTests {
     }
 
     @GameTest(template = EMPTY)
-    public static void secondGaugeIsIgnored(GameTestHelper helper) {
+    public static void secondGaugeShowsTheSame(GameTestHelper helper) {
         shell(helper, Blocks.OAK_PLANKS);
         StoveBlockEntity stove = stove(helper, ModBlocks.STEEL_FIREBOX.get(), true, ModBlocks.CLOSED_HEATER.get(), true);
         BathGaugeBlockEntity first = gauge(helper);
@@ -527,53 +460,26 @@ public class BathGameTests {
         BathGaugeBlockEntity second = helper.getBlockEntity(otherPos);
         first.rescan();
         second.rescan();
-        expect(helper, first.scan().duplicateGauge() != second.scan().duplicateGauge(), "exactly one gauge is the main one");
-        BathGaugeBlockEntity main = first.scan().duplicateGauge() ? second : first;
+        expect(helper, first.mainGauge() == second.mainGauge(), "both agree on which gauge runs the room");
+        BathGaugeBlockEntity main = first.mainGauge();
         BathGaugeBlockEntity spare = main == first ? second : first;
         stove.setFuel(StoveBlockEntity.MAX_FUEL);
         for (int s = 0; s < 240; s++) {
-            spare.simulate(1.0);
             stove.advanceSecond();
+            spare.simulate(1.0);
             main.simulate(1.0);
         }
-        expect(helper, main.temperature() > spare.temperature() + 20,
-                "the main gauge gets the heat: main " + main.temperature() + ", spare " + spare.temperature());
+        spare.simulate(1.0);
+        main.reassess();
+        spare.reassess();
+        expect(helper, main.temperature() > 40, "two gauges don't halve the heat: " + main.temperature());
+        expect(helper, spare.temperature() == main.temperature() && spare.humidity() == main.humidity(), "and they show the same: main "
+                + main.temperature() + ", spare " + spare.temperature());
+        expect(helper, spare.assessment().problems().equals(main.assessment().problems()), "and say the same: " + describe(spare.assessment()));
         helper.succeed();
     }
 
     // ------------------------------------------------------------------------------------------------ plunges
-
-    /**
-     * Basin with a 2x2 interior at x0..x0+1, z0..z0+1, y 2..3 (floor at y 1), thermometer at the rim on the west side.
-     *
-     * @return the thermometer position
-     */
-    private static BlockPos basin(GameTestHelper helper, int x0, int z0, Block wall) {
-        for (int x = x0 - 1; x <= x0 + 2; x++) {
-            for (int z = z0 - 1; z <= z0 + 2; z++) {
-                for (int y = 1; y <= 3; y++) {
-                    boolean inside = x >= x0 && x <= x0 + 1 && z >= z0 && z <= z0 + 1 && y >= 2;
-                    helper.setBlock(new BlockPos(x, y, z), inside ? Blocks.AIR : wall);
-                }
-            }
-        }
-        BlockPos thermometer = new BlockPos(x0 - 1, 3, z0);
-        helper.setBlock(thermometer, ModBlocks.PLUNGE_THERMOMETER.get().defaultBlockState().setValue(PlungeThermometerBlock.FACING, Direction.EAST));
-        return thermometer;
-    }
-
-    private static void fill(GameTestHelper helper, int x0, int z0, boolean bench) {
-        for (int x = x0; x <= x0 + 1; x++) {
-            for (int z = z0; z <= z0 + 1; z++) {
-                for (int y = 2; y <= 3; y++) {
-                    helper.setBlock(new BlockPos(x, y, z), Blocks.WATER);
-                }
-            }
-        }
-        if (bench) {
-            helper.setBlock(new BlockPos(x0, 2, z0), ModBlocks.PLUNGE_BENCH.get().defaultBlockState().setValue(PlungeBenchBlock.WATERLOGGED, true));
-        }
-    }
 
     private static void ticks(ServerPlayer player, int seconds) {
         for (int t = 0; t < seconds * 20; t++) {

@@ -1,9 +1,8 @@
 package com.radar.bathhouse.climate;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -27,50 +26,81 @@ public final class RoomScan {
     /** Heat capacity of the air and furnishings per block of volume, kJ/°C. */
     private static final double AIR_CAPACITY = 0.2;
 
+    /** The fill escaped (open door, hole, too large) or ran into unloaded chunks. */
+    static final RoomScan OPEN = new RoomScan(false, new LongOpenHashSet(0), new long[0], new int[WallMaterial.values().length], 0,
+            List.of(), List.of(), List.of(), List.of(), null, null);
+
     private final boolean enclosed;
     private final LongSet interior;
-    private final long[] interiorArray;
-    private final EnumMap<WallMaterial, Integer> faces;
-    private final Set<BlockPos> sources;
+    private final long[] cells;
+    private final int[] faces;
+    private final int wallFaces;
     private final int marbleFaces;
-    private final Set<BlockPos> openVents;
-    private final Set<BlockPos> closedVents;
-    private final Set<BlockPos> draftFlues;
-    private final boolean duplicateGauge;
+    private final double conductance;
+    private final double heatCapacity;
+    private final List<BlockPos> sources;
+    private final List<BlockPos> openVents;
+    private final List<BlockPos> closedVents;
+    private final List<BlockPos> draftFlues;
+    @Nullable
+    private final BlockPos mainGauge;
     @Nullable
     private final AABB bounds;
 
-    RoomScan(boolean enclosed, LongSet interior, EnumMap<WallMaterial, Integer> faces, int marbleFaces,
-             Set<BlockPos> sources, Set<BlockPos> openVents, Set<BlockPos> closedVents,
-             Set<BlockPos> draftFlues, boolean duplicateGauge, @Nullable AABB bounds) {
+    /**
+     * @param interior the air blocks of the room
+     * @param cells    the same blocks in the order they were found
+     * @param faces    number of wall faces by {@link WallMaterial} ordinal
+     */
+    RoomScan(boolean enclosed, LongSet interior, long[] cells, int[] faces, int marbleFaces, List<BlockPos> sources,
+             List<BlockPos> openVents, List<BlockPos> closedVents, List<BlockPos> draftFlues, @Nullable BlockPos mainGauge,
+             @Nullable AABB bounds) {
         this.enclosed = enclosed;
         this.interior = interior;
-        this.interiorArray = interior.toLongArray();
+        this.cells = cells;
         this.faces = faces;
-        this.sources = sources;
         this.marbleFaces = marbleFaces;
+        this.sources = sources;
         this.openVents = openVents;
         this.closedVents = closedVents;
         this.draftFlues = draftFlues;
-        this.duplicateGauge = duplicateGauge;
+        this.mainGauge = mainGauge;
         this.bounds = bounds;
+
+        int total = 0;
+        double ua = openVents.size() * OPEN_VENT_CONDUCTANCE + closedVents.size() * CLOSED_VENT_CONDUCTANCE
+                + draftFlues.size() * FLUE_CONDUCTANCE;
+        double capacity = AIR_CAPACITY * Math.max(1, cells.length);
+        for (WallMaterial material : WallMaterial.values()) {
+            int count = faces[material.ordinal()];
+            total += count;
+            ua += material.conductance() * count;
+            capacity += material.capacity() * count;
+        }
+        this.wallFaces = total;
+        this.conductance = ua;
+        this.heatCapacity = Math.max(1.0, capacity);
     }
 
-    /** False when the flood fill escaped (open door, hole, too large) or ran into unloaded chunks. */
     public boolean enclosed() {
         return enclosed;
     }
 
     public int volume() {
-        return interior.size();
+        return cells.length;
     }
 
     public boolean contains(BlockPos pos) {
         return interior.contains(pos.asLong());
     }
 
-    public long[] interiorArray() {
-        return interiorArray;
+    public boolean contains(double x, double y, double z) {
+        return interior.contains(BlockPos.asLong((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+    }
+
+    /** The packed positions of the room's air blocks. */
+    public long[] cells() {
+        return cells;
     }
 
     @Nullable
@@ -79,68 +109,55 @@ public final class RoomScan {
     }
 
     /** Heat sources bordering the room: stove cores (fireboxes) and single-block appliances. */
-    public Set<BlockPos> sources() {
+    public List<BlockPos> sources() {
         return sources;
     }
 
     /** Share of surfaces that are marble-like (calcite, quartz, white concrete…), 0..1. */
     public double marbleFraction() {
-        int total = wallFaces();
-        return total == 0 ? 0.0 : (double) marbleFaces / total;
+        return wallFaces == 0 ? 0.0 : (double) marbleFaces / wallFaces;
     }
 
-    public Set<BlockPos> openVents() {
+    public List<BlockPos> openVents() {
         return openVents;
     }
 
-    public Set<BlockPos> closedVents() {
+    public List<BlockPos> closedVents() {
         return closedVents;
     }
 
     /** Chimney openings in the room's ceiling or walls that are not stacked on a stove. */
-    public Set<BlockPos> draftFlues() {
+    public List<BlockPos> draftFlues() {
         return draftFlues;
     }
 
-    public boolean duplicateGauge() {
-        return duplicateGauge;
+    /** The gauge that runs the room. Any other gauge in it only repeats what this one shows. */
+    @Nullable
+    public BlockPos mainGauge() {
+        return mainGauge;
     }
 
     public int faces(WallMaterial material) {
-        return faces.getOrDefault(material, 0);
+        return faces[material.ordinal()];
     }
 
     public int wallFaces() {
-        int total = 0;
-        for (int count : faces.values()) {
-            total += count;
-        }
-        return total;
+        return wallFaces;
     }
 
     /** Share of the room's wall, floor and ceiling faces made of the given material, 0..1. */
     public double fraction(WallMaterial material) {
-        int total = wallFaces();
-        return total == 0 ? 0.0 : (double) faces(material) / total;
+        return wallFaces == 0 ? 0.0 : (double) faces(material) / wallFaces;
     }
 
     /** Heat loss to the outside, kW/°C. */
     public double conductance() {
-        double ua = 0.0;
-        for (Map.Entry<WallMaterial, Integer> e : faces.entrySet()) {
-            ua += e.getKey().conductance() * e.getValue();
-        }
-        return ua + openVents.size() * OPEN_VENT_CONDUCTANCE + closedVents.size() * CLOSED_VENT_CONDUCTANCE
-                + draftFlues.size() * FLUE_CONDUCTANCE;
+        return conductance;
     }
 
     /** Heat capacity of air, furnishings and walls, kJ/°C. */
     public double heatCapacity() {
-        double c = AIR_CAPACITY * Math.max(1, volume());
-        for (Map.Entry<WallMaterial, Integer> e : faces.entrySet()) {
-            c += e.getKey().capacity() * e.getValue();
-        }
-        return Math.max(1.0, c);
+        return heatCapacity;
     }
 
     public double vapourVentilation() {

@@ -12,9 +12,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Buffs are split into three parts; the steam level grants them cumulatively. The base duration matches Hero of the
@@ -78,14 +80,22 @@ public final class BathRewards {
         return BathConfig.BUFF_DURATION_TICKS.get() / 2;
     }
 
+    /** One part per problem with the bath, up to three. */
+    public static int penaltyParts(int problems) {
+        return Mth.clamp(problems, 1, 3);
+    }
+
     /**
-     * Failed steaming: the bath's buff parts inverted at half strength and half duration, one part per problem
-     * with the bath (up to three).
+     * Failed steaming: the bath's buff parts inverted at half strength and half duration.
+     *
+     * @param problems what to tell the player, or null to only keep the debuffs fresh
      */
-    public static void penalize(ServerPlayer player, BathType type, List<Component> problems) {
-        int parts = Math.max(1, Math.min(3, problems.size()));
+    public static void penalize(ServerPlayer player, BathType type, int parts, @Nullable List<Component> problems) {
         int duration = penaltyDuration();
         apply(player, type.penalties(), parts, duration);
+        if (problems == null) {
+            return;
+        }
         MutableComponent reasons = Component.empty();
         for (int i = 0; i < problems.size(); i++) {
             if (i > 0) {

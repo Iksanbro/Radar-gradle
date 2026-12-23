@@ -1,7 +1,9 @@
 package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.stove.FuelBin;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -17,7 +19,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -40,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
  * Stainless wood stove for a hot plunge. Built into the wall (outside stove) it warms the water through one face;
  * set inside the basin among the water it heats through every face it touches.
  */
-public class PlungeStoveBlock extends BaseEntityBlock {
+public class PlungeStoveBlock extends BaseEntityBlock implements TakesItems {
     public static final MapCodec<PlungeStoveBlock> CODEC = simpleCodec(PlungeStoveBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -93,9 +94,29 @@ public class PlungeStoveBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        if (stack.getBurnTime(RecipeType.SMELTING) > 0 && level.getBlockEntity(pos) instanceof PlungeStoveBlockEntity stove) {
+    public boolean takes(ItemStack stack) {
+        return FuelBin.burnTicks(stack) > 0;
+    }
+
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return takes(stack);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PlungeStoveBlockEntity stove) {
+            stove.dropContents(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack clicked, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand clickedHand, BlockHitResult hit) {
+        InteractionHand hand = usefulHand(player, clickedHand);
+        ItemStack stack = player.getItemInHand(hand);
+        if (takes(stack) && level.getBlockEntity(pos) instanceof PlungeStoveBlockEntity stove) {
             if (!level.isClientSide) {
                 stove.addFuel(stack, player, hand);
             }

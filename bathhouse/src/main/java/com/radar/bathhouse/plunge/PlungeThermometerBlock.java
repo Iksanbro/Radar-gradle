@@ -1,6 +1,7 @@
 package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -43,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  * basin, keeps its temperature and lets the stoves and chillers work. Toss ice or snow at it to chill the water,
  * flowers to steep herbs.
  */
-public class PlungeThermometerBlock extends BaseEntityBlock {
+public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItems {
     public static final MapCodec<PlungeThermometerBlock> CODEC = simpleCodec(PlungeThermometerBlock::new);
     /** Points into the basin. */
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -96,9 +97,22 @@ public class PlungeThermometerBlock extends BaseEntityBlock {
         return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.PLUNGE.get(), PlungeControllerBlockEntity::serverTick);
     }
 
+    /** Ice and snow to cool the water, flowers to steep in it. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
+    public boolean takes(ItemStack stack) {
+        return chill(stack) > 0 || stack.is(ItemTags.SMALL_FLOWERS);
+    }
+
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack clicked, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand clickedHand, BlockHitResult hit) {
+        InteractionHand hand = usefulHand(player, clickedHand);
+        ItemStack stack = player.getItemInHand(hand);
         if (!(level.getBlockEntity(pos) instanceof PlungeControllerBlockEntity plunge)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -152,14 +166,6 @@ public class PlungeThermometerBlock extends BaseEntityBlock {
             return 30.0;
         }
         return 0.0;
-    }
-
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            PlungeRegistry.unregister(level, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

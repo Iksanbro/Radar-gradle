@@ -38,7 +38,7 @@ import net.neoforged.neoforge.fluids.FluidUtil;
 import org.jetbrains.annotations.Nullable;
 
 /** Single-block redstone appliances: the steam generator and the warm lounger. */
-public class ApplianceBlock extends BaseEntityBlock {
+public class ApplianceBlock extends BaseEntityBlock implements TakesItems {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
@@ -102,11 +102,22 @@ public class ApplianceBlock extends BaseEntityBlock {
                 : createTickerHelper(blockEntityType, ModBlockEntities.APPLIANCE.get(), ApplianceBlockEntity::serverTick);
     }
 
+    /** The steam generator is filled with buckets, or anything else holding water. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        // Steam generator: fill the boiler with buckets (or anything else holding water).
-        if (type == ApplianceType.STEAM_GENERATOR && FluidUtil.getFluidHandler(stack).isPresent()) {
+    public boolean takes(ItemStack stack) {
+        return type == ApplianceType.STEAM_GENERATOR && FluidUtil.getFluidHandler(stack).isPresent();
+    }
+
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack clicked, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand clickedHand, BlockHitResult hit) {
+        InteractionHand hand = usefulHand(player, clickedHand);
+        if (takes(player.getItemInHand(hand))) {
             if (!level.isClientSide) {
                 FluidUtil.interactWithFluidHandler(player, hand, level, pos, hit.getDirection());
             }

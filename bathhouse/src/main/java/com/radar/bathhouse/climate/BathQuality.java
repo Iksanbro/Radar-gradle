@@ -3,7 +3,6 @@ package com.radar.bathhouse.climate;
 import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.stove.FireboxType;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -42,7 +41,7 @@ public final class BathQuality {
         }
     }
 
-    public static List<Criterion> bathCriteria(BathType type, RoomScan scan, Collection<SourceInfo> sources) {
+    public static List<Criterion> bathCriteria(BathType type, RoomScan scan, List<SourceInfo> sources) {
         List<Criterion> criteria = new ArrayList<>();
         criteria.add(new Criterion("canon." + type.id(), canon(type, sources)));
         criteria.add(new Criterion("finish." + type.id(), scan.fraction(type.walls()) >= FINE_FINISH));
@@ -54,7 +53,7 @@ public final class BathQuality {
         return criteria;
     }
 
-    private static boolean canon(BathType type, Collection<SourceInfo> sources) {
+    private static boolean canon(BathType type, List<SourceInfo> sources) {
         return switch (type) {
             case MIST -> sources.stream().anyMatch(s -> s.kind() == SourceInfo.Kind.WARM_LOUNGER && s.running());
             case STEAM -> sources.stream().anyMatch(s -> type.equipment().matches(s) && s.ashPit()

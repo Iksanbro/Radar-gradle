@@ -17,8 +17,11 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -65,11 +68,32 @@ public class BathGaugeBlock extends BaseEntityBlock {
         builder.add(FACING, ACTIVE);
     }
 
+    @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction face = context.getClickedFace();
-        Direction facing = face.getAxis().isHorizontal() ? face : context.getHorizontalDirection().getOpposite();
-        return defaultBlockState().setValue(FACING, facing);
+        for (Direction direction : context.getNearestLookingDirections()) {
+            if (direction.getAxis().isHorizontal()) {
+                BlockState state = defaultBlockState().setValue(FACING, direction.getOpposite());
+                if (state.canSurvive(context.getLevel(), context.getClickedPos())) {
+                    return state;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** It hangs on a wall and falls off when the wall goes. */
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        Direction facing = state.getValue(FACING);
+        BlockPos wall = pos.relative(facing.getOpposite());
+        return level.getBlockState(wall).isFaceSturdy(level, wall, facing);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return direction == state.getValue(FACING).getOpposite() && !state.canSurvive(level, pos)
+                ? Blocks.AIR.defaultBlockState() : super.updateShape(state, direction, neighbor, level, pos, neighborPos);
     }
 
     @Override

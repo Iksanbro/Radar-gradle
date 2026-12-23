@@ -1,16 +1,14 @@
 package com.radar.bathhouse.climate;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
-/** Decides which bath type (if any) a room is, and explains what is missing. */
+/** Decides which bath type (if any) a room is, or which one it is trying to be and what is wrong with it. */
 public final class BathClassifier {
     /** Above this temperature no bath type is valid: it is simply dangerous. */
     public static final double DANGER_TEMPERATURE = 120.0;
 
+    private static final BathType[] TYPES = BathType.values();
     private BathClassifier() {
     }
 
@@ -24,72 +22,65 @@ public final class BathClassifier {
      * @param sources     heat sources bordering the room
      */
     public static BathAssessment assess(@Nullable RoomScan scan, boolean leaky, double temperature, double humidity,
-                                        double smoke, SmokeVariant variant, Collection<SourceInfo> sources,
+                                        double smoke, SmokeVariant variant, List<SourceInfo> sources,
                                         int minVolume, int maxVolume) {
         if (scan == null) {
             return BathAssessment.NONE;
         }
-
-        List<Component> general = new ArrayList<>();
-        if (scan.duplicateGauge()) {
-            general.add(Component.translatable("bathhouse.problem.duplicate"));
-        }
+        int general = 0;
         if (leaky) {
-            general.add(Component.translatable("bathhouse.problem.leaky", maxVolume));
+            general |= BathAssessment.LEAKY;
         }
         if (scan.volume() < minVolume) {
-            general.add(Component.translatable("bathhouse.problem.too_small", scan.volume(), minVolume));
+            general |= BathAssessment.TOO_SMALL;
         }
         if (temperature > DANGER_TEMPERATURE) {
-            general.add(Component.translatable("bathhouse.problem.overheat", fmt(temperature)));
+            general |= BathAssessment.OVERHEAT;
+        }
+        if (smoke > variant.maxSmoke()) {
+            general |= BathAssessment.SMOKE;
         }
 
         BathType closest = null;
-        List<Component> closestProblems = null;
-        for (BathType type : BathType.values()) {
-            List<Component> problems = new ArrayList<>(general);
-            problems.addAll(typeProblems(type, scan, temperature, humidity, smoke, variant, sources));
-            if (problems.isEmpty()) {
-                return new BathAssessment(type, variant, type, List.of());
-            }
-            if (closestProblems == null || problems.size() < closestProblems.size()) {
+        int closestFlaws = 0;
+        int closestDistance = Integer.MAX_VALUE;
+        for (BathType type : TYPES) {
+            int flaws = general | typeFlaws(type, scan, temperature, humidity, variant, sources);
+            // The fewest flaws; of equals, the bath the room is built for: its climate comes and goes, its stove stays.
+            int distance = Integer.bitCount(flaws) * 4
+                    + ((flaws & BathAssessment.EQUIPMENT) != 0 ? 2 : 0)
+                    + ((flaws & BathAssessment.WALLS) != 0 ? 1 : 0);
+            if (distance < closestDistance) {
                 closest = type;
-                closestProblems = problems;
+                closestFlaws = flaws;
+                closestDistance = distance;
             }
         }
-        return new BathAssessment(null, variant, closest, List.copyOf(closestProblems));
+        return new BathAssessment(closest, variant, closestFlaws, scan, temperature, humidity, smoke, minVolume, maxVolume);
     }
 
-    private static List<Component> typeProblems(BathType type, RoomScan scan, double temperature, double humidity,
-                                                double smoke, SmokeVariant variant, Collection<SourceInfo> sources) {
-        List<Component> problems = new ArrayList<>();
-        if (sources.stream().noneMatch(type.equipment()::matches)) {
-            problems.add(Component.translatable("bathhouse.problem.equipment",
-                    Component.translatable(type.equipment().translationKey())));
+    private static int typeFlaws(BathType type, RoomScan scan, double temperature, double humidity, SmokeVariant variant,
+                                 List<SourceInfo> sources) {
+        int flaws = BathAssessment.EQUIPMENT;
+        for (int i = 0; i < sources.size(); i++) {
+            if (type.equipment().matches(sources.get(i))) {
+                flaws = 0;
+                break;
+            }
         }
-        double wallShare = scan.fraction(type.walls());
-        if (wallShare < BathType.REQUIRED_WALL_FRACTION) {
-            problems.add(Component.translatable("bathhouse.problem.walls",
-                    Component.translatable(type.walls().translationKey()),
-                    fmt(wallShare * 100.0), fmt(BathType.REQUIRED_WALL_FRACTION * 100.0)));
+        if (scan.fraction(type.walls()) < BathType.REQUIRED_WALL_FRACTION) {
+            flaws |= BathAssessment.WALLS;
         }
         if (!type.allows(variant)) {
-            problems.add(Component.translatable("bathhouse.problem.variant",
-                    Component.translatable(type.translationKey()), Component.translatable(variant.translationKey())));
+            flaws |= BathAssessment.VARIANT;
         }
         if (temperature < type.minTemperature() || temperature > type.maxTemperature()) {
-            problems.add(Component.translatable("bathhouse.problem.temperature",
-                    fmt(temperature), type.minTemperature(), type.maxTemperature()));
+            flaws |= BathAssessment.TEMPERATURE;
         }
         if (humidity < type.minHumidity() || humidity > type.maxHumidity()) {
-            problems.add(Component.translatable("bathhouse.problem.humidity",
-                    fmt(humidity), type.minHumidity(), type.maxHumidity()));
+            flaws |= BathAssessment.HUMIDITY;
         }
-        if (smoke > variant.maxSmoke()) {
-            problems.add(Component.translatable("bathhouse.problem.smoke",
-                    fmt(smoke), Component.translatable(variant.translationKey()), fmt(variant.maxSmoke())));
-        }
-        return problems;
+        return flaws;
     }
 
     public static String fmt(double value) {

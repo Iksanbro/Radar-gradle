@@ -87,6 +87,10 @@ public final class PlungeTracker {
     /** Called every server tick for every player. */
     public static void tick(ServerPlayer player) {
         UUID id = player.getUUID();
+        if (!player.isAlive()) {
+            DIPS.remove(id);
+            return;
+        }
         Dip dip = DIPS.get(id);
         PlungeControllerBlockEntity plunge = player.isSpectator() ? null : PlungeRegistry.find(player);
         if (plunge == null || plunge.kind() == null) {
@@ -265,6 +269,10 @@ public final class PlungeTracker {
     public static void forget(ServerPlayer player) {
         DIPS.remove(player.getUUID());
         FALL.remove(player.getUUID());
+    }
+
+    public static void cleanup(int now) {
+        LAST_CONTRAST.values().removeIf(last -> now - last > CYCLE_WINDOW_TICKS);
     }
 
     public static void clear() {

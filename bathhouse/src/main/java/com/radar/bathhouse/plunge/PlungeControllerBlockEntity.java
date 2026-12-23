@@ -1,26 +1,30 @@
 package com.radar.bathhouse.plunge;
 
 import com.radar.bathhouse.BathConfig;
+import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.BathClassifier;
-import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,10 +37,23 @@ public class PlungeControllerBlockEntity extends BlockEntity {
     /** Above this the basin visibly steams. */
     private static final double STEAM_THRESHOLD = 30.0;
 
+    private static final int SCAN_INTERVAL = 2;
+    private static final int IDLE_SCAN_INTERVAL = 10;
+    /** With no player this close (blocks) the plunge is idle: scanned rarely, and no steam to look at. */
+    private static final double WATCHED_DISTANCE = 32.0;
+    /** The temperature is written to disk again after it has changed this much, not every second. */
+    private static final double SAVED_TOLERANCE = 0.5;
+
+    private final int phase;
+    private final Ambient ambient = new Ambient();
     private double temperature = Double.NaN;
+    private double savedTemperature = Double.NaN;
     private boolean herbs;
     @Nullable
     private PlungeScan scan;
+    /** The basin under which the plunge is known to {@link PlungeRegistry}, or null. */
+    @Nullable
+    private AABB registered;
     @Nullable
     private PlungeKind kind;
     @Nullable
@@ -45,27 +62,33 @@ public class PlungeControllerBlockEntity extends BlockEntity {
 
     public PlungeControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PLUNGE.get(), pos, state);
+        this.phase = Math.floorMod(pos.hashCode(), 20);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PlungeControllerBlockEntity plunge) {
-        if ((level.getGameTime() + Math.floorMod(pos.hashCode(), 20)) % 20 == 0) {
+        if ((level.getGameTime() + plunge.phase) % 20 == 0) {
             plunge.secondTick(level);
         }
     }
 
     private void secondTick(Level level) {
-        if (scan == null || seconds % 2 == 0) {
+        boolean watched = level.hasNearbyAlivePlayer(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5,
+                WATCHED_DISTANCE);
+        if (seconds % (watched ? SCAN_INTERVAL : IDLE_SCAN_INTERVAL) == 0) {
             rescan();
         }
         seconds++;
         simulate(1.0);
-        if (level instanceof ServerLevel serverLevel && kind != null && kind.heated() && temperature >= STEAM_THRESHOLD
+        if (watched && level instanceof ServerLevel serverLevel && kind != null && kind.heated() && temperature >= STEAM_THRESHOLD
                 && scan != null && scan.bounds() != null) {
-            var box = scan.bounds();
+            AABB box = scan.bounds();
             serverLevel.sendParticles(ParticleTypes.WHITE_SMOKE, box.getCenter().x, box.maxY - 0.1, box.getCenter().z,
                     3, box.getXsize() * 0.3, 0.05, box.getZsize() * 0.3, 0.01);
         }
-        setChanged();
+        if (!(Math.abs(temperature - savedTemperature) < SAVED_TOLERANCE)) {
+            savedTemperature = temperature;
+            setChanged();
+        }
     }
 
     public void rescan() {
@@ -76,15 +99,24 @@ public class PlungeControllerBlockEntity extends BlockEntity {
                 BathConfig.MAX_PLUNGE_VOLUME.get());
         classify();
         boolean active = kind != null;
-        if (active) {
-            PlungeRegistry.register(level, worldPosition);
-        } else {
-            PlungeRegistry.unregister(level, worldPosition);
-        }
+        register(active ? scan.bounds() : null);
         BlockState state = getBlockState();
         if (state.getValue(PlungeThermometerBlock.ACTIVE) != active) {
             level.setBlock(worldPosition, state.setValue(PlungeThermometerBlock.ACTIVE, active), Block.UPDATE_ALL);
         }
+    }
+
+    private void register(@Nullable AABB basin) {
+        if (level == null || Objects.equals(basin, registered)) {
+            return;
+        }
+        if (registered != null) {
+            PlungeRegistry.unregister(this, level, registered);
+        }
+        if (basin != null) {
+            PlungeRegistry.register(this, level, basin);
+        }
+        registered = basin;
     }
 
     private void classify() {
@@ -123,12 +155,12 @@ public class PlungeControllerBlockEntity extends BlockEntity {
             return;
         }
         double dt = realSeconds * BathConfig.SIMULATION_SPEED.get();
-        double ambient = Climate.ambientTemperature(level, worldPosition);
+        double outside = ambient.temperature(level, worldPosition);
         if (Double.isNaN(temperature)) {
-            temperature = ambient;
+            temperature = outside;
         }
         if (scan == null || !scan.valid() || scan.water() + scan.sawdust() == 0) {
-            temperature += Math.min(1.0, 0.05 * dt) * (ambient - temperature);
+            temperature += Math.min(1.0, 0.05 * dt) * (outside - temperature);
             return;
         }
         double heat = 0.0;
@@ -150,7 +182,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
             }
         }
         double capacity = scan.capacity();
-        temperature += heat * dt / capacity - Math.min(1.0, scan.conductance() * dt / capacity) * (temperature - ambient);
+        temperature += heat * dt / capacity - Math.min(1.0, scan.conductance() * dt / capacity) * (temperature - outside);
         if (scan.sawdust() == 0) {
             temperature = Math.max(MIN_WATER_TEMPERATURE, temperature);
         }
@@ -210,9 +242,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
     // ------------------------------------------------------------------------------------------- interaction
 
     public void chill(double energy) {
-        if (Double.isNaN(temperature) && level != null) {
-            temperature = Climate.ambientTemperature(level, worldPosition);
-        }
+        temperature = temperature();
         double capacity = scan == null ? 20.0 : scan.capacity();
         temperature -= energy / capacity;
         if (scan == null || scan.sawdust() == 0) {
@@ -283,7 +313,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
 
     public double temperature() {
         if (Double.isNaN(temperature)) {
-            return level == null ? 15.0 : Climate.ambientTemperature(level, worldPosition);
+            return level == null ? 15.0 : ambient.temperature(level, worldPosition);
         }
         return temperature;
     }
@@ -304,9 +334,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
-        if (level != null) {
-            PlungeRegistry.unregister(level, worldPosition);
-        }
+        register(null);
         super.setRemoved();
     }
 
@@ -322,7 +350,8 @@ public class PlungeControllerBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        temperature = tag.contains("Temperature") ? tag.getDouble("Temperature") : Double.NaN;
+        double saved = tag.contains("Temperature", Tag.TAG_DOUBLE) ? tag.getDouble("Temperature") : Double.NaN;
+        temperature = Double.isFinite(saved) ? Mth.clamp(saved, -50.0, 100.0) : Double.NaN;
         herbs = tag.getBoolean("Herbs");
     }
 }

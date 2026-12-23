@@ -22,7 +22,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Smoke vent (a small sliding window in the wall or ceiling). A smoky stove plus a vent makes a "gray" bath.
+ * Smoke vent (a small sliding window in the wall or ceiling) for airing a "black" bath once the fire has burnt out.
  * Open, it lets smoke, vapour and some heat out; closed, it is just a wall.
  */
 public class SmokeVentBlock extends Block {
