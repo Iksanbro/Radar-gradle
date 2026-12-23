@@ -425,6 +425,44 @@ public class HeatTests {
         helper.succeed();
     }
 
+    /**
+     * A stove that has enough heat does not blink: an electric one in a closet stays lit with its core at the limit, and
+     * the damper of a plunge stove lets through just what the water loses, second after second.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void fireBurnsSteadily(GameTestHelper helper) {
+        Hall closet = new Hall(2, 2, 3);
+        hall(helper, closet, Blocks.SPRUCE_PLANKS);
+        StoveBlockEntity electric = stove(helper, closet, 0, ModBlocks.HEATING_ELEMENT.get(), ModBlocks.OPEN_HEATER.get());
+        BathGaugeBlockEntity gauge = gauge(helper, closet);
+        for (int s = 0; s < HOUR; s++) {
+            electric.advanceSecond();
+            gauge.simulate(1.0);
+            helper.assertBlockProperty(CORNER, FireboxBlock.LIT, true);
+        }
+
+        for (Block wall : BASIN_WALLS) {
+            PlungeControllerBlockEntity plunge = basin(helper, new Hall(3, 2, 3), wall, Blocks.WATER, 1, false);
+            PlungeStoveBlockEntity stove = helper.getBlockEntity(CORNER.offset(0, 0, -1));
+            plunge.setTemperature(PlungeKind.HOT.holds());
+            int least = Integer.MAX_VALUE;
+            int most = 0;
+            for (int minute = 0; minute < 60; minute++) {
+                stove.setFuel(PlungeStoveBlockEntity.MAX_FUEL);
+                for (int s = 0; s < 60; s++) {
+                    plunge.simulate(1.0);
+                    stove.burnSecond();
+                }
+                int burnt = PlungeStoveBlockEntity.MAX_FUEL - stove.fuel();
+                least = Math.min(least, burnt);
+                most = Math.max(most, burnt);
+            }
+            expect(helper, least > 0 && most - least <= 1 && most < 60 * 20, wall + ": fuel burnt in a minute " + least + ".." + most);
+            expect(helper, Math.abs(plunge.temperature() - PlungeKind.HOT.holds()) < 0.01, wall + ": the water is at " + plunge.temperature());
+        }
+        helper.succeed();
+    }
+
     /** A burning plunge stove does not go out and light up again when its chunk is loaded. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void plungeStoveStaysLitAfterLoading(GameTestHelper helper) {

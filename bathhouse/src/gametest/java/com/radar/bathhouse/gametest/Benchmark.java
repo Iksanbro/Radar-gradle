@@ -115,6 +115,7 @@ public class Benchmark {
             for (int i = 0; i < PLUNGES; i++) {
                 clear(level, ORIGIN.offset(i % COLUMNS * 9, 0, (BATHS / COLUMNS + i / COLUMNS) * 9), 4, 3, 4);
             }
+            sweep(level);
         });
         t = phase(helper, t, "no players", 200, () -> {
             bots.forEach(Bot::leave);
@@ -134,9 +135,7 @@ public class Benchmark {
             for (int i = 0; i < BATHS; i++) {
                 clear(level, ORIGIN.offset(i % COLUMNS * 9, 0, i / COLUMNS * 9), 7, 6, 7);
             }
-            List<ItemEntity> stones = new ArrayList<>();
-            level.getEntities(EntityType.ITEM, e -> true, stones); // 2400 heater stones on the ground are not our business
-            stones.forEach(ItemEntity::discard);
+            sweep(level);
         });
         // What the players cost without the mod having anything to do: the game itself.
         t = phase(helper, t, "empty world with " + PLAYERS + " players", 200, () -> {
@@ -154,6 +153,13 @@ public class Benchmark {
             }
             helper.succeed();
         });
+    }
+
+    /** Heater stones and charcoal left on the ground are not our business: the game itself spends its time on them. */
+    private static void sweep(ServerLevel level) {
+        List<ItemEntity> items = new ArrayList<>();
+        level.getEntities(EntityType.ITEM, e -> true, items);
+        items.forEach(ItemEntity::discard);
     }
 
     private static BlockPos outside(int player) {

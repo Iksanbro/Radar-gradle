@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 
-/** Fuel of a plunge stove. It burns only while the plunge's thermometer asks for heat (an automatic damper). */
+/** Fuel of a plunge stove. The thermometer opens the damper just as far as the water needs, and that is how fast the fuel burns. */
 public class PlungeStoveBlockEntity extends BlockEntity {
     public static final int MAX_FUEL = 12000;
     private static final int DEMAND_WINDOW = 40;
@@ -32,6 +32,10 @@ public class PlungeStoveBlockEntity extends BlockEntity {
     private final FuelBin fuel = new FuelBin(MAX_FUEL, this::setChanged);
     private int savedFuel;
     private long lastDemand = NEVER;
+    /** How far the damper is open, 0..1. */
+    private double open = 1.0;
+    /** Fuel that has burnt but does not make a whole tick yet. */
+    private double burnt;
 
     public PlungeStoveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PLUNGE_STOVE.get(), pos, state);
@@ -50,7 +54,9 @@ public class PlungeStoveBlockEntity extends BlockEntity {
     public void burnSecond() {
         boolean burning = isBurning();
         if (burning) {
-            fuel.burn(20);
+            burnt += 20.0 * open;
+            fuel.burn((int) burnt);
+            burnt -= (int) burnt;
             if (fuel.isEmpty() || Math.abs(savedFuel - fuel.ticks()) >= SAVED_FUEL_TOLERANCE) {
                 savedFuel = fuel.ticks();
                 setChanged();
@@ -61,9 +67,10 @@ public class PlungeStoveBlockEntity extends BlockEntity {
         }
     }
 
-    /** The thermometer wants heat this second. */
-    public void demand(long gameTime) {
+    /** The thermometer wants this share of the stove's heat this second. */
+    public void demand(long gameTime, double share) {
         lastDemand = gameTime;
+        open = share;
     }
 
     public boolean isBurning() {
@@ -91,13 +98,18 @@ public class PlungeStoveBlockEntity extends BlockEntity {
         MutableComponent line = Component.translatable("block.bathhouse.plunge_stove").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY));
         line.append(!fuel.isEmpty()
-                ? Component.translatable("bathhouse.appliance.fuel", StringUtil.formatTickDuration(fuel.ticks(), 20f))
+                ? Component.translatable("bathhouse.appliance.fuel", StringUtil.formatTickDuration(lasts(), 20f))
                 : Component.translatable("bathhouse.appliance.no_fuel").withStyle(ChatFormatting.RED));
         if (!fuel.isEmpty() && !isBurning()) {
             line.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("bathhouse.plunge.stove_idle").withStyle(ChatFormatting.GRAY));
         }
         return line;
+    }
+
+    /** How long the fuel will last with the damper open as it is now, ticks. */
+    private int lasts() {
+        return (int) (fuel.ticks() / (isBurning() ? Math.max(0.05, open) : 1.0));
     }
 
     public int fuel() {

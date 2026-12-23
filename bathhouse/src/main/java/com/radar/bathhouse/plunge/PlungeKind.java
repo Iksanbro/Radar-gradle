@@ -70,6 +70,11 @@ public enum PlungeKind {
         return this != COLD;
     }
 
+    /** The temperature a stove keeps up by itself, near the upper end of the ideal range. */
+    public double holds() {
+        return idealMax - 0.5;
+    }
+
     public List<Holder<MobEffect>> effects() {
         return effects;
     }

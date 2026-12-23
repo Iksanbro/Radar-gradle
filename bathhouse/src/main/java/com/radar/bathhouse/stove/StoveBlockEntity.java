@@ -173,6 +173,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         } else {
             power = type.power() * level.getBestNeighborSignal(worldPosition) / 15.0;
         }
+        boolean on = type.burnsFuel() ? burning : power > 0.0;
         if (core >= type.maxCore()) {
             power = 0.0;
         }
@@ -197,7 +198,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             link.clear();
         }
 
-        running = type.burnsFuel() ? burning : power > 0.0;
+        running = on; // also while the core is at its limit
         BlockState state = getBlockState();
         if (state.getValue(FireboxBlock.LIT) != running) {
             level.setBlock(worldPosition, state.setValue(FireboxBlock.LIT, running), Block.UPDATE_ALL);
