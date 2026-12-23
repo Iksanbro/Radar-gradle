@@ -8,6 +8,7 @@ import com.radar.bathhouse.climate.BathAssessment;
 import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
+import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.registry.ModDamageTypes;
 import java.util.ArrayList;
@@ -44,6 +45,11 @@ public final class BathSessionTracker {
     /** Brooms and mitts can save this share of the session, no more: a buff takes some steaming, not just swinging. */
     public static final double TOOL_SHARE = 0.5;
     public static final double OVERHEAT_TEMPERATURE = BathClassifier.DANGER_TEMPERATURE;
+    /** Long enough for the world to start swaying (vanilla lets it settle in the last three seconds). */
+    private static final int NAUSEA_TICKS = 240;
+    /** Percent of carbon monoxide from which one gets weak and slow. */
+    private static final double WEAKENING_FUMES = 60.0;
+    private static final double POISONOUS_FUMES = 85.0;
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Warmth> WARMED = new HashMap<>();
@@ -189,8 +195,8 @@ public final class BathSessionTracker {
                 session.interrupted = true;
             }
             trackFailure(player, session, assessment, gauge);
-            if (gauge.scan() != null && !gauge.scan().sources().isEmpty()) {
-                // Only nag in rooms that are actually set up as a bath.
+            if (gauge.scan() != null && !gauge.scan().sources().isEmpty() || gauge.monoxide() >= GaugeReading.FUMES / 2.0) {
+                // Only nag in rooms that are actually set up as a bath, or warn of fumes.
                 player.displayClientMessage(notReadyLine(assessment, gauge, session.failSeconds), true);
             }
         }
@@ -299,26 +305,35 @@ public final class BathSessionTracker {
             climate.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("bathhouse.climate.smoke", BathClassifier.fmt(gauge.smoke())).withStyle(ChatFormatting.DARK_GRAY));
         }
+        if (gauge.monoxide() >= GaugeReading.FUMES / 2.0) {
+            climate.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(Component.translatable("bathhouse.climate.fumes", BathClassifier.fmt(gauge.monoxide()))
+                            .withStyle(gauge.monoxide() >= GaugeReading.FUMES ? ChatFormatting.RED : ChatFormatting.YELLOW));
+        }
         return climate;
     }
 
     private static void applyHazards(ServerPlayer player, BathGaugeBlockEntity gauge) {
-        if (player.isCreative()) {
-            return;
-        }
         double temperature = gauge.temperature();
-        if (BathConfig.OVERHEAT_DAMAGE.get() && temperature > OVERHEAT_TEMPERATURE) {
+        if (BathConfig.OVERHEAT_DAMAGE.get() && temperature > OVERHEAT_TEMPERATURE && !player.isCreative()) {
             float damage = 1.0F + (float) ((temperature - OVERHEAT_TEMPERATURE) / 20.0);
             player.hurt(player.damageSources().source(ModDamageTypes.OVERHEAT), damage);
         }
-        double smoke = gauge.smoke();
-        if (BathConfig.SMOKE_HAZARDS.get() && smoke >= 40.0) {
-            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
-            if (smoke >= 60.0) {
-                player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0));
-                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 0));
-            }
-            if (smoke >= 85.0) {
+        if (BathConfig.SMOKE_HAZARDS.get() && gauge.monoxide() >= GaugeReading.FUMES) {
+            breatheFumes(player, gauge.monoxide());
+        }
+    }
+
+    /** Carbon monoxide makes one sick, whoever it is; a survival player also gets weak, and in the end poisoned. */
+    private static void breatheFumes(ServerPlayer player, double monoxide) {
+        MobEffectInstance nausea = player.getEffect(MobEffects.CONFUSION);
+        if (nausea == null || nausea.endsWithin(NAUSEA_TICKS - 40)) {
+            player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, NAUSEA_TICKS, 0));
+        }
+        if (monoxide >= WEAKENING_FUMES && !player.isCreative()) {
+            player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 0));
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 0));
+            if (monoxide >= POISONOUS_FUMES) {
                 player.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
             }
         }

@@ -7,6 +7,8 @@ import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.registry.ModBlocks;
+import com.radar.bathhouse.registry.ModParticles;
 import com.radar.bathhouse.session.BathSessionTracker;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -344,11 +346,47 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         fuel.drop(level, pos);
     }
 
+    /** Temperature of the air around the stove. */
+    private double environment() {
+        return isLinked() ? link.roomTemperature() : level == null ? 15.0 : ambient.temperature(level, worldPosition);
+    }
+
     /** Temperature of the stones of this stove's heater. */
     public double stoneTemperature() {
-        double environment = isLinked() ? link.roomTemperature() : level == null ? 15.0 : ambient.temperature(level, worldPosition);
-        double c = Double.isNaN(core) ? environment : core;
-        return environment + assembly().chamber().stoneHeat() * share() * (c - environment);
+        return warmth(assembly().chamber().stoneHeat() * share());
+    }
+
+    /** A part that is only this much of the way from the air's temperature to that of the fire. */
+    private double warmth(double share) {
+        double environment = environment();
+        return environment + share * ((Double.isNaN(core) ? environment : core) - environment);
+    }
+
+    /** How warm one of the stove's blocks is. */
+    public double temperatureOf(BlockPos pos) {
+        StoveStructure.Assembly asm = assembly();
+        if (pos.equals(worldPosition)) {
+            return warmth(1.0);
+        }
+        if (pos.equals(asm.chamberPos())) {
+            StovePartBlockEntity boiler = asm.chamber() == ChamberType.BOILER ? part(pos) : null;
+            return boiler != null && boiler.waterAmount() > 0 ? Math.min(BOILING, warmth(1.0)) : stoneTemperature();
+        }
+        StovePartBlockEntity part = part(pos);
+        if (part != null && part.waterAmount() > 0) {
+            return part.waterTemperature();
+        }
+        int distance = asm.flue().distance(pos);
+        if (distance >= 0) { // smoke cools down on its way; a brick flue is cooler outside than a steel one
+            double skin = level != null && level.getBlockState(pos).is(ModBlocks.CHIMNEY.get()) ? 0.35 : 0.65;
+            return warmth((burning() ? skin : skin * 0.3) * Math.pow(0.93, distance));
+        }
+        return warmth(0.3); // ash pit, fuel tunnel, cladding
+    }
+
+    /** How much of the water thrown on stones of this temperature becomes steam, 0..1. */
+    public static double steaming(double stones, boolean hotWater) {
+        return Mth.clamp((stones - 100.0) / 150.0 + (hotWater ? 0.25 : 0.0), 0.0, 1.0);
     }
 
     /**
@@ -365,7 +403,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             core = ambient.temperature(level, worldPosition);
         }
         double stones = stoneTemperature();
-        double efficiency = Mth.clamp((stones - 100.0) / 150.0 + (hot ? 0.25 : 0.0), 0.0, 1.0);
+        double efficiency = steaming(stones, hot);
         BlockPos at = heater.getBlockPos();
         double x = at.getX() + 0.5;
         double y = at.getY() + 1.0;
@@ -387,7 +425,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
         level.playSound(null, at, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.6F + (float) efficiency * 0.4F,
                 0.8F + level.random.nextFloat() * 0.4F);
-        level.sendParticles(ParticleTypes.CLOUD, x, y + 0.2, z, 4 + (int) (steam / 50.0), 0.3, 0.3, 0.3, 0.04);
+        level.sendParticles(ModParticles.STEAM.get(), x, y + 0.2, z, 3 + (int) (steam / 50.0), 0.25, 0.15, 0.25, 0.025);
         level.sendParticles(ParticleTypes.WHITE_SMOKE, x, y, z, 6, 0.3, 0.1, 0.3, 0.02);
         if (!hot && heater.crackPoorStone(level.random)) {
             level.playSound(null, at, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.0F, 0.7F);

@@ -32,13 +32,18 @@ class Model:
 
     # -------------------------------------------------------------------------------- the basic piece
     def box(self, a, b, faces, rot=None, glow=False, shade=True):
-        """faces: side -> (texture, uv or None[, rotation]). Which neighbour hides a face is worked out here."""
+        """faces: side -> (texture, uv or None[, rotation]). Which neighbour hides a face is worked out here.
+        glow: True for fire and lamps, or the least light of the part, as {'block_light': 7}."""
+        if not faces:
+            return self  # the game refuses a whole model for a single part without sides
         (x0, y0, z0), (x1, y1, z1) = a, b
         el = {'from': [num(16 - x1), num(y0), num(-z1)], 'to': [num(16 - x0), num(y1), num(-z0)]}
         if rot:
             axis, angle, (ox, oy, oz) = rot  # as seen by the viewer; the model looks north, so x and z are mirrored
             el['rotation'] = {'angle': num(angle if axis == 'y' else -angle), 'axis': axis, 'origin': [num(16 - ox), num(oy), num(-oz)]}
-        if glow:
+        if isinstance(glow, dict):
+            el['neoforge_data'] = dict(glow)
+        elif glow:
             el['neoforge_data'] = dict(GLOW)
             shade = False
         if not shade:

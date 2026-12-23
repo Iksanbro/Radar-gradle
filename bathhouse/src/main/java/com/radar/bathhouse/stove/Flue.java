@@ -161,12 +161,17 @@ public final class Flue {
     }
 
     private boolean contains(BlockPos pos) {
+        return distance(pos) >= 0;
+    }
+
+    /** How many blocks the smoke has travelled when it gets to this one, starting with 0; -1 if it never does. */
+    public int distance(BlockPos pos) {
         for (int i = 0; i < steps.size(); i++) {
             if (steps.get(i).pos().equals(pos)) {
-                return true;
+                return steps.get(i).length() - 1;
             }
         }
-        return false;
+        return -1;
     }
 
     public static boolean isFlue(BlockState state) {

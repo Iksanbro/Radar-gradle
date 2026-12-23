@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
@@ -66,6 +68,24 @@ public final class PlungeRegistry {
             for (int i = 0; i < plunges.size(); i++) {
                 if (plunges.get(i).isInMedium(player)) {
                     return plunges.get(i);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The plunge that has this block in its basin or walls, or null. */
+    @Nullable
+    public static PlungeControllerBlockEntity at(Level level, BlockPos pos) {
+        Long2ObjectMap<List<PlungeControllerBlockEntity>> chunks = CHUNKS.get(level.dimension());
+        if (chunks == null) {
+            return null;
+        }
+        for (Direction side : Direction.values()) {
+            BlockPos beside = pos.relative(side);
+            for (PlungeControllerBlockEntity plunge : chunks.getOrDefault(ChunkPos.asLong(beside), List.of())) {
+                if (plunge.scan() != null && (plunge.scan().contains(beside) || plunge.scan().contains(pos))) {
+                    return plunge;
                 }
             }
         }

@@ -7,6 +7,7 @@ import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
@@ -26,11 +27,13 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -60,10 +63,12 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private static final double LEAK_SMOKE_EXCHANGE = 0.15;
     private static final int SCAN_INTERVAL = 2;
     private static final int IDLE_SCAN_INTERVAL = 10;
-    /** With no player this close (blocks) the room is idle: scanned rarely, and no particles. */
+    /** With no player this close (blocks) the room is idle and scanned rarely. */
     private static final double WATCHED_DISTANCE = 32.0;
     /** The climate is written to disk again after it has changed this much, not every second. */
     private static final double SAVED_TOLERANCE = 1.0;
+    /** Share of the way to its new place that a needle goes in one tick. */
+    private static final float NEEDLE_SPEED = 0.12F;
 
     private final int phase;
     private final Ambient ambient = new Ambient();
@@ -83,6 +88,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private double savedTemperature = Double.NaN;
     private double savedVapour = Double.NaN;
     private double savedSmoke;
+    private GaugeReading reading = GaugeReading.NONE;
+    private final float[] needles = new float[2];
+    private final float[] oldNeedles = new float[2];
 
     public BathGaugeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BATH_GAUGE.get(), pos, state);
@@ -130,11 +138,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
         reassess();
         if (mainGauge() == this) {
             visitPlayers(level);
-            if (watched) {
-                spawnAmbientParticles(level);
-            }
         }
         updateBlockState();
+        show(level);
         saveIfChanged();
     }
 
@@ -307,29 +313,6 @@ public class BathGaugeBlockEntity extends BlockEntity {
                 || scan.contains(player.getX(), player.getEyeY(), player.getZ()));
     }
 
-    private void spawnAmbientParticles(ServerLevel level) {
-        if (scan == null || leaky) {
-            return;
-        }
-        long[] cells = scan.cells();
-        if (cells.length == 0) {
-            return;
-        }
-        int smokePuffs = (int) (smoke / 15.0);
-        for (int i = 0; i < smokePuffs; i++) {
-            BlockPos cell = BlockPos.of(cells[level.random.nextInt(cells.length)]);
-            level.sendParticles(smoke > 50 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE,
-                    cell.getX() + 0.5, cell.getY() + 0.5, cell.getZ() + 0.5, 2, 0.3, 0.3, 0.3, 0.005);
-        }
-        if (humidity() > 75.0 && temperature > 35.0) {
-            for (int i = 0; i < 2; i++) {
-                BlockPos cell = BlockPos.of(cells[level.random.nextInt(cells.length)]);
-                level.sendParticles(ParticleTypes.WHITE_SMOKE, cell.getX() + 0.5, cell.getY() + 0.5, cell.getZ() + 0.5,
-                        3, 0.35, 0.35, 0.35, 0.01);
-            }
-        }
-    }
-
     private void updateBlockState() {
         if (level == null) {
             return;
@@ -337,11 +320,8 @@ public class BathGaugeBlockEntity extends BlockEntity {
         BlockState state = getBlockState();
         if (state.getBlock() instanceof BathGaugeBlock) {
             boolean ready = assessment.ready();
-            int heat = Climate.needle(state.getValue(BathGaugeBlock.HEAT), 7, temperature(), BathGaugeBlock.DEGREES_PER_MARK);
             if (state.getValue(BathGaugeBlock.ACTIVE) != ready) {
-                level.setBlock(worldPosition, state.setValue(BathGaugeBlock.ACTIVE, ready).setValue(BathGaugeBlock.HEAT, heat), Block.UPDATE_ALL);
-            } else if (state.getValue(BathGaugeBlock.HEAT) != heat) {
-                level.setBlock(worldPosition, state.setValue(BathGaugeBlock.HEAT, heat), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.setBlock(worldPosition, state.setValue(BathGaugeBlock.ACTIVE, ready), Block.UPDATE_ALL);
             }
         }
         int signal = comparatorSignal();
@@ -349,6 +329,45 @@ public class BathGaugeBlockEntity extends BlockEntity {
             lastSignal = signal;
             level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
         }
+    }
+
+    /** Tells the clients that can see the gauge what it shows now. */
+    private void show(ServerLevel level) {
+        GaugeReading now = GaugeReading.of(temperature(), humidity(), smoke, monoxide);
+        if (!now.equals(reading)) {
+            reading = now;
+            level.getChunkSource().blockChanged(worldPosition);
+        }
+    }
+
+    /** What the gauge shows, on both sides. */
+    public GaugeReading reading() {
+        return reading;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        reading.write(tag);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** The needles swing to their new place. */
+    public static void clientTick(Level level, BlockPos pos, BlockState state, BathGaugeBlockEntity gauge) {
+        gauge.oldNeedles[0] = gauge.needles[0];
+        gauge.oldNeedles[1] = gauge.needles[1];
+        gauge.needles[0] += (gauge.reading.temperature() - gauge.needles[0]) * NEEDLE_SPEED;
+        gauge.needles[1] += (gauge.reading.humidity() - gauge.needles[1]) * NEEDLE_SPEED;
+    }
+
+    /** Where a needle stands: 0 is the temperature, 1 the humidity. */
+    public float needle(int which, float partialTick) {
+        return Mth.lerp(partialTick, oldNeedles[which], needles[which]);
     }
 
     public int comparatorSignal() {
@@ -421,6 +440,10 @@ public class BathGaugeBlockEntity extends BlockEntity {
                         BathClassifier.fmt(temperature()), BathClassifier.fmt(humidity()), BathClassifier.fmt(smoke),
                         BathClassifier.fmt(level == null ? 0 : ambient.temperature(level, worldPosition)))
                 .withStyle(ChatFormatting.WHITE));
+        if (monoxide >= 1.0) {
+            player.sendSystemMessage(Component.translatable(monoxide >= GaugeReading.FUMES ? "bathhouse.report.fumes_danger" : "bathhouse.report.fumes",
+                    BathClassifier.fmt(monoxide)).withStyle(monoxide >= GaugeReading.FUMES ? ChatFormatting.RED : ChatFormatting.GRAY));
+        }
 
         if (sources.isEmpty()) {
             player.sendSystemMessage(Component.translatable("bathhouse.report.no_appliances").withStyle(ChatFormatting.YELLOW));
@@ -550,12 +573,12 @@ public class BathGaugeBlockEntity extends BlockEntity {
     // Accessors (also used by game tests)
 
     public double temperature() {
-        return Double.isNaN(temperature) ? 0.0 : temperature;
+        return !Double.isNaN(temperature) ? temperature : level == null ? 0.0 : ambient.temperature(level, worldPosition);
     }
 
     public double humidity() {
         if (Double.isNaN(temperature) || Double.isNaN(vapour)) {
-            return 0.0;
+            return Climate.AMBIENT_HUMIDITY * 100.0;
         }
         return Climate.relativeHumidity(temperature, vapour);
     }
@@ -616,6 +639,15 @@ public class BathGaugeBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        if (GaugeReading.isIn(tag)) { // from the server
+            boolean first = reading.equals(GaugeReading.NONE);
+            reading = GaugeReading.read(tag);
+            if (first) { // needles do not swing up from zero whenever one comes near
+                needles[0] = oldNeedles[0] = reading.temperature();
+                needles[1] = oldNeedles[1] = reading.humidity();
+            }
+            return;
+        }
         temperature = load(tag, "Temperature", -50.0, 500.0, Double.NaN);
         vapour = load(tag, "Vapour", 0.0, 5000.0, Double.NaN);
         smoke = load(tag, "Smoke", 0.0, 100.0, 0.0);

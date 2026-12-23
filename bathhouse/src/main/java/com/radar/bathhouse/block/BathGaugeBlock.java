@@ -34,7 +34,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -48,19 +47,16 @@ public class BathGaugeBlock extends BaseEntityBlock {
     public static final MapCodec<BathGaugeBlock> CODEC = simpleCodec(BathGaugeBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
-    /** Position of the needle, one for every {@link #DEGREES_PER_MARK} degrees. */
-    public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 7);
-    public static final double DEGREES_PER_MARK = 15.0;
 
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
-            Direction.NORTH, Block.box(1, 1, 14, 15, 15, 16),
-            Direction.SOUTH, Block.box(1, 1, 0, 15, 15, 2),
-            Direction.EAST, Block.box(0, 1, 1, 2, 15, 15),
-            Direction.WEST, Block.box(14, 1, 1, 16, 15, 15));
+            Direction.NORTH, Block.box(0, 2, 14, 16, 15, 16),
+            Direction.SOUTH, Block.box(0, 2, 0, 16, 15, 2),
+            Direction.EAST, Block.box(0, 2, 0, 2, 15, 16),
+            Direction.WEST, Block.box(14, 2, 0, 16, 15, 16));
 
     public BathGaugeBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false).setValue(HEAT, 0));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false));
     }
 
     @Override
@@ -70,7 +66,7 @@ public class BathGaugeBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ACTIVE, HEAT);
+        builder.add(FACING, ACTIVE);
     }
 
     @Nullable
@@ -130,8 +126,8 @@ public class BathGaugeBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        return level.isClientSide ? null
-                : createTickerHelper(blockEntityType, ModBlockEntities.BATH_GAUGE.get(), BathGaugeBlockEntity::serverTick);
+        return createTickerHelper(blockEntityType, ModBlockEntities.BATH_GAUGE.get(),
+                level.isClientSide ? BathGaugeBlockEntity::clientTick : BathGaugeBlockEntity::serverTick);
     }
 
     @Override

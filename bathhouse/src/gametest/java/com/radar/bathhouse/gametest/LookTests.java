@@ -208,8 +208,10 @@ public class LookTests {
         helper.setBlock(GAUGE.west(), ModBlocks.BATH_GAUGE.get().defaultBlockState().setValue(BathGaugeBlock.FACING, Direction.SOUTH));
         TestWorld.everyTick(helper, tick -> gauge.mainGauge().setClimate(90.0, 10.0, 0.0));
         helper.runAfterDelay(65, () -> {
-            helper.assertBlockProperty(GAUGE, BathGaugeBlock.HEAT, 6);
-            helper.assertBlockProperty(GAUGE.west(), BathGaugeBlock.HEAT, 6); // the spare gauge shows the same
+            BathGaugeBlockEntity spare = helper.getBlockEntity(GAUGE.west());
+            for (BathGaugeBlockEntity one : new BathGaugeBlockEntity[]{gauge, spare}) { // each second the air cools a little before it is shown
+                expect(helper, Math.abs(one.reading().temperature() - 90) <= 3 && Math.abs(one.reading().humidity() - 10) <= 2, "the dials show the air: " + one.reading());
+            }
             helper.succeed();
         });
     }
@@ -399,6 +401,14 @@ public class LookTests {
             missing.add("model " + id);
             return;
         }
+        checkModel(id, json, seen, missing);
+        if (json.has("base")) { // one model for the hand, another for the inventory
+            checkModel(id + " in the hand", json.getAsJsonObject("base"), seen, missing);
+            json.getAsJsonObject("perspectives").entrySet().forEach(view -> checkModel(id + " in " + view.getKey(), view.getValue().getAsJsonObject(), seen, missing));
+        }
+    }
+
+    private static void checkModel(String id, JsonObject json, Map<String, Boolean> seen, List<String> missing) {
         if (json.has("parent")) {
             checkModel(json.get("parent").getAsString(), seen, missing);
         }
@@ -414,12 +424,46 @@ public class LookTests {
         }
         if (json.has("elements")) {
             for (JsonElement element : json.getAsJsonArray("elements")) {
-                for (Map.Entry<String, JsonElement> face : element.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
-                    String texture = face.getValue().getAsJsonObject().get("texture").getAsString().substring(1);
-                    if (!names.contains(texture)) {
-                        missing.add("texture #" + texture + " of " + id);
-                    }
+                checkElement(id, element.getAsJsonObject(), names, missing);
+            }
+        }
+        if (json.has("overrides")) {
+            json.getAsJsonArray("overrides").forEach(override -> checkModel(override.getAsJsonObject().get("model").getAsString(), seen, missing));
+        }
+    }
+
+    /** One mistake in one part, and the game shows a purple cube instead of the whole model. */
+    private static void checkElement(String id, JsonObject element, Set<String> textures, List<String> missing) {
+        JsonObject faces = element.getAsJsonObject("faces");
+        if (faces.isEmpty() || faces.size() > 6) {
+            missing.add("sides of a part of " + id);
+        }
+        for (Map.Entry<String, JsonElement> face : faces.entrySet()) {
+            JsonObject side = face.getValue().getAsJsonObject();
+            String texture = side.get("texture").getAsString().substring(1);
+            if (!textures.contains(texture)) {
+                missing.add("texture #" + texture + " of " + id);
+            }
+            if (Direction.byName(face.getKey()) == null) {
+                missing.add("side " + face.getKey() + " of " + id);
+            }
+            for (JsonElement uv : side.getAsJsonArray("uv")) {
+                if (uv.getAsFloat() < 0.0F || uv.getAsFloat() > 16.0F) {
+                    missing.add("place in the texture, " + uv + ", of " + id);
                 }
+            }
+        }
+        for (String corner : new String[]{"from", "to"}) {
+            for (JsonElement at : element.getAsJsonArray(corner)) {
+                if (at.getAsFloat() < -16.0F || at.getAsFloat() > 32.0F) {
+                    missing.add("place of a part, " + at + ", of " + id);
+                }
+            }
+        }
+        if (element.has("rotation")) {
+            float angle = Math.abs(element.getAsJsonObject("rotation").get("angle").getAsFloat());
+            if (angle != 0.0F && angle != 22.5F && angle != 45.0F) {
+                missing.add("turn of a part by " + angle + " of " + id);
             }
         }
     }

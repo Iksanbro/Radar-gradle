@@ -82,6 +82,7 @@ final class Bot {
 
     /** Reads the packets the server sent and answers those a client must answer. */
     private void drain() {
+        player.connection.resumeFlushing(); // during a tick the server holds packets back until its end
         Object message;
         while ((message = channel.readOutbound()) != null) {
             if (message instanceof ClientboundSystemChatPacket packet) {

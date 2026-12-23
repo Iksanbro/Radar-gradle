@@ -4,6 +4,7 @@ import com.radar.bathhouse.Bathhouse;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.BathToolItem;
+import com.radar.bathhouse.item.HandThermometerItem;
 import com.radar.bathhouse.item.LadleItem;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -30,6 +31,9 @@ public final class ModItems {
     public static final DeferredItem<BathToolItem> SCRUB_MITT = ITEMS.register("scrub_mitt",
             () -> new BathToolItem(new Item.Properties().durability(96), BathType.MIST, null,
                     SoundEvents.WOOL_HIT, ParticleTypes.BUBBLE_POP));
+
+    public static final DeferredItem<HandThermometerItem> HAND_THERMOMETER = ITEMS.register("hand_thermometer",
+            () -> new HandThermometerItem(new Item.Properties().stacksTo(1)));
 
     private ModItems() {
     }

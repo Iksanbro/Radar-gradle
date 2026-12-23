@@ -37,6 +37,16 @@ public final class RoomScanner {
     }
 
     public static RoomScan scan(Level level, BlockPos start, int maxVolume) {
+        return scan(level, start, maxVolume, false);
+    }
+
+    /** Only the air of a room and where it gets out, for clients. Open doors end the room as well and are listed with the open vents. */
+    public static RoomScan scanAir(Level level, BlockPos start, int maxVolume) {
+        return scan(level, start, maxVolume, true);
+    }
+
+    /** @param airOnly leaves out sources and materials: what is remembered about materials belongs to the server thread */
+    private static RoomScan scan(Level level, BlockPos start, int maxVolume, boolean airOnly) {
         LongOpenHashSet interior = new LongOpenHashSet(64);
         long[] cells = new long[64]; // the queue of the fill; in the end, all air blocks of the room
         int size = 0;
@@ -74,6 +84,10 @@ public final class RoomScanner {
                     }
                 }
                 BlockState state = chunk.getBlockState(next);
+                if (airOnly && isOpenDoor(state)) {
+                    remember(openVents, next);
+                    continue;
+                }
                 if (isPassable(level, next, state)) {
                     if (size >= maxVolume) {
                         return RoomScan.OPEN;
@@ -96,10 +110,14 @@ public final class RoomScanner {
                 }
 
                 Block block = state.getBlock();
-                if (block instanceof ApplianceBlock) {
-                    remember(sources, next);
-                } else if (Flue.isFlue(state)) {
+                if (Flue.isFlue(state)) {
                     remember(flueBlocks, next); // it may only be passing through on its way from another room
+                } else if (block instanceof SmokeVentBlock) {
+                    remember(state.getValue(SmokeVentBlock.OPEN) ? openVents : closedVents, next);
+                } else if (airOnly) {
+                    continue;
+                } else if (block instanceof ApplianceBlock) {
+                    remember(sources, next);
                 } else if (block instanceof FireboxBlock || block instanceof StovePartBlock) {
                     if (stoveParts.contains(next)) {
                         continue; // seen from another side
@@ -115,8 +133,6 @@ public final class RoomScanner {
                     }
                 } else if (block instanceof WaterVesselBlock) {
                     continue; // a barrel is furniture and no part of the walls
-                } else if (block instanceof SmokeVentBlock) {
-                    remember(state.getValue(SmokeVentBlock.OPEN) ? openVents : closedVents, next);
                 } else {
                     faces[WallMaterial.of(state).ordinal()]++;
                     if (WallMaterial.isMarble(state)) {
@@ -173,6 +189,12 @@ public final class RoomScanner {
         if (!list.contains(pos)) {
             list.add(pos.immutable());
         }
+    }
+
+    private static boolean isOpenDoor(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof DoorBlock && state.getValue(DoorBlock.OPEN) || block instanceof TrapDoorBlock && state.getValue(TrapDoorBlock.OPEN)
+                || block instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN);
     }
 
     /** Whether air (and heat) passes through this block. */

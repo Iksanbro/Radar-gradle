@@ -27,6 +27,11 @@ public final class ModComponents {
             COMPONENTS.register("broom_soaked",
                     () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, 64)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
+    /** What a hand thermometer has shown last, °C. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> THERMOMETER_READING =
+            COMPONENTS.register("thermometer_reading",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     private ModComponents() {
     }
 }

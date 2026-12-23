@@ -147,6 +147,10 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
         return running;
     }
 
+    public double coreTemperature() {
+        return !Double.isNaN(core) ? core : isLinked() ? link.roomTemperature() : level == null ? 15.0 : ambient.temperature(level, worldPosition);
+    }
+
     public WaterTank tank() {
         return tank;
     }

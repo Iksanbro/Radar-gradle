@@ -620,29 +620,105 @@ def warm_lounger():
 DIAL = ((5, 13, 11, 14), (4, 12, 12, 13), (3, 11, 13, 12), (2, 5, 14, 11), (3, 4, 13, 5), (4, 3, 12, 4), (5, 2, 11, 3))
 
 
+GAUGE_DIALS = ((4.25, 10.5), (11.75, 10.5))  # centres; GaugeRenderer draws the needles there and the numbers on the plates
+
+
+def gauge_board():
+    """The board with everything that never moves."""
+    wood, face = tex('bath_gauge_wood'), tex('bath_gauge_face')
+    m = Model(wood)
+    m.box((0, 2, -16), (16, 15, -15), {'front': (wood, None), 'back': (wood, None), 'left': (wood, [15, 1, 16, 14]), 'right': (wood, [0, 1, 1, 14]),
+                                       'up': (wood, [0, 1, 16, 2]), 'down': (wood, [0, 13, 16, 14])})
+    glow = {'block_light': 7}  # the faces shimmer a little, so that one can read them in a dark bath
+    for i, (cx, cy) in enumerate(GAUGE_DIALS):
+        u = 8 * i
+        for x0, y0, x1, y1 in ((-2.7, -2.2, 2.7, 2.2), (-2.2, 2.2, 2.2, 2.7), (-2.2, -2.7, 2.2, -2.2)):  # the face, without the corners that would stick out of the ring
+            m.box((cx + x0, cy + y0, -14.7), (cx + x1, cy + y1, -14.7), {'front': (face, [u + 3.5 + x0, 3.5 - y1, u + 3.5 + x1, 3.5 - y0])}, glow=glow)
+        for angle in (0, 45):  # an eight-sided brass ring
+            for side in range(4):
+                ring_piece(m, cx, cy, side, angle, face)
+        m.box((cx - 3.3, 2.7, -15), (cx + 3.3, 5.7, -14.7), {'front': (face, [u, 8, u + 6.6, 11]), 'up': (face, [u, 12, u + 6.6, 12.3]), 'down': (face, [u, 15, u + 6.6, 15.3]),
+                                                             'left': (face, [0, 12, 0.3, 15]), 'right': (face, [0, 12, 0.3, 15])}, glow=glow)
+    for x, y in ((8, 7.4),):  # a nail
+        m.swatch((x - 0.5, y - 0.5, -15), (x + 0.5, y + 0.5, -14.6), face, 4, 12, sides=('front', 'left', 'right', 'up', 'down'))
+    return m
+
+
+def on_dial(m, dial, degrees, r0, r1, half, z0, z1, material):
+    """Something small that points outwards from the centre of a dial, so many degrees clockwise from the top (a multiple of 22.5)."""
+    cx, cy = GAUGE_DIALS[dial]
+    side = round(degrees / 90)
+    turn = 90 * side - degrees
+    x0, y0, x1, y1 = ((-half, r0, half, r1), (r0, -half, r1, half), (-half, -r1, half, -r0), (-r1, -half, -r0, half))[side % 4]
+    m.swatch((cx + x0, cy + y0, z0), (cx + x1, cy + y1, z1), tex('bath_gauge_marks'), *material, sides=('front', 'left', 'right', 'up', 'down'),
+             rot=('z', turn, (cx, cy, z0)) if turn else None)
+
+
+def gauge_item():
+    """As it hangs on the wall of a good steam lodge. In the world GaugeRenderer draws the scales and the needles."""
+    m = gauge_board()
+    marks = tex('bath_gauge_marks')
+    aqua, gold, red, blue, dark = ((3 * i, 0) for i in range(5))
+    for dial, zones in enumerate((((-45, aqua), (0, gold), (22.5, gold), (45, red), (67.5, red), (90, red)),
+                                  ((-112.5, red), (-22.5, gold), (0, gold), (22.5, gold), (45, gold), (112.5, aqua)))):
+        for degrees, color in zones:
+            on_dial(m, dial, degrees, 1.75, 2.5, 0.5, -14.7, -14.65, color)
+        on_dial(m, dial, (22.5, 0)[dial], -0.9, 2.2, 0.25, -14.6, -14.35, (red, blue)[dial])
+        cx, cy = GAUGE_DIALS[dial]
+        m.swatch((cx - 0.45, cy - 0.45, -14.7), (cx + 0.45, cy + 0.45, -14.15), marks, *dark, sides=('front', 'left', 'right', 'up', 'down'))
+        for x0, x1 in ((-2.2, -0.7), (-0.2, 1.3), (1.8, 2.4)):  # something is written on the plates
+            m.swatch((cx + x0, 3.4, -14.7), (cx + x1, 5, -14.65), marks, *(red, blue)[dial], sides=('front',))
+    m.swatch((7.2, 13, -15), (8.8, 14.6, -14.2), tex('bath_gauge_lamp_on'), 1, 1, sides=('front', 'left', 'right', 'up', 'down'))
+    hand = {'rotation': [0, 172, -4], 'translation': [0, 3.4, 5.5], 'scale': [0.6] * 3}
+    held = {'rotation': [68, 180, 0], 'translation': [0, 3.4, 5], 'scale': [0.5] * 3}
+    write('models/item/bath_gauge.json', {'gui_light': 'front', **m.json(display={
+        'gui': {'rotation': [0, 180, 0], 'translation': [0, -0.5, 0]}, 'fixed': {'translation': [0, -0.5, -7.5]},
+        'ground': {'translation': [0, 2, -3.75], 'scale': [0.5] * 3}, 'head': {'translation': [0, 6, -14.5]},
+        'firstperson_righthand': hand, 'firstperson_lefthand': hand, 'thirdperson_righthand': held, 'thirdperson_lefthand': held})})
+
+
 def bath_gauge():
     wood = tex('bath_gauge_wood')
-    m = Model(wood)
-    for x0, y0, x1, y1 in ((2, 1, 14, 15), (1, 2, 2, 14), (14, 2, 15, 14)):
-        m.box((x0, y0, -16), (x1, y1, -15), {s: (wood, None if s in ('front', 'back') else [x0, 0, x1, 1] if s in ('up', 'down') else [0, 16 - y1, 1, 16 - y0])
-                                             for s in ('front', 'back', 'left', 'right', 'up', 'down')})
-    model('bath_gauge', m)
-    for heat in range(8):
-        dial = tex(f'bath_gauge_{heat}')
-        m = Model(wood)
-        for x0, y0, x1, y1 in DIAL:
-            m.pull(x0, y0, x1, y1, -15, -14, dial)
-        model(f'bath_gauge_dial_{heat}', m)
+    model('bath_gauge', gauge_board())
     for lit in (False, True):
         lamp = tex('bath_gauge_lamp' + ('_on' if lit else ''))
         m = Model(wood)
-        m.box((12.5, 1.5, -15), (14, 3, -14), {s: (lamp, [0, 0, 8, 8]) for s in ('front', 'left', 'right', 'up', 'down')}, glow=lit)
+        m.box((7.2, 13, -15), (8.8, 14.6, -14.2), {s: (lamp, [0, 0, 8, 8]) for s in ('front', 'left', 'right', 'up', 'down')}, glow=lit)
         model('bath_gauge_lamp' + ('_on' if lit else ''), m)
     parts('bath_gauge',
           *[({'facing': f}, variant('bath_gauge', y)) for f, y in FACINGS.items()],
-          *[({'facing': f, 'heat': str(h)}, variant(f'bath_gauge_dial_{h}', y)) for f, y in FACINGS.items() for h in range(8)],
           *[({'facing': f, 'active': a}, variant('bath_gauge_lamp' + ('_on' if a == 'true' else ''), y)) for f, y in FACINGS.items() for a in BOOL])
-    flat_item('bath_gauge')
+    gauge_item()
+    flat_item('hand_thermometer', 'hand_thermometer_1', handheld=True,
+              overrides=[{'predicate': {f'{NS}:reading': n / 10}, 'model': f'{NS}:item/hand_thermometer_{i}'} for i, n in enumerate((0, 1, 2, 3, 4))])
+    for i in range(5):
+        hand_thermometer(i)
+
+
+def hand_thermometer(i):
+    """A picture in the inventory, a solid thing in the hand: the same picture, with the glass standing out of the board."""
+    t = f'{NS}:item/hand_thermometer_{i}'
+    m = Model(t)
+    edge = [5, 2, 6, 14]
+    m.box((5, 2, -8.8), (11, 15, -7.4), {'front': (t, [5, 1, 11, 14]), 'back': (t, [6, 3, 7, 11]), 'left': (t, edge), 'right': (t, edge),
+                                         'up': (t, [5, 1, 11, 2]), 'down': (t, [6, 15, 10, 16])})
+    m.box((6, 1, -8.8), (10, 2, -7.4), {'front': (t, [6, 15, 10, 16]), 'back': (t, [6, 15, 10, 16]), 'left': (t, [6, 15, 7, 16]), 'right': (t, [6, 15, 7, 16]), 'down': (t, [6, 15, 10, 16])})
+    m.box((7, 5, -7.4), (9, 13, -6.6), {'front': (t, [7, 3, 9, 11]), 'left': (t, [7, 3, 8, 11]), 'right': (t, [8, 3, 9, 11]), 'up': (t, [7, 3, 9, 4])})
+    m.box((6, 2, -7.4), (10, 5, -6.3), {'front': (t, [6, 11, 10, 14]), 'left': (t, [6, 12, 7, 14]), 'right': (t, [9, 12, 10, 14]), 'up': (t, [6, 12, 9, 13]), 'down': (t, [6, 13, 9, 14])})
+    first = {'rotation': [0, 172, -4], 'translation': [-0.6, 4.4, 0.8], 'scale': [0.45] * 3}
+    third = {'rotation': [68, 180, 0], 'translation': [0, 3.6, 1.6], 'scale': [0.62] * 3}
+    solid = m.json(display={'firstperson_righthand': first, 'firstperson_lefthand': first, 'thirdperson_righthand': third, 'thirdperson_lefthand': third})
+    flat = {'parent': 'minecraft:item/generated', 'textures': {'layer0': t}}
+    write(f'models/item/hand_thermometer_{i}.json', {
+        'loader': 'neoforge:separate_transforms', 'gui_light': 'front', 'base': solid,
+        'perspectives': {name: flat for name in ('gui', 'ground', 'fixed', 'head')}})
+
+
+def ring_piece(m, cx, cy, side, angle, texture):
+    """One of the eight sides of a dial's ring: 3 long, 0.9 wide."""
+    r, w, l = 3.5, 0.9, 1.45
+    x0, y0, x1, y1 = ((cx - l, cy + r - w, cx + l, cy + r), (cx + r - w, cy - l, cx + r, cy + l), (cx - l, cy - r, cx + l, cy - r + w), (cx - r, cy - l, cx - r + w, cy + l))[side]
+    m.swatch((x0, y0, -15), (x1, y1, -14.16 if angle else -14.1), texture, 3 * side, 12.5, sides=('front', 'left', 'right') if side % 2 else ('front', 'up', 'down'), rot=('z', angle, (cx, cy, -15)) if angle else None)
 
 
 def smoke_vent():
@@ -981,5 +1057,7 @@ if __name__ == '__main__':
     plunge_thermometer()
     sawdust()
     vessels()
+    for name in ('smoke', 'steam'):
+        write(f'particles/{name}.json', {'textures': [f'{NS}:{name}_{i}' for i in range(4)]})
     items()
     print('models written to', os.path.normpath(ROOT))

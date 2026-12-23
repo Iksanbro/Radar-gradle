@@ -7,6 +7,7 @@ import com.radar.bathhouse.registry.ModComponents;
 import com.radar.bathhouse.registry.ModCreativeTabs;
 import com.radar.bathhouse.registry.ModEffects;
 import com.radar.bathhouse.registry.ModItems;
+import com.radar.bathhouse.registry.ModParticles;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -27,6 +28,7 @@ public final class Bathhouse {
         ModComponents.COMPONENTS.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModEffects.EFFECTS.register(modBus);
+        ModParticles.PARTICLES.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         ModEvents.register(modBus);
 

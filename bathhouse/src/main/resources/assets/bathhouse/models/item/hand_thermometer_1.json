@@ -1,0 +1,345 @@
+{
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "minecraft:block/block",
+  "textures": {
+   "particle": "bathhouse:item/hand_thermometer_1",
+   "hand_thermometer_1": "bathhouse:item/hand_thermometer_1"
+  },
+  "elements": [
+   {
+    "from": [
+     5,
+     2,
+     7.4
+    ],
+    "to": [
+     11,
+     15,
+     8.8
+    ],
+    "faces": {
+     "north": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       5,
+       1,
+       11,
+       14
+      ]
+     },
+     "south": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       3,
+       7,
+       11
+      ]
+     },
+     "east": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       5,
+       2,
+       6,
+       14
+      ]
+     },
+     "west": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       5,
+       2,
+       6,
+       14
+      ]
+     },
+     "up": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       5,
+       1,
+       11,
+       2
+      ]
+     },
+     "down": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       10,
+       16
+      ]
+     }
+    }
+   },
+   {
+    "from": [
+     6,
+     1,
+     7.4
+    ],
+    "to": [
+     10,
+     2,
+     8.8
+    ],
+    "faces": {
+     "north": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       10,
+       16
+      ]
+     },
+     "south": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       10,
+       16
+      ]
+     },
+     "east": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       7,
+       16
+      ]
+     },
+     "west": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       7,
+       16
+      ]
+     },
+     "down": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       15,
+       10,
+       16
+      ]
+     }
+    }
+   },
+   {
+    "from": [
+     7,
+     5,
+     6.6
+    ],
+    "to": [
+     9,
+     13,
+     7.4
+    ],
+    "faces": {
+     "north": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       7,
+       3,
+       9,
+       11
+      ]
+     },
+     "east": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       7,
+       3,
+       8,
+       11
+      ]
+     },
+     "west": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       8,
+       3,
+       9,
+       11
+      ]
+     },
+     "up": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       7,
+       3,
+       9,
+       4
+      ]
+     }
+    }
+   },
+   {
+    "from": [
+     6,
+     2,
+     6.3
+    ],
+    "to": [
+     10,
+     5,
+     7.4
+    ],
+    "faces": {
+     "north": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       11,
+       10,
+       14
+      ]
+     },
+     "east": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       12,
+       7,
+       14
+      ]
+     },
+     "west": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       9,
+       12,
+       10,
+       14
+      ]
+     },
+     "up": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       12,
+       9,
+       13
+      ]
+     },
+     "down": {
+      "texture": "#hand_thermometer_1",
+      "uv": [
+       6,
+       13,
+       9,
+       14
+      ]
+     }
+    }
+   }
+  ],
+  "display": {
+   "firstperson_righthand": {
+    "rotation": [
+     0,
+     172,
+     -4
+    ],
+    "translation": [
+     -0.6,
+     4.4,
+     0.8
+    ],
+    "scale": [
+     0.45,
+     0.45,
+     0.45
+    ]
+   },
+   "firstperson_lefthand": {
+    "rotation": [
+     0,
+     172,
+     -4
+    ],
+    "translation": [
+     -0.6,
+     4.4,
+     0.8
+    ],
+    "scale": [
+     0.45,
+     0.45,
+     0.45
+    ]
+   },
+   "thirdperson_righthand": {
+    "rotation": [
+     68,
+     180,
+     0
+    ],
+    "translation": [
+     0,
+     3.6,
+     1.6
+    ],
+    "scale": [
+     0.62,
+     0.62,
+     0.62
+    ]
+   },
+   "thirdperson_lefthand": {
+    "rotation": [
+     68,
+     180,
+     0
+    ],
+    "translation": [
+     0,
+     3.6,
+     1.6
+    ],
+    "scale": [
+     0.62,
+     0.62,
+     0.62
+    ]
+   }
+  }
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "bathhouse:item/hand_thermometer_1"
+   }
+  },
+  "ground": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "bathhouse:item/hand_thermometer_1"
+   }
+  },
+  "fixed": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "bathhouse:item/hand_thermometer_1"
+   }
+  },
+  "head": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "bathhouse:item/hand_thermometer_1"
+   }
+  }
+ }
+}

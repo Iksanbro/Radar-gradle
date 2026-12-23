@@ -430,10 +430,10 @@ def flues():
     for y in range(16):
         for x in range(16):
             d = math.hypot(x - 7.5, y - 7.5)
-            if d < 3.6:
+            if d < 3.2:  # a steel pipe with its clamp covers the hole, and just not the rim
                 p.put(x, y, SOOT, 2.2 + (0.9 if x + y > 16 else -0.8))
-            elif d < 4.7:
-                p.put(x, y, INOX, 4.4 + (1.6 if x + y < 14 else -1.8 if x + y > 16 else 0))
+            elif d < 4.4:
+                p.put(x, y, INOX, 3.6 + (1.3 if x + y < 14 else -1.5 if x + y > 16 else 0))
     out.save(bolts(p, ((2, 2), (12, 2), (2, 12), (12, 12)), 2.0), 'block/chimney_collar')
 
     p = Paint(IRON, 5.2).clouds(FULL, 0.8, 5, 2, 175).bevel(FULL, 1.5, -1.7)
@@ -568,35 +568,27 @@ def warm_lounger():
 
 
 def bath_gauge():
-    p = Paint(WALNUT, 4.6)
-    boards(p, FULL, WALNUT, 221, size=5, tone=4.8, seam=-2.0)
-    p.bevel((1, 1, 14, 14), 1.3, -1.6)
+    """A board with two dials and two plates for the numbers. GaugeRenderer adds what is on them: scales, needles, numbers."""
+    board = (0, 1, 15, 13)
+    p = Paint(WALNUT, 4.4)
+    boards(p, FULL, WALNUT, 221, size=5, tone=4.6, seam=-2.0)
+    p.bevel(board, 1.5, -1.7)
+    for x, y in ((0, 1), (15, 1), (0, 13), (15, 13)):
+        p.add(x, y, -1.2)
     out.save(p, 'block/bath_gauge_wood')
-    # the dial: 12x12 in the middle of the picture, one for every step of the needle
-    cx = cy = 7.5
-    for heat in range(8):
-        p = Paint()
-        for y in range(16):
-            for x in range(16):
-                dx, dy = x - cx, y - cy
-                d = math.hypot(dx, dy)
-                if d <= 6.05:
-                    if d > 4.95:
-                        p.put(x, y, BRASS, 4.6 + (1.8 if dx + dy < -3 else -1.7 if dx + dy > 3 else 0))
-                    else:
-                        p.put(x, y, TILE_WHITE, 6.9 - (1.0 if d > 4.1 and dx + dy < 0 else 0))
-        # the scale runs clockwise from the lower left (cold) to the lower right (hot)
-        scale = [(3, 9, BLUE, 5), (3, 8, BLUE, 5), (3, 7, BLUE, 6), (3, 6, CYAN, 5), (4, 5, GREEN, 5), (4, 4, GREEN, 5), (5, 4, GREEN, 5), (6, 3, GREEN, 6),
-                 (7, 3, AMBER, 6), (8, 3, AMBER, 6), (9, 3, AMBER, 5), (10, 4, AMBER, 4), (11, 4, RED, 6), (11, 5, RED, 5), (12, 6, RED, 5), (12, 7, RED, 4),
-                 (12, 8, RED, 4), (12, 9, RED, 3)]
-        for x, y, r, t in scale:
-            p.put(x, y, r, t)
-        needle = [((6, 8), (5, 9)), ((6, 7), (5, 7)), ((6, 7), (5, 6)), ((7, 6), (6, 5)), ((8, 6), (8, 5)), ((9, 7), (10, 6)), ((9, 7), (10, 7)), ((9, 8), (10, 9))][heat]
-        for x, y in needle:
-            p.put(x, y, RED, 3.4)
-        for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)):
-            p.put(x, y, INK, 2 if x + y < 16 else 1)
-        out.save(p, f'block/bath_gauge_{heat}')
+
+    p = Paint()
+    for x0 in (0, 8):  # the dials lie deep in their rings: shaded on the side the light comes from
+        p.fill((x0, 0, x0 + 6, 6), TILE_WHITE, 6.7).hline(x0, x0 + 6, 0, -1.3).hline(x0, x0 + 6, 1, -0.8).vline(x0, 0, 6, -1.3).vline(x0 + 1, 0, 6, -0.5)
+    for x0 in (0, 8):  # the plates
+        p.fill((x0, 8, x0 + 6, 10), TILE_WHITE, 6.6).hline(x0, x0 + 6, 8, -0.8).hline(x0, x0 + 6, 10, 0.6)
+    p.fill((0, 12, 15, 15), BRASS, 5.0).clouds((0, 12, 15, 15), 0.7, 3, 2, 223).hline(0, 15, 12, 1.4).hline(0, 15, 15, -1.6)
+    out.save(p, 'block/bath_gauge_face')
+
+    p = Paint()  # what GaugeRenderer paints in the world, for the item: aqua, gold, red, blue, dark
+    for i, (r, t) in enumerate(((CYAN, 5.6), (AMBER, 5.8), (RED, 4.8), (BLUE, 4.4), (INK, 3.4))):
+        p.fill((3 * i, 0, 3 * i + 2, 15), r, t)
+    out.save(p, 'block/bath_gauge_marks')
 
 
 def gauge_lamp():
@@ -1354,6 +1346,26 @@ def vessels():
     out.save(p, 'block/broom_leaves')
 
 
+def puffs():
+    """Smoke and steam for the air of a room: lumpy clouds that fade towards their edge, white; the game gives them their colour."""
+    for name, seed in (('smoke', 500), ('steam', 520)):
+        for i in range(4):
+            rnd = random.Random(seed + i)
+            im = Image.new('RGBA', (16, 16), (255, 255, 255, 0))
+            lumps = [(7.5 + rnd.uniform(-2.4, 2.4), 7.5 + rnd.uniform(-2.4, 2.4), rnd.uniform(3.4, 5.4)) for _ in range(6)]
+            for y in range(16):
+                for x in range(16):
+                    depth = max(r - math.hypot(x - cx, y - cy) for cx, cy, r in lumps)
+                    depth = min(depth, 7.9 - math.hypot(x - 7.5, y - 7.5))
+                    if depth <= 0:
+                        continue
+                    a = next(a for least, a in ((4.2, 255), (3.4, 215), (2.6, 170), (1.8, 125), (1.0, 80), (0, 38)) if depth > least or not least)
+                    top = max(r - math.hypot(x - cx + 1, y - cy + 1) for cx, cy, r in lumps)
+                    v = 255 if depth - top > 0.35 else 222 if depth - top < -0.35 else 240  # light from the top left
+                    im.putpixel((x, y), (v, v, v, a))
+            out.save(im, f'particle/{name}_{i}')
+
+
 def items():
     # ---- ladle: a wooden scoop on a long handle; cold water, hot water
     scoop = """
@@ -1459,18 +1471,31 @@ def items():
         p.put(x, 13, TILE_WHITE, 7)
     out.save(p, 'item/scrub_mitt')
 
-    # ---- gauge, as it hangs on the wall
-    p = Paint(WALNUT, 4.6)
-    boards(p, FULL, WALNUT, 221, size=5, tone=4.8, seam=-2.0)
-    p.bevel(FULL, 1.3, -1.6)
-    for x, y in ((0, 0), (1, 0), (0, 1), (15, 0), (14, 0), (15, 1), (0, 15), (1, 15), (0, 14), (15, 15), (14, 15), (15, 14)):
-        p.put(x, y, None, 0)
-    im = p.image()
-    dial = Image.open(os.path.join(ROOT, 'block', 'bath_gauge_4.png')).convert('RGBA')
-    im.alpha_composite(dial)
-    lamp = Paint().part(["##", "##"], GREEN, 6, 13, 13, edge=5).image()
-    im.alpha_composite(lamp)
-    out.save(im, 'item/bath_gauge')
+    # ---- hand thermometer: a glass tube on a board, as they hang in every bath; the column shows the last reading
+    board = """
+................
+.....######.....
+.....#oOOd#.....
+.....#OGgD#.....
+.....#OGgk#.....
+.....#OGgD#.....
+.....#OGgk#.....
+.....#OGgD#.....
+.....#OGgk#.....
+.....#OGgD#.....
+.....#OGgk#.....
+.....#brrb#.....
+.....#Rhrs#.....
+.....#rrrs#.....
+.....#drsd#.....
+......####......""".split()
+    for i, (red, t) in enumerate(((WATER, 5.2), (WATER, 5.6), (RED, 4.8), (RED, 5.2), (EMBER, 6.2))):
+        legend = {'#': (OAK, 1.4), 'o': (OAK, 7.6), 'O': (OAK, 6.4), 'D': (OAK, 4.6), 'd': (OAK, 3.6), 'k': (INK, 3.0), 'G': (GLASS, 8.4), 'g': (GLASS, 7.0),
+                  'b': (OAK, 4.4), 'r': (red, t), 'R': (red, t + 1.0), 'h': (red, t + 2.6), 's': (red, t - 1.8)}
+        p = Paint().sprite(board, legend)
+        for y in range(11 - 2 * i - 1, 11):  # the column
+            p.put(7, y, red, t + 0.8).put(8, y, red, t - 0.8)
+        out.save(p, f'item/hand_thermometer_{i}')
 
 
 DRY_LEAF = ramp('#3a3516', '#57501f', '#7a6f2e', '#9c8f45', '#c4b76c')
@@ -1480,7 +1505,7 @@ TILE_WHITE = ramp('#8c9396', '#aeb5b6', '#cdd2d1', '#e3e6e3', '#f8f8f4')
 
 
 if __name__ == '__main__':
-    for d in ('block', 'item', 'mob_effect'):
+    for d in ('block', 'item', 'mob_effect', 'particle'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
     stove_sides()
     fireboxes()
@@ -1505,6 +1530,7 @@ if __name__ == '__main__':
     plunge_thermometer()
     sawdust()
     vessels()
+    puffs()
     items()
     effect_icons()
     print(len(out.names), 'textures written to', os.path.normpath(ROOT))

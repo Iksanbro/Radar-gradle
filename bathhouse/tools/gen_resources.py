@@ -160,6 +160,7 @@ def data():
     shapeless('ladle', ['minecraft:bowl', 'minecraft:stick'])
     shapeless('bath_broom', ['#minecraft:leaves', '#minecraft:leaves', '#minecraft:leaves', 'minecraft:stick', 'minecraft:string'])
     shapeless('scrub_mitt', ['#minecraft:wool', 'minecraft:leather', 'minecraft:string'])
+    shaped('hand_thermometer', ['  G', ' R ', 'S  '], {'G': 'minecraft:glass_pane', 'R': 'minecraft:redstone', 'S': 'minecraft:stick'})
 
     write('pack.mcmeta', {'pack': {'description': 'Bathhouse resources', 'pack_format': 34}})
 

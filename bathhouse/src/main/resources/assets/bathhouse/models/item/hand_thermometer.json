@@ -1,0 +1,38 @@
+{
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "bathhouse:item/hand_thermometer_1"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "bathhouse:reading": 0.0
+   },
+   "model": "bathhouse:item/hand_thermometer_0"
+  },
+  {
+   "predicate": {
+    "bathhouse:reading": 0.1
+   },
+   "model": "bathhouse:item/hand_thermometer_1"
+  },
+  {
+   "predicate": {
+    "bathhouse:reading": 0.2
+   },
+   "model": "bathhouse:item/hand_thermometer_2"
+  },
+  {
+   "predicate": {
+    "bathhouse:reading": 0.3
+   },
+   "model": "bathhouse:item/hand_thermometer_3"
+  },
+  {
+   "predicate": {
+    "bathhouse:reading": 0.4
+   },
+   "model": "bathhouse:item/hand_thermometer_4"
+  }
+ ]
+}
