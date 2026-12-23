@@ -133,6 +133,31 @@ final class SableTestSupport {
         return sub;
     }
 
+    /**
+     * Неподвижная постройка Sable из уже поставленных блоков rel в этом порядке: первый - корень карты связности Sable
+     * (обычно он случайный), он же встаёт в центр плота ({@link #plotCenter}).
+     */
+    static Object staticSubInOrder(GameTestHelper h, java.util.List<BlockPos> rel) {
+        java.util.List<BlockPos> abs = new java.util.ArrayList<>();
+        for (BlockPos p : rel) abs.add(h.absolutePos(p));
+        ServerSubLevel sub = track(SubLevelAssemblyHelper.assembleBlocks(h.getLevel(), abs.get(0), abs, BoundingBox3i.from(abs)));
+        org.joml.Vector3d p0 = new org.joml.Vector3d(sub.logicalPose().position());
+        org.joml.Quaterniond q0 = new org.joml.Quaterniond(sub.logicalPose().orientation());
+        h.onEachTick(() -> {
+            if (sub.isRemoved()) return;
+            RigidBodyHandle body = RigidBodyHandle.of(sub);
+            if (body != null && body.isValid()) body.teleport(p0, q0);
+        });
+        return sub;
+    }
+
+    /** Все под-уровни измерения (для уборки отколовшихся кусков). */
+    static java.util.Set<java.util.UUID> allSubs(net.minecraft.server.level.ServerLevel level) {
+        java.util.Set<java.util.UUID> out = new java.util.HashSet<>();
+        for (var s : dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level).getAllSubLevels()) out.add(s.getUniqueId());
+        return out;
+    }
+
     /** Постройки, собранные тестами: убираются между пакетами (иначе стоящие корабли - цели в соседних тестах). */
     private static final java.util.List<ServerSubLevel> CREATED = new java.util.ArrayList<>();
 

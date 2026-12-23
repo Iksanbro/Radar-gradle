@@ -168,7 +168,7 @@ public class StressGameTests {
                     toggle(level, mAbs, player, toggles);                  // собрать снова
                     mark[0] = hits.get();
                 }
-                case 800 -> {                                               // у привода курса нет мотора
+                case 830 -> {                                               // у привода курса нет мотора (до этого - время довернуться)
                     h.setBlock(yawMotor, Blocks.AIR.defaultBlockState());
                 }
                 case 860 -> {
@@ -537,6 +537,242 @@ public class StressGameTests {
                 MountState m = fcs[0].mountState(mAbs);
                 throw new GameTestAssertException("the gun stays at the zenith (started at pitch " + zenith[0] + "): status "
                         + (m == null ? null : m.status) + ", pitch " + (cm == null ? "-" : f(cm.pitch())));
+            }
+        });
+    }
+
+    @BeforeBatch(batch = "stress_glue") public static void bGlue(ServerLevel l) { FcsGameTests.direct(l, 120); }
+    @AfterBatch(batch = "stress_glue") public static void aGlue(ServerLevel l) { FcsGameTests.cleanup(l); }
+
+    /** CBC выдаёт Sable пустую клетку между станком и пушкой за твёрдую (с 5.11.4+) - без этого пушка на постройке отпадает. */
+    private static boolean cbcKnowsSable() {
+        try {
+            Class.forName("rbasamoyai.createbigcannons.compat.sable.CBCSableConnectivityUtils", false, StressGameTests.class.getClassLoader());
+            return dev.radarfcs.compat.Mods.SABLE;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private static int glueNear(ServerLevel level, BlockPos p) {
+        return level.getEntitiesOfClass(com.simibubi.create.content.contraptions.glue.SuperGlueEntity.class,
+                new net.minecraft.world.phys.AABB(p).inflate(6)).size();
+    }
+
+    /**
+     * Восемь подшипников наклона со станком и пушкой CBC на суперклее: сборка пушки не должна переносить поворотную часть
+     * в другой под-уровень (Sable принимал её за отколовшуюся примерно в трети случаев, суперклей пропадал). Затем
+     * подшипники разбирают и собирают - станок с пушкой снова уходят вместе с частью.
+     */
+    @GameTest(template = ARENA, batch = "stress_glue", timeoutTicks = 200)
+    public static void stressCannonAssemblyKeepsTurretPartGlued(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED || !cbcKnowsSable()) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        int n = 8;
+        BlockPos[] bearing = new BlockPos[n];
+        UUID[] sub = new UUID[n];
+        int[] glue = new int[n];
+        for (int i = 0; i < n; i++) {
+            BlockPos b = new BlockPos(6 + 9 * (i % 4), 3, 14 + 12 * (i / 4)), mount = b.north(2);
+            h.setBlock(b, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.NORTH));
+            h.setBlock(b.north(), FcsGameTests.block("create:andesite_casing").defaultBlockState());
+            FcsGameTests.autocannonBare(h, mount, Direction.EAST, 3, 16);
+            BlockPos g = h.absolutePos(mount.west());
+            h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                    new net.minecraft.world.phys.AABB(g.getX(), g.getY(), g.getZ(), g.getX() + 6, g.getY() + 3, g.getZ() + 2)));
+            bearing[i] = h.absolutePos(b);
+        }
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            List<String> bad = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                if (!(level.getBlockEntity(bearing[i]) instanceof dev.radarfcs.block.GunBearingBlockEntity g)) {
+                    throw new GameTestAssertException("no gun bearing " + i);
+                }
+                BlockPos worldMount = bearing[i].north(2), plate = g.platePos();
+                switch (t) {
+                    case 2 -> {
+                        g.assembleNow();
+                        SableTestSupport.trackId(level, g.subLevel());
+                        if (!g.assembled()) throw new GameTestAssertException("gun bearing " + i + " did not assemble");
+                        sub[i] = g.subLevel();
+                        glue[i] = glueNear(level, g.platePos());
+                    }
+                    case 5 -> {
+                        var m = dev.radarfcs.compat.CbcMount.of(level.getBlockEntity(plate.north(2)));
+                        if (m == null || !m.assemble()) throw new GameTestAssertException("cannon " + i + " did not assemble: "
+                                + (m == null ? "no mount" : m.assemblyError()));
+                    }
+                    case 25 -> {
+                        if (!sub[i].equals(g.subLevel())) bad.add(i + ": moved to another sub-level");
+                        else if (glueNear(level, plate) < glue[i]) bad.add(i + ": super glue lost");
+                        else if (!g.jointed()) bad.add(i + ": no joint");
+                    }
+                    case 30 -> g.assembleNextTick = true;
+                    case 35 -> {
+                        if (g.assembled()) bad.add(i + ": still assembled");
+                        else if (level.getBlockState(worldMount).isAir() || level.getBlockState(worldMount.above(2)).isAir()) bad.add(i + ": mount or cannon did not return");
+                    }
+                    case 40 -> {
+                        g.assembleNow();
+                        SableTestSupport.trackId(level, g.subLevel());
+                    }
+                    case 45 -> {
+                        if (!g.assembled()) bad.add(i + ": not assembled again");
+                        else if (!level.getBlockState(worldMount).isAir() || !level.getBlockState(worldMount.above(2)).isAir()) bad.add(i + ": mount or cannon left behind");
+                    }
+                    default -> { }
+                }
+            }
+            if (!bad.isEmpty()) throw new GameTestAssertException("t " + t + ": " + bad.size() + " of " + n + " turret parts broken " + bad);
+            if (t == 50) h.succeed();
+        });
+    }
+
+    /**
+     * Корабль Sable со станком CBC, корень карты связности Sable - на стволе: после сборки пушки корабль остаётся в своём
+     * под-уровне, суперклей на месте (раньше Sable целиком переносил его в новый, а клей пропадал).
+     */
+    @GameTest(template = ARENA, batch = "stress_glue", timeoutTicks = 200)
+    public static void stressCannonAssemblyKeepsShipWhole(GameTestHelper h) {
+        if (!cbcKnowsSable()) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        BlockPos mount = new BlockPos(20, 6, 20), pivot = mount.above(2);
+        for (BlockPos p : BlockPos.betweenClosed(mount.offset(-2, -1, -2), mount.offset(2, -1, 2))) {
+            h.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        FcsGameTests.autocannonBare(h, mount, Direction.EAST, 3, 16);
+        List<BlockPos> order = new ArrayList<>(List.of(pivot.east(3), mount));          // корень - конец ствола, станок раньше казённика
+        for (int i = -1; i <= 2; i++) order.add(pivot.east(i));
+        for (BlockPos p : BlockPos.betweenClosed(mount.offset(-2, -1, -2), mount.offset(2, -1, 2))) order.add(p.immutable());
+        // корабль - до первого тика: staticSubInOrder заводит свою задачу теста, а из другой задачи этого делать нельзя
+        BlockPos plotMount = SableTestSupport.plotCenter(SableTestSupport.staticSubInOrder(h, order)).offset(mount.subtract(order.get(0)));
+        h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                new net.minecraft.world.phys.AABB(plotMount.getX() - 2, plotMount.getY() - 1, plotMount.getZ() - 2,
+                        plotMount.getX() + 3, plotMount.getY() + 1, plotMount.getZ() + 3)));
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 8) {
+                // сигнал сборки, как от редстоуна: вычислителя на корабле нет
+                if (!(level.getBlockEntity(plotMount) instanceof rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity m)) {
+                    throw new GameTestAssertException("no mount on the ship");
+                }
+                m.onRedstoneUpdate(true, false, false, false, 0);
+                if (!m.isRunning()) throw new GameTestAssertException("cannon did not assemble: " + m.getLastAssemblyException());
+            }
+            if (t == 30) {
+                int planks = 0;
+                for (BlockPos p : BlockPos.betweenClosed(plotMount.offset(-2, -1, -2), plotMount.offset(2, -1, 2))) {
+                    if (level.getBlockState(p).is(Blocks.OAK_PLANKS)) planks++;
+                }
+                var m = dev.radarfcs.compat.CbcMount.of(level.getBlockEntity(plotMount));
+                if (planks != 25 || m == null || !m.isAssembled() || glueNear(level, plotMount) == 0) {
+                    throw new GameTestAssertException("the ship moved to another sub-level: planks left " + planks + " of 25, mount "
+                            + (m == null ? "gone" : "here, cannon assembled " + m.isAssembled()) + ", glue " + glueNear(level, plotMount));
+                }
+                h.succeed();
+            }
+        });
+    }
+
+    /**
+     * Настоящий раскол по-прежнему работает: на четырёх подшипниках случайные постройки, из них 12 раз вынимают по три
+     * случайных блока. После каждого раза на поворотной части остаются ровно блоки, связанные с пластиной (тот же обход,
+     * что у Sable: грани и рёбра), остальные Sable уносит в свои под-уровни; сама часть под-уровня не меняет.
+     */
+    @GameTest(template = ARENA, batch = "stress_glue", timeoutTicks = 400)
+    public static void stressRealSplitsKeepPlatePart(GameTestHelper h) {
+        if (!dev.radarfcs.compat.Mods.SIMULATED) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        int n = 4;
+        Random rnd = new Random(5);
+        BlockPos[] bearing = new BlockPos[n];
+        UUID[] sub = new UUID[n];
+        List<java.util.Set<BlockPos>> cells = new ArrayList<>();                          // блоки относительно подшипника
+        for (int i = 0; i < n; i++) {
+            BlockPos b = new BlockPos(10 + 20 * (i % 2), 1, 10 + 20 * (i / 2));
+            h.setBlock(b, dev.radarfcs.block.GunBearings.BLOCK.get().defaultBlockState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+            List<BlockPos> blob = new ArrayList<>(List.of(BlockPos.ZERO.above()));
+            while (blob.size() < 70) {
+                BlockPos p = blob.get(rnd.nextInt(blob.size())).relative(Direction.getRandom(net.minecraft.util.RandomSource.create(rnd.nextLong())));
+                if (p.getY() < 1 || p.getY() > 8 || Math.abs(p.getX()) > 4 || Math.abs(p.getZ()) > 4 || blob.contains(p)) continue;
+                if (p.getY() == 1 && Math.abs(p.getX()) + Math.abs(p.getZ()) > 0) continue; // у самого подшипника - только середина
+                blob.add(p);
+            }
+            for (BlockPos p : blob) h.setBlock(b.offset(p), FcsGameTests.block("create:andesite_casing").defaultBlockState());
+            BlockPos g = h.absolutePos(b);
+            h.getLevel().addFreshEntity(new com.simibubi.create.content.contraptions.glue.SuperGlueEntity(h.getLevel(),
+                    new net.minecraft.world.phys.AABB(g.getX() - 4, g.getY() + 1, g.getZ() - 4, g.getX() + 5, g.getY() + 9, g.getZ() + 5)));
+            bearing[i] = g;
+            cells.add(new java.util.HashSet<>(blob));
+        }
+        java.util.Set<UUID> before = SableTestSupport.allSubs(h.getLevel());
+        int[] cut = {0};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            for (int i = 0; i < n; i++) {
+                if (!(level.getBlockEntity(bearing[i]) instanceof dev.radarfcs.block.GunBearingBlockEntity g)) {
+                    throw new GameTestAssertException("no gun bearing " + i);
+                }
+                if (t == 2) {
+                    g.assembleNow();
+                    sub[i] = g.subLevel();
+                }
+                if (t < 10 || t > 190) continue;
+                java.util.Set<BlockPos> own = cells.get(i);
+                if (t % 15 == 10) {
+                    if (!sub[i].equals(g.subLevel())) throw new GameTestAssertException("t " + t + ": part " + i + " moved to another sub-level");
+                    java.util.Set<BlockPos> there = new java.util.HashSet<>();
+                    for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-6, 1, -6), new BlockPos(6, 10, 6))) {
+                        if (!level.getBlockState(g.platePos().offset(p)).isAir()) there.add(p.immutable());
+                    }
+                    if (!there.equals(own)) {
+                        java.util.Set<BlockPos> lost = new java.util.HashSet<>(own), extra = new java.util.HashSet<>(there);
+                        lost.removeAll(there);
+                        extra.removeAll(own);
+                        throw new GameTestAssertException("t " + t + ": part " + i + " lost " + lost + ", kept loose " + extra);
+                    }
+                }
+                if (t % 15 == 11 && own.size() > 6) {
+                    List<BlockPos> list = new ArrayList<>(own);
+                    java.util.Collections.sort(list);
+                    for (int k = 0; k < 3; k++) {
+                        BlockPos p = list.remove(rnd.nextInt(list.size()));
+                        own.remove(p);
+                        level.setBlock(g.platePos().offset(p), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    // что осталось связано с пластиной
+                    java.util.Set<BlockPos> reach = new java.util.HashSet<>(List.of(BlockPos.ZERO));
+                    java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>(reach);
+                    while (!queue.isEmpty()) {
+                        BlockPos p = queue.poll();
+                        for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) {
+                            if (q.distManhattan(p) <= 2 && own.contains(q) && reach.add(q.immutable())) queue.add(q.immutable());
+                        }
+                    }
+                    reach.remove(BlockPos.ZERO);
+                    cut[0] += own.size() - reach.size();
+                    own.retainAll(reach);
+                }
+            }
+            if (t >= 2) for (UUID id : SableTestSupport.allSubs(level)) if (before.add(id)) SableTestSupport.trackId(level, id);
+            if (t == 195) {
+                FcsMod.LOG.info("[radar_fcs test] stress_glue real splits: {} blocks split off, left on the parts {}", cut[0],
+                        cells.stream().map(java.util.Set::size).toList());
+                if (cut[0] < 10) throw new GameTestAssertException("too few real splits to check: " + cut[0] + " blocks");
+                h.succeed();
             }
         });
     }

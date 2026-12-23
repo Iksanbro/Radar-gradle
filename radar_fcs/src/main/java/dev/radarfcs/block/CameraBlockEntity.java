@@ -644,10 +644,11 @@ public class CameraBlockEntity extends BlockEntity implements IHaveGoggleInforma
         guns = java.util.Set.copyOf(g);
         boolean had = hasView;
         float[] before = level != null && level.isClientSide && had ? renderView(0) : view();
-        hasView = tag.contains("ViewYaw");
+        float vy = tag.getFloat("ViewYaw"), vp = tag.getFloat("ViewPitch");
+        hasView = tag.contains("ViewYaw") && Float.isFinite(vy) && Float.isFinite(vp);
         if (hasView) {
-            viewYaw = tag.getFloat("ViewYaw");
-            viewPitch = tag.getFloat("ViewPitch");
+            viewYaw = vy;
+            viewPitch = Math.max(-90, Math.min(90, vp));
         }
         if (level != null && level.isClientSide) {
             // постройки своего орудия, сквозь которые смотрит камера (только в данных для клиента)

@@ -59,7 +59,11 @@ public final class FcsMod {
         // подшипники орудия: сервопривод шарнира на каждом шаге физики Sable
         if (dev.radarfcs.compat.Mods.SABLE && dev.radarfcs.compat.Mods.SIMULATED) dev.radarfcs.compat.sable.SableRotor.init(dev.radarfcs.block.GunBearingBlockEntity::physicsStepAll);
         // раскол постройки Sable: собранные пушки CBC на отколовшейся части едут вместе со станком, а не пропадают
-        if (dev.radarfcs.compat.Mods.SABLE) dev.radarfcs.compat.sable.SableCannonSplit.register();
+        if (dev.radarfcs.compat.Mods.SABLE) {
+            dev.radarfcs.compat.sable.SableCannonSplit.register();
+            // сборка пушки CBC на постройке не должна «откалывать» саму постройку (и терять суперклей)
+            dev.radarfcs.compat.sable.SableHeatRoot.register();
+        }
         // правка рикошета CBC (миксины): включилась ли - в журнал при запуске сервера
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStartedEvent.class, e -> dev.radarfcs.compat.Ricochet.logStatus());
         NeoForge.EVENT_BUS.addListener(ShotObserver::onEntityJoin);

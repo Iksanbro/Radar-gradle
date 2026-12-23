@@ -329,6 +329,7 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
             if (SableRotor.exists(sl, subLevel)) reattach(sl);
             if (!SableRotor.valid(handle)) return;
         }
+        keepHeatRoot(sl);
         // блокировка: режим и сигнал редстоуна; включилась - угол берётся текущий (часть не рванёт к старому)
         boolean lock = lockMode.get().shouldLock(sl.getBestNeighborSignal(worldPosition));
         if (lock != locked) {
@@ -412,6 +413,8 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
 
     /** Радиус, в котором перед сборкой и разборкой разбираются собранные пушки CBC (см. CannonGuard). */
     private static final int GUARD_RADIUS = 12;
+    /** Сколько раз подряд пластина не смогла стать корнем карты связности Sable (карта ещё заполняется). */
+    private int heatTries;
 
     /** Собрать сейчас, если ещё не собран (игровые тесты; в игре - ПКМ или закрутившееся кольцо, в следующем тике). */
     public void assembleNow() {
@@ -447,8 +450,20 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         // вал насквозь: соседом стала пластина в плоте
         detachKinetics();
         attachKinetics();
+        // корень карты связности Sable - пластина, до первой сборки пушки на новой поворотной части (SableHeatRoot)
+        heatTries = dev.radarfcs.compat.sable.SableHeatRoot.settle(sl, platePos, 16) ? 0 : 1;
         setChanged();
         sendData();
+    }
+
+    /**
+     * Пластина - корень карты связности Sable: собранная поворотная часть не «откалывается» от сборки пушки, а от
+     * настоящей поломки пластина со своей частью остаётся на месте. После загрузки мира Sable строит карту заново -
+     * поэтому проверка постоянная (корень на месте - одно чтение; карта ещё заполняется - повтор, потом всё реже).
+     */
+    private void keepHeatRoot(ServerLevel sl) {
+        if (platePos == null || sl.getGameTime() % (heatTries < 20 ? 2 : 100) != 0) return;
+        heatTries = dev.radarfcs.compat.sable.SableHeatRoot.root(sl, platePos) ? 0 : heatTries + 1;
     }
 
     private void disassemble(ServerLevel sl) {
@@ -713,8 +728,12 @@ public class GunBearingBlockEntity extends KineticBlockEntity implements ExtraKi
         super.read(tag, registries, clientPacket);
         subLevel = tag.hasUUID("SubLevel") ? tag.getUUID("SubLevel") : null;
         platePos = NbtUtils.readBlockPos(tag, "Plate").orElse(null);
-        target = lastTarget = tag.getDouble("Target");
-        sequencedAngleLimit = tag.contains("SequencedAngleLimit") ? tag.getDouble("SequencedAngleLimit") : -1;
+        // испорченные данные (правка мира, чужая схематика) не должны ронять сервер каждый тик: номер режима - в списке
+        // (Create берёт режим по номеру без проверки), угол - число
+        lockMode.value = Math.max(0, Math.min(LockMode.values().length - 1, lockMode.value));
+        double angle = AngleLimits.savedAngle(tag, "Target"), limit = AngleLimits.savedAngle(tag, "SequencedAngleLimit");
+        target = lastTarget = Double.isNaN(angle) ? 0 : Aim.wrap180(angle);
+        sequencedAngleLimit = limit >= 0 ? limit : -1;
         locked = tag.getBoolean("Locked");
         holdDisassembled = tag.getBoolean("HoldDisassembled");
         lastException = AssemblyException.read(tag, registries);

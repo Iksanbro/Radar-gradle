@@ -518,15 +518,16 @@ public class GunDriveBlockEntity extends SplitShaftBlockEntity implements IHaveG
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
-        output = tag.getFloat("Output");
+        float out = tag.getFloat("Output");
+        output = Float.isFinite(out) ? Math.max(-1, Math.min(1, out)) : 0;
         appliedReverse = speed != null && speed.reversed();          // сохранённый отклик - уже с этим реверсом
         if (!clientPacket && tag.contains("Gain")) {
             response.restore(tag.getDouble("Gain"), tag.getInt("GainSign"), tag.getInt("GainAgree"));
         }
         if (!clientPacket) inputSign = Integer.signum(tag.getInt("InputSign"));
         if (!clientPacket) {
-            zero = tag.contains("YawZero") ? tag.getDouble("YawZero") : Double.NaN;
-            turned = tag.contains("Turned") ? tag.getDouble("Turned") : Double.NaN;
+            zero = AngleLimits.savedAngle(tag, "YawZero");
+            turned = AngleLimits.savedAngle(tag, "Turned");
         }
     }
 }

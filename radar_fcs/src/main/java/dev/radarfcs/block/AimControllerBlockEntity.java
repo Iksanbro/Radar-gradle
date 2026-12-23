@@ -135,8 +135,8 @@ public class AimControllerBlockEntity extends KineticBlockEntity {
         super.read(tag, registries, clientPacket);
         if (!clientPacket) {
             // без нуля (2.3.0 считал от стороны станка) - счёт заново
-            turned = tag.contains("Turned") && tag.contains("TurnedZero") ? tag.getDouble("Turned") : Double.NaN;
-            turnedZero = tag.contains("TurnedZero") ? tag.getDouble("TurnedZero") : Double.NaN;
+            turnedZero = AngleLimits.savedAngle(tag, "TurnedZero");
+            turned = Double.isNaN(turnedZero) ? Double.NaN : AngleLimits.savedAngle(tag, "Turned");
         }
     }
 }

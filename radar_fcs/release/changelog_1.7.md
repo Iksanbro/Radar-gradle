@@ -11,6 +11,8 @@
 - Two Gun Drives on one ring (or one shaft line) no longer make Create break a drive: one drives, the other waits in reserve and takes over if the first loses power.
 - An assembled CBC cannon is no longer lost or torn off its mount when a Gun Bearing is assembled or disassembled (e.g. "reset" with two right-clicks) or when Sable splits the ship or turret part the mount stands on: the cannon is disassembled first and moves with the mount (the computer re-assembles it).
 - A custom gun whose barrel ended up pointing straight up no longer freezes there.
+- A turret with a CBC cannon no longer jams after its Gun Bearing is re-assembled: Sable could mistake the turret part for a broken-off piece, and its super glue disappeared. The same is fixed for CBC cannons on ordinary Sable ships.
+- Corrupted saved data of a Gun Bearing (edited world, broken schematic) no longer crashes the server.
 
 ## Русский
 **Новое**
@@ -23,3 +25,5 @@
 - Два привода орудия на одном кольце (или на одной линии валов) больше не ломают привод: крутит один, второй в резерве и подхватывает, если у первого пропало вращение.
 - Собранная пушка CBC больше не пропадает и не отрывается от станка при сборке и разборке подшипника орудия (например, «сброс» двумя ПКМ) и когда Sable раскалывает корабль или поворотную часть, на которой стоит её станок: пушка сначала разбирается и едет вместе со станком (вычислитель соберёт её снова).
 - Сборное орудие, ствол которого оказался направлен вертикально вверх, больше не застывает в этом положении.
+- Турель с пушкой CBC больше не заклинивает после пересборки подшипника орудия: Sable мог принять поворотную часть за отколовшуюся, и её суперклей пропадал. То же исправлено для пушек CBC на обычных кораблях Sable.
+- Испорченные данные подшипника орудия (правка мира, сломанная схематика) больше не роняют сервер.
