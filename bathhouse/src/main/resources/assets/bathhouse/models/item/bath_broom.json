@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "bathhouse:item/bath_broom"
-  }
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "bathhouse:item/bath_broom"
+ }
 }

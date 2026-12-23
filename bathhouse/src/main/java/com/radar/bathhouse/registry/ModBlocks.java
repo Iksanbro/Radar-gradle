@@ -67,6 +67,7 @@ public final class ModBlocks {
                     .mapColor(MapColor.WOOD)
                     .strength(2.0F)
                     .sound(SoundType.WOOD)
+                    .noOcclusion()
                     .ignitedByLava()));
 
     // --- plunge parts
@@ -78,6 +79,7 @@ public final class ModBlocks {
             () -> new PlungeBenchBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(1.5F)
+                    .noOcclusion()
                     .sound(SoundType.WOOD)));
     public static final DeferredBlock<PlungeStoveBlock> PLUNGE_STOVE = BLOCKS.register("plunge_stove",
             () -> new PlungeStoveBlock(BlockBehaviour.Properties.of()
@@ -125,20 +127,27 @@ public final class ModBlocks {
                 .strength(3.0F, 6.0F)
                 .sound(sound)
                 .requiresCorrectToolForDrops();
-        if (type == StovePartType.DAMPER) {
-            properties = properties.noOcclusion();
+        switch (type) {
+            case OPEN_HEATER, BOILER, WATER_TANK, DAMPER -> properties = properties.noOcclusion(); // one can see past or into them
+            default -> {
+            }
         }
         BlockBehaviour.Properties finalProperties = properties;
         return BLOCKS.register(type.getSerializedName(), () -> new StovePartBlock(finalProperties, type));
     }
 
     private static DeferredBlock<ApplianceBlock> appliance(ApplianceType type, MapColor color, SoundType sound) {
-        return BLOCKS.register(type.getSerializedName(), () -> new ApplianceBlock(BlockBehaviour.Properties.of()
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
                 .mapColor(color)
                 .strength(3.0F, 6.0F)
                 .sound(sound)
                 .requiresCorrectToolForDrops()
-                .lightLevel(state -> state.getValue(ApplianceBlock.LIT) ? type.lightLevel() : 0), type));
+                .lightLevel(state -> state.getValue(ApplianceBlock.LIT) ? type.lightLevel() : 0);
+        if (type == ApplianceType.WARM_LOUNGER) {
+            properties = properties.noOcclusion(); // the slab juts out over the body
+        }
+        BlockBehaviour.Properties finalProperties = properties;
+        return BLOCKS.register(type.getSerializedName(), () -> new ApplianceBlock(finalProperties, type));
     }
 
     private static DeferredBlock<PlungeWallBlock> plungeWall(PlungeMaterial material, MapColor color, SoundType sound) {

@@ -128,6 +128,6 @@ public class LadleItem extends Item {
         if (isHot(stack)) {
             tooltip.add(Component.translatable("item.bathhouse.ladle.hot").withStyle(ChatFormatting.GOLD));
         }
-        tooltip.add(Component.translatable("item.bathhouse.ladle.tooltip").withStyle(ChatFormatting.GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "item.bathhouse.ladle.tooltip");
     }
 }

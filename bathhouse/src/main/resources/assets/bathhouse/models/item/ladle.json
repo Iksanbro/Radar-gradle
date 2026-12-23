@@ -1,20 +1,20 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "bathhouse:item/ladle"
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "bathhouse:item/ladle"
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "bathhouse:filled": 0.5
+   },
+   "model": "bathhouse:item/ladle_filled"
   },
-  "overrides": [
-    {
-      "predicate": {
-        "bathhouse:filled": 0.5
-      },
-      "model": "bathhouse:item/ladle_filled"
-    },
-    {
-      "predicate": {
-        "bathhouse:filled": 1.0
-      },
-      "model": "bathhouse:item/ladle_hot"
-    }
-  ]
+  {
+   "predicate": {
+    "bathhouse:filled": 1.0
+   },
+   "model": "bathhouse:item/ladle_hot"
+  }
+ ]
 }

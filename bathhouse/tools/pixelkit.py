@@ -1,295 +1,402 @@
-"""A small pixel-art toolkit for the mod's textures.
+"""A small painting toolkit for the mod's pixel art.
 
-Style rules (vanilla-like, in the spirit of well-made content mods):
-  * light comes from the top-left: highlights on top/left edges, shadows on bottom/right;
-  * every material has a hand-picked, hue-shifted ramp of six tones (index 0 darkest … 5 brightest);
-  * shapes are drawn deliberately (outlines, bevels, sprites); texture inside flat areas is sparse and low-contrast.
+A picture is painted in tones, not in colours: every pixel holds a material (a ramp of nine hand-picked colours, dark
+to light, cool shadows and warm lights) and a fractional tone. Light, bevels, shadows and clouds of noise only push the
+tone up and down; it is rounded to the ramp at the very end. That gives the soft, clustered shading of hand-made
+textures: outlines stay in the colour of the material, and flat areas are never quite flat.
+
+Light comes from the top left. Boxes are inclusive: (x0, y0, x1, y1).
 """
+import json
 import math
+import os
 import random
 
 from PIL import Image
 
 
-def hexc(h, a=255):
+def rgb(h, a=255):
     h = h.lstrip('#')
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a
 
 
-def ramp(*colors):
-    return [hexc(c) for c in colors]
-
-
-# ---------------------------------------------------------------- materials (dark -> light)
-IRON = ramp('#23262e', '#3a3f49', '#575e69', '#7b838d', '#a3abb3', '#d2d8dc')
-STEEL = ramp('#2e333b', '#4a515b', '#69717b', '#8d959e', '#b4bbc2', '#e0e4e7')
-DARK_IRON = ramp('#100f14', '#1b1a21', '#27262e', '#35343d', '#474651', '#5f5e6a')
-COPPER = ramp('#4d2219', '#76351f', '#9e4b2b', '#c3663a', '#df8a55', '#f3b57f')
-BRICK = ramp('#3f1913', '#62261b', '#843426', '#a04532', '#bb5c42', '#d47d5c')
-MORTAR = ramp('#5d5650', '#7d756d', '#9d948a', '#bdb3a7', '#d6cdc1', '#ece5da')
-PLASTER = ramp('#6b645c', '#948b80', '#b8afa3', '#d2cbbf', '#e6e1d7', '#f6f3ed')
-OAK = ramp('#3e2b18', '#5c4022', '#7c5830', '#9c723f', '#ba8d52', '#d6ad6d')
-SPRUCE = ramp('#2a1d12', '#3f2b1a', '#573c24', '#71502f', '#8b663c', '#a57e4d')
-BIRCH = ramp('#6b5a3c', '#8f7c55', '#b4a273', '#cfc08f', '#e3d7aa', '#f2ebcb')
-STONE = ramp('#34343b', '#4b4b53', '#64646b', '#7e7e83', '#9a9a9c', '#b9b8b6')
-BASALT = ramp('#141318', '#211f27', '#302e37', '#423f4a', '#57545f', '#716e79')
-PEBBLE = ramp('#2e2a2a', '#463f3d', '#615753', '#7d716a', '#998b81', '#b9aca0')
-SOAPSTONE = ramp('#26322c', '#384a40', '#4d6356', '#647c6d', '#7f9686', '#9db2a2')
-MARBLE = ramp('#8a8682', '#aaa6a0', '#c6c2bb', '#dcd9d3', '#ebe9e4', '#f8f7f3')
-VEIN = ramp('#5d6570', '#77808b', '#939ba4', '#aab1b8', '#c0c5ca', '#d3d7da')
-TILE_BLUE = ramp('#123047', '#1b4a6c', '#266590', '#3a84b2', '#64a7d0', '#a3cde6')
-TILE_WHITE = ramp('#7f8b91', '#a2adb2', '#c3ccd0', '#dce3e6', '#eef2f4', '#fbfdfd')
-GROUT = ramp('#4d5357', '#666d72', '#80878c', '#9aa1a5', '#b3b9bc', '#cdd2d4')
-FIRE = ramp('#5c0c05', '#a3220a', '#d8490d', '#f27f18', '#fdbb3f', '#ffe995')
-EMBER = hexc('#fff6d0')
-ASH = ramp('#3d3a38', '#575350', '#75706b', '#948e87', '#b3ada5', '#d1ccc5')
-SAWDUST = ramp('#6c4a26', '#8d653a', '#ae8450', '#cba468', '#e2c286', '#f3dfae')
-ENAMEL = ramp('#5f6a73', '#8994a0', '#b2bcc5', '#d2d9de', '#e8edf0', '#f9fbfc')
-ICE = ramp('#16324a', '#22506f', '#327297', '#5097be', '#84c0dd', '#c8e8f6')
-POLYMER = ramp('#16181c', '#212429', '#2d3137', '#3b4047', '#4c525a', '#626972')
-WATER = ramp('#14305e', '#1d4688', '#2a5fae', '#3c7bd0', '#5f9be2', '#9cc7f2')
-HOT_WATER = ramp('#5a1d0c', '#8c2f12', '#bb4a1d', '#dc6b2e', '#ef9455', '#f8c28f')
-LEAF = ramp('#1f3714', '#2f501d', '#416c27', '#578a33', '#72a744', '#97c45e')
-WOOL = ramp('#4f3f2c', '#6f5a40', '#917a59', '#b19a75', '#cdb893', '#e5d6b7')
-GLASS = ramp('#2a3a44', '#3f5763', '#5b7884', '#86a3ad', '#bfd5dc', '#eef6f8')
-RED = ramp('#3d0b0b', '#6e1414', '#a11d1d', '#cf2f2a', '#ec5a4c', '#ff9b8a')
-GREEN = ramp('#0c3315', '#13521f', '#1c7a2d', '#2fa544', '#5ccc6a', '#a3ef9f')
-AMBER = ramp('#4a2a06', '#7a470a', '#a96610', '#d28a1d', '#f0b43c', '#ffe08a')
-
-
-class Tex:
-    def __init__(self, size=16, h=None):
-        self.w = size
-        self.h = h or size
-        self.img = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
-
-    # ---- primitives
-    def px(self, x, y, c):
-        if 0 <= x < self.w and 0 <= y < self.h and c is not None:
-            self.img.putpixel((x, y), c)
-
-    def get(self, x, y):
-        return self.img.getpixel((x, y))
-
-    def rect(self, x0, y0, x1, y1, c):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self.px(x, y, c)
-
-    def hline(self, x0, x1, y, c):
-        self.rect(x0, y, x1, y, c)
-
-    def vline(self, x, y0, y1, c):
-        self.rect(x, y0, x, y1, c)
-
-    def frame(self, x0, y0, x1, y1, c):
-        self.hline(x0, x1, y0, c)
-        self.hline(x0, x1, y1, c)
-        self.vline(x0, y0, y1, c)
-        self.vline(x1, y0, y1, c)
-
-    def bevel(self, x0, y0, x1, y1, light, dark):
-        """Top and left edges light, bottom and right edges dark."""
-        self.hline(x0, x1, y0, light)
-        self.vline(x0, y0, y1, light)
-        self.hline(x0, x1, y1, dark)
-        self.vline(x1, y0, y1, dark)
-
-    def panel(self, x0, y0, x1, y1, r, base=2, outline=True, sunken=False):
-        """A beveled panel: dark outline, fill r[base], raised (or sunken) inner bevel."""
-        if outline:
-            self.frame(x0, y0, x1, y1, r[0])
-            x0, y0, x1, y1 = x0 + 1, y0 + 1, x1 - 1, y1 - 1
-        self.rect(x0, y0, x1, y1, r[base])
-        hi, lo = r[min(5, base + 2)], r[max(0, base - 1)]
-        if sunken:
-            hi, lo = lo, hi
-        if x1 > x0 and y1 > y0:
-            self.bevel(x0, y0, x1, y1, hi, lo)
-            self.px(x1, y0, r[base])
-            self.px(x0, y1, r[base])
-
-    def sprite(self, rows, legend, x0=0, y0=0):
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if ch in legend and legend[ch] is not None:
-                    self.px(x0 + x, y0 + y, legend[ch])
-
-    def speckle(self, x0, y0, x1, y1, colors, count, seed, avoid=None):
-        rnd = random.Random(seed)
-        for _ in range(count):
-            x, y = rnd.randint(x0, x1), rnd.randint(y0, y1)
-            if avoid and self.get(x, y)[:3] in avoid:
-                continue
-            self.px(x, y, rnd.choice(colors))
-
-    def rivet(self, x, y, r):
-        self.px(x, y, r[5])
-        self.px(x + 1, y, r[3])
-        self.px(x, y + 1, r[3])
-        self.px(x + 1, y + 1, r[1])
-
-    def copy(self):
-        t = Tex(self.w, self.h)
-        t.img = self.img.copy()
-        return t
-
-    def paste(self, other, x0=0, y0=0):
-        self.img.alpha_composite(other.img, (x0, y0))
-
-    def save(self, root, path):
-        import os
-        full = os.path.join(root, path + '.png')
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        self.img.save(full)
-
-
-def blend(a, b, t):
+def mix(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
 
 
-# ---------------------------------------------------------------- reusable materials
+def ramp(*keys):
+    """Nine tones, evenly spread between the given key colours."""
+    keys = [rgb(k) for k in keys]
+    out = []
+    for i in range(9):
+        p = i * (len(keys) - 1) / 8.0
+        k = min(int(p), len(keys) - 2)
+        out.append(mix(keys[k], keys[k + 1], p - k))
+    return out
 
-def brushed(t, r, x0, y0, x1, y1, seed, base=2):
-    """Polished metal sheet: flat tone, two soft diagonal sheens, a few specks."""
-    t.rect(x0, y0, x1, y1, r[base])
-    span = (x1 - x0) + (y1 - y0)
+
+# ------------------------------------------------------------------------------------------ materials (dark -> light)
+STEEL = ramp('#27282c', '#3e4046', '#585b61', '#777a80', '#9da0a5')
+INOX = ramp('#45494f', '#676c72', '#8a8f95', '#aeb3b7', '#dadddd')
+IRON = ramp('#17151a', '#242227', '#333136', '#47444a', '#68646a')
+COPPER = ramp('#56281c', '#82402b', '#ad5a40', '#cc7253', '#eb9d79')
+BRASS = ramp('#4f3214', '#815820', '#b38533', '#d9ad4e', '#f6de92')
+BRICK = ramp('#4c251d', '#6f3a2d', '#92503e', '#b2634c', '#cf8265')
+MORTAR = ramp('#6d5a52', '#8b766c', '#a69186', '#bfac9f', '#d8c9bb')
+PLASTER = ramp('#847a6d', '#a59a8b', '#c3b8a8', '#d9d0c1', '#ede7db')
+OAK = ramp('#3b2814', '#5c4021', '#7f5c31', '#9d7542', '#bd9559')
+SPRUCE = ramp('#2a1b0f', '#432d19', '#5e4226', '#775635', '#947046')
+BIRCH = ramp('#6d5b3a', '#8f7b50', '#b09b68', '#c9b781', '#e0d2a2')
+LARCH = ramp('#3d2514', '#613c20', '#875a31', '#a87643', '#c99a60')
+STONE = ramp('#3d3c40', '#58575b', '#737276', '#8e8d8f', '#adacaa')
+BASALT = ramp('#1f1e25', '#302f37', '#43414a', '#57555c', '#706d72')
+GRANITE = ramp('#443530', '#604c44', '#7d655a', '#977d70', '#b59b8c')
+SOAPSTONE = ramp('#3d4642', '#525d57', '#69766f', '#828f88', '#a2ada6')
+VERDIGRIS = ramp('#2f5a4c', '#417a68', '#579682', '#74b09b', '#9accb8')
+MARBLE = ramp('#9c958d', '#b9b3aa', '#d0cbc3', '#e2ded8', '#f5f3ef')
+VEIN = ramp('#767a83', '#8f939b', '#a7abb1', '#bfc2c6', '#d6d8d9')
+ENAMEL = ramp('#7f8a90', '#a3adb1', '#c4cccd', '#dde2e1', '#f5f7f4')
+TEAL = ramp('#173b46', '#22586a', '#31788a', '#4b9aa8', '#7cc0c6')
+BLUE = ramp('#1a2f55', '#25477c', '#3565a4', '#5087c4', '#86b3e0')
+WATER = ramp('#1b3a78', '#2652a0', '#3a6fc4', '#5c92dd', '#a0c6f3')
+ICE = ramp('#35608f', '#5184b4', '#77a8d2', '#a3cbe8', '#dff1fb')
+GLASS = ramp('#22323a', '#3a515b', '#5b7883', '#93b0b8', '#dcebee')
+SOOT = ramp('#08070a', '#100e11', '#1a171b', '#262226', '#373135')
+ASH = ramp('#4b4745', '#6a6562', '#8a8480', '#aaa49f', '#cdc8c2')
+SAWDUST = ramp('#7b5a31', '#9e7844', '#bf985c', '#d7b579', '#eed9a6')
+CHAR = ramp('#120e0d', '#1f1816', '#2e2421', '#43342e', '#5e4a3f')
+EMBER = ramp('#4a0f08', '#8f2409', '#d4540f', '#f7932a', '#ffe08a')
+LEAF = ramp('#1f3515', '#33541f', '#4c762d', '#6d9a40', '#9cc163')
+WOOL = ramp('#6a5236', '#8d7049', '#b0905f', '#ccb081', '#e6d2aa')
+RED = ramp('#450d10', '#7d181a', '#b42a26', '#de4b3b', '#f98d74')
+GREEN = ramp('#0f3a18', '#1b6428', '#2f963c', '#5cc75c', '#b2f29a')
+AMBER = ramp('#53300a', '#8b5210', '#c57f1e', '#f0b03c', '#ffe79a')
+CYAN = ramp('#0d3440', '#155d70', '#2494a6', '#50c8d2', '#b4f4f2')
+INK = ramp('#1b1a1d', '#2a282b', '#3b393b', '#514e4e', '#6d6967')
+
+FULL = (0, 0, 15, 15)
+
+
+def _smooth(t):
+    return t * t * (3 - 2 * t)
+
+
+class Paint:
+    def __init__(self, ramp_=None, tone=4.0, w=16, h=16):
+        self.w, self.h = w, h
+        self.mat = [[ramp_] * w for _ in range(h)]
+        self.tone = [[float(tone)] * w for _ in range(h)]
+
+    # ------------------------------------------------------------------ pixels
+    def _box(self, box):
+        x0, y0, x1, y1 = box
+        for y in range(max(0, y0), min(self.h - 1, y1) + 1):
+            for x in range(max(0, x0), min(self.w - 1, x1) + 1):
+                yield x, y
+
+    def put(self, x, y, ramp_, tone):
+        """ramp_ None erases."""
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.mat[y][x] = ramp_
+            self.tone[y][x] = float(tone)
+        return self
+
+    def add(self, x, y, d):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.tone[y][x] += d
+        return self
+
+    def fill(self, box, ramp_, tone):
+        for x, y in self._box(box):
+            self.put(x, y, ramp_, tone)
+        return self
+
+    def push(self, box, d):
+        for x, y in self._box(box):
+            self.tone[y][x] += d
+        return self
+
+    def hline(self, x0, x1, y, d):
+        return self.push((x0, y, x1, y), d)
+
+    def vline(self, x, y0, y1, d):
+        return self.push((x, y0, x, y1), d)
+
+    # ------------------------------------------------------------------ light and texture
+    def clouds(self, box, amp, sx, sy, seed):
+        """Smooth noise in clusters of about sx by sy pixels. Tiles with itself."""
+        rnd = random.Random(seed)
+        nx, ny = max(1, round(self.w / sx)), max(1, round(self.h / sy))
+        grid = [[rnd.uniform(-1, 1) for _ in range(nx)] for _ in range(ny)]
+        for x, y in self._box(box):
+            fx, fy = (x + 0.5) * nx / self.w, (y + 0.5) * ny / self.h
+            ix, iy = int(fx), int(fy)
+            tx, ty = _smooth(fx - ix), _smooth(fy - iy)
+            a, b = grid[iy % ny][ix % nx], grid[iy % ny][(ix + 1) % nx]
+            c, d = grid[(iy + 1) % ny][ix % nx], grid[(iy + 1) % ny][(ix + 1) % nx]
+            self.tone[y][x] += amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty)
+        return self
+
+    def grain(self, box, amp, seed):
+        rnd = random.Random(seed)
+        for x, y in self._box(box):
+            self.tone[y][x] += rnd.uniform(-amp, amp)
+        return self
+
+    def light(self, box, amp):
+        """Brighter towards the top left, darker towards the bottom right."""
+        x0, y0, x1, y1 = box
+        span = max(1, (x1 - x0) + (y1 - y0))
+        for x, y in self._box(box):
+            self.tone[y][x] += amp * (1 - 2.0 * ((x - x0) + (y - y0)) / span)
+        return self
+
+    def bevel(self, box, hi, lo, width=1):
+        """A raised edge (hi > 0 > lo); swap the two for a sunken one."""
+        x0, y0, x1, y1 = box
+        for x, y in self._box(box):
+            top, left, bottom, right = y - y0, x - x0, y1 - y, x1 - x
+            lit, dark = min(top, left), min(bottom, right)
+            if lit < width and lit < dark:
+                self.tone[y][x] += hi
+            elif dark < width and dark < lit:
+                self.tone[y][x] += lo
+            elif lit < width and lit == dark:
+                self.tone[y][x] += (hi + lo) / 2
+        return self
+
+    def outline(self, box, d):
+        x0, y0, x1, y1 = box
+        for x, y in self._box(box):
+            if x in (x0, x1) or y in (y0, y1):
+                self.tone[y][x] += d
+        return self
+
+    def plate(self, box, ramp_, tone, hi=1.5, lo=-1.5, amp=0.6, seed=1, sx=5, sy=1.5):
+        """A raised piece of metal or wood: filled, slightly mottled, beveled."""
+        self.fill(box, ramp_, tone)
+        self.clouds(box, amp, sx, sy, seed)
+        self.bevel(box, hi, lo)
+        return self
+
+    def rivet(self, x, y, d=2.2):
+        self.add(x, y, d)
+        self.add(x + 1, y + 1, -1.4)
+        self.add(x, y + 1, -0.8)
+        self.add(x + 1, y, -0.4)
+        return self
+
+    # ------------------------------------------------------------------ sprites and layers
+    def sprite(self, rows, legend, x0=0, y0=0):
+        """legend: character -> (ramp, tone), or a number that only shifts the tone, or None to erase."""
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch not in legend:
+                    continue
+                v = legend[ch]
+                if v is None:
+                    self.put(x0 + x, y0 + y, None, 0)
+                elif isinstance(v, tuple):
+                    self.put(x0 + x, y0 + y, *v)
+                else:
+                    self.add(x0 + x, y0 + y, v)
+        return self
+
+    def part(self, rows, ramp_, tone=4.8, x0=0, y0=0, edge=0.9, soft=False):
+        """A solid object from its outline ('#'): dark rim in its own colour, light from the top left."""
+        mask = {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c not in '. '}
+        if not mask:
+            return self
+        lo = min(x + y for x, y in mask)
+        span = max(1, max(x + y for x, y in mask) - lo)
+
+        def rim(x, y):
+            return any((x + dx, y + dy) not in mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        for x, y in mask:
+            k = (x + y - lo) / span
+            if rim(x, y):
+                t = edge + (0.9 if k < 0.45 else 0.0) + (1.2 if soft else 0.0)
+            else:
+                t = tone + 0.9 - 2.0 * k
+                if rim(x - 1, y) or rim(x, y - 1):
+                    t += 1.5 if k < 0.55 else 0.4
+                if rim(x + 1, y) or rim(x, y + 1):
+                    t -= 1.3
+            self.put(x0 + x, y0 + y, ramp_, t)
+        return self
+
+    def over(self, other, x0=0, y0=0):
+        """Lays another painting on top."""
+        for y in range(other.h):
+            for x in range(other.w):
+                if other.mat[y][x] is not None:
+                    self.put(x0 + x, y0 + y, other.mat[y][x], other.tone[y][x])
+        return self
+
+    def copy(self):
+        p = Paint(w=self.w, h=self.h)
+        p.mat = [r[:] for r in self.mat]
+        p.tone = [r[:] for r in self.tone]
+        return p
+
+    def crop(self, box):
+        x0, y0, x1, y1 = box
+        p = Paint(w=x1 - x0 + 1, h=y1 - y0 + 1)
+        for y in range(p.h):
+            for x in range(p.w):
+                p.put(x, y, self.mat[y0 + y][x0 + x], self.tone[y0 + y][x0 + x])
+        return p
+
+    def color(self, x, y):
+        m = self.mat[y][x]
+        return (0, 0, 0, 0) if m is None else m[max(0, min(8, int(math.floor(self.tone[y][x] + 0.5))))]
+
+    def image(self):
+        im = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
+        for y in range(self.h):
+            for x in range(self.w):
+                im.putpixel((x, y), self.color(x, y))
+        return im
+
+
+def tint(im, color, amount, box=FULL):
+    """Light of another colour falling on a finished picture; amount(x, y) in 0..1."""
+    x0, y0, x1, y1 = box
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
-            k = (x - x0) + (y1 - y)  # diagonal from bottom-left to top-right
-            if span * 0.55 <= k <= span * 0.55 + 2 or span * 0.55 + 4 == k:
-                t.px(x, y, r[base + 1])
+            p = im.getpixel((x, y))
+            k = amount(x, y)
+            if p[3] and k > 0:
+                q = mix(p, rgb(color), min(1.0, k))
+                im.putpixel((x, y), (q[0], q[1], q[2], p[3]))
+    return im
+
+
+# --------------------------------------------------------------------------------------------- reusable surfaces
+
+def bricks(p, box, brick, mortar, seed, h=4, w=8, tone=4.0, joint=4.0, spread=1.1, first=0):
+    """Courses of bricks, every one of its own shade, with rounded corners and a shadow in the joint below."""
+    x0, y0, x1, y1 = box
     rnd = random.Random(seed)
-    for _ in range(max(2, (x1 - x0) // 4)):
-        t.px(rnd.randint(x0, x1), rnd.randint(y0, y1), r[base - 1])
+    p.fill(box, mortar, joint)
+    p.clouds(box, 0.7, 3, 2, seed + 1)
+    for row, y in enumerate(range(y0, y1 + 1, h)):
+        off = (w // 2) if (row + first) % 2 else 0
+        shades = [rnd.uniform(-spread, spread) for _ in range(self_count(x0, x1, w))]
+        for i, bx in enumerate(range(x0 - off, x1 + 1, w)):
+            t = tone + shades[i % len(shades)] if off == 0 else tone + shades[i % max(1, (x1 - x0 + 1) // w)]
+            by1 = min(y + h - 2, y1)
+            for yy in range(y, by1 + 1):
+                for xx in range(max(bx, x0), min(bx + w - 2, x1) + 1):
+                    d = 0.8 if yy == y else -0.9 if yy == by1 else 0.0
+                    d += 0.4 if xx == bx else -0.6 if xx == bx + w - 2 else 0.0
+                    p.put(xx, yy, brick, t + d)
+            for xx in range(max(bx, x0), min(bx + w - 2, x1) + 1):
+                p.add(xx, by1 + 1, -1.2)
+    p.clouds(box, 0.9, 2.5, 1.5, seed + 2)
+    return p
 
 
-def bricks(t, r, mortar, x0=0, y0=0, x1=15, y1=15, h=4, w=8, seed=0, row_offset=None):
-    """Vanilla-style bricks: light mortar, every brick lit on top, shaded at the bottom right."""
+def self_count(x0, x1, w):
+    return max(1, (x1 - x0 + 1) // w)
+
+
+def boards(p, box, wood, seed, size=4, tone=4.2, vertical=False, spread=0.8, seam=-2.6, amp=0.9):
+    """Boards or staves, each of its own shade, with grain along them and a dark seam between."""
+    x0, y0, x1, y1 = box
     rnd = random.Random(seed)
-    t.rect(x0, y0, x1, y1, mortar[3])
-    row = 0
-    y = y0
-    while y <= y1:
-        off = (row_offset if row_offset is not None else w // 2) if row % 2 else 0
-        bx = x0 - off
-        while bx <= x1:
-            ex = bx + w - 2
-            ey = min(y + h - 2, y1)
-            tone = rnd.choice((2, 2, 3, 3, 4))
-            for yy in range(y, ey + 1):
-                for xx in range(max(bx, x0), min(ex, x1) + 1):
-                    t.px(xx, yy, r[tone])
-            t.hline(max(bx, x0), min(ex, x1), y, r[min(5, tone + 1)])
-            t.hline(max(bx, x0), min(ex, x1), ey, r[tone - 1])
-            if bx + w - 2 <= x1:
-                t.vline(min(ex, x1), y, ey, r[tone - 1])
-            if rnd.random() < 0.6:
-                sx = rnd.randint(max(bx, x0), min(ex, x1))
-                sy = rnd.randint(y, ey)
-                t.px(sx, sy, r[tone - 1])
-            # mortar shadow under the brick
-            t.hline(max(bx, x0), min(ex + 1, x1), min(ey + 1, y1), mortar[2])
-            bx += w
-        y += h
-        row += 1
+    a0, a1 = (x0, x1) if vertical else (y0, y1)
+    for i, a in enumerate(range(a0, a1 + 1, size)):
+        b = min(a + size - 1, a1)
+        t = tone + rnd.uniform(-spread, spread)
+        piece = (a, y0, b, y1) if vertical else (x0, a, x1, b)
+        p.fill(piece, wood, t)
+        if vertical:
+            p.vline(a, y0, y1, 0.9)
+            p.vline(b, y0, y1, seam)
+            p.vline(b - 1, y0, y1, -0.5)
+        else:
+            p.hline(x0, x1, a, 0.9)
+            p.hline(x0, x1, b, seam)
+            p.hline(x0, x1, b - 1, -0.5)
+    p.clouds(box, amp, *((1.0, 5.0) if vertical else (5.0, 1.0)), seed + 7)
+    p.clouds(box, 0.5, *((2.0, 8.0) if vertical else (8.0, 2.0)), seed + 8)
+    return p
 
 
-def staves(t, r, x0=0, x1=15, y0=0, y1=15, width=4, seed=0):
-    """Vertical wooden staves (barrel style): lit left edge, dark seam, sparse grain."""
+def pebbles(p, box, stones, gap, seed, metals=None):
+    """Heaped round stones. stones: (x, y, rx, ry, ramp, tone); drawn in order, later ones on top."""
+    x0, y0, x1, y1 = box
+    p.fill(box, gap, 1.5)
+    for (cx, cy, rx, ry, r, t) in stones:
+        for y in range(int(cy - ry - 1), int(cy + ry + 2)):
+            for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+                if not (x0 <= x <= x1 and y0 <= y <= y1):
+                    continue
+                dx, dy = (x - cx) / (rx + 0.3), (y - cy) / (ry + 0.3)
+                q = dx * dx + dy * dy
+                if q > 1.0:
+                    continue
+                shade = -(dx + dy) * 1.5
+                edge = -1.6 if q > 0.72 and dx + dy > 0.2 else -0.5 if q > 0.72 else 0.0
+                p.put(x, y, r, t + shade + edge)
+    p.clouds(box, 0.7, 2, 2, seed)
+    return p
+
+
+def fire_frames(w, h, frames=16, seed=5, density=1.0):
+    """A looping fire: noise rising through a heat gradient. -> list of images, transparent where there is no flame."""
     rnd = random.Random(seed)
-    x = x0
-    while x <= x1:
-        ex = min(x + width - 1, x1)
-        tone = rnd.choice((2, 3, 3))
-        t.rect(x, y0, ex - 1, y1, r[tone])
-        t.vline(x, y0, y1, r[tone + 1])
-        t.vline(ex, y0, y1, r[0])
-        for _ in range(3):
-            gx = rnd.randint(x + 1, max(x + 1, ex - 1))
-            gy = rnd.randint(y0, y1 - 3)
-            t.vline(gx, gy, gy + rnd.randint(1, 3), r[tone - 1])
-        x += width
+    nx, ny = max(2, round(w / 2.0)), 4
+    grids = [[[rnd.random() for _ in range(nx)] for _ in range(ny)] for _ in range(2)]
+
+    def noise(g, x, y, sx):
+        fx, fy = x * nx / w * sx, y % ny
+        ix, iy = int(math.floor(fx)), int(fy)
+        tx, ty = _smooth(fx - ix), _smooth(fy - iy)
+        a, b = g[iy % ny][ix % nx], g[iy % ny][(ix + 1) % nx]
+        c, d = g[(iy + 1) % ny][ix % nx], g[(iy + 1) % ny][(ix + 1) % nx]
+        return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
+    colors = [None, rgb('#8c2a0a'), rgb('#c9500c'), rgb('#ee7f16'), rgb('#fbb02e'), rgb('#ffdf6e'), rgb('#fff6c4')]
+    out = []
+    for f in range(frames):
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        t = f / frames
+        for y in range(h):
+            up = (h - 1 - y) / max(1, h - 1)  # 0 at the bottom, 1 at the top
+            for x in range(w):
+                n = 0.62 * noise(grids[0], x + 0.5, y * 4.0 / (h * 1.1) + t * ny, 1) \
+                    + 0.38 * noise(grids[1], x + 0.5, y * 4.0 / (h * 0.7) + t * ny * 2, 1)
+                side = min(x, w - 1 - x) / (w / 2.0)
+                heat = (1.22 - up * 1.35) * density + (n - 0.5) * 1.5 - (0.22 if side < 0.13 else 0)
+                k = 0 if heat < 0.22 else 1 if heat < 0.36 else 2 if heat < 0.52 else 3 if heat < 0.72 else 4 if heat < 0.95 else 5 if heat < 1.25 else 6
+                if colors[k]:
+                    im.putpixel((x, y), colors[k])
+        out.append(im)
+    return out
 
 
-def planks(t, r, y0=0, y1=15, x0=0, x1=15, height=4, seed=0):
-    """Horizontal boards with grain and nail heads."""
-    rnd = random.Random(seed)
-    y = y0
-    while y <= y1:
-        ey = min(y + height - 1, y1)
-        tone = rnd.choice((2, 3, 3))
-        t.rect(x0, y, x1, ey - 1, r[tone])
-        t.hline(x0, x1, y, r[tone + 1])
-        t.hline(x0, x1, ey, r[0])
-        for _ in range(3):
-            gy = rnd.randint(y + 1, max(y + 1, ey - 1))
-            gx = rnd.randint(x0, x1 - 4)
-            t.hline(gx, gx + rnd.randint(2, 5), gy, r[tone - 1])
-        y += height
+# --------------------------------------------------------------------------------------------- files
 
+class Store:
+    """Writes pictures and remembers what has been written."""
 
-def pebble(t, cx, cy, rx, ry, r, light=True):
-    """A rounded stone: outlined, lit from the top-left, with a specular spot."""
-    pts = set()
-    for y in range(int(cy - ry - 1), int(cy + ry + 2)):
-        for x in range(int(cx - rx - 1), int(cx + rx + 2)):
-            if ((x - cx) / (rx + 0.35)) ** 2 + ((y - cy) / (ry + 0.35)) ** 2 <= 1.0:
-                pts.add((x, y))
-    for (x, y) in pts:
-        if any((x + dx, y + dy) not in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-            t.px(x, y, r[0])
-            continue
-        d = ((x - cx) + (y - cy)) / (rx + ry)
-        tone = 4 if d < -0.35 else 3 if d < 0.15 else 2
-        t.px(x, y, r[tone])
-    if light:
-        t.px(int(round(cx - rx * 0.4)), int(round(cy - ry * 0.4)), r[5])
+    def __init__(self, root):
+        self.root = root
+        self.names = []
 
+    def save(self, picture, path):
+        im = picture.image() if isinstance(picture, Paint) else picture
+        full = os.path.join(self.root, path + '.png')
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        im.save(full, optimize=True)
+        self.names.append(path)
 
-def stone_heap(t, palettes, seed, x0=0, y0=0, x1=15, y1=15, dark=None):
-    """A heap of pebbles filling a region (heater stones seen from above or through a grate)."""
-    if dark is not None:
-        t.rect(x0, y0, x1, y1, dark)
-    layout = [(2.5, 2.5, 2.4, 2.0), (8.0, 2.0, 2.6, 1.8), (13.3, 3.0, 2.2, 2.4), (5.0, 6.8, 2.7, 2.1),
-              (11.0, 7.2, 2.5, 2.2), (1.6, 9.5, 1.8, 2.3), (7.5, 11.2, 2.5, 2.2), (13.6, 11.5, 2.1, 2.3),
-              (3.6, 14.0, 2.4, 1.8), (10.2, 15.0, 2.4, 1.6), (15.6, 6.8, 1.2, 1.8)]
-    rnd = random.Random(seed)
-    for (cx, cy, rx, ry) in layout:
-        r = rnd.choice(palettes)
-        pebble(t, x0 + cx * (x1 - x0) / 15.0, y0 + cy * (y1 - y0) / 15.0, rx, ry, r)
-
-
-FIRE_FRAMES = [
-    ["..a..b..", ".aba.cb.", "abcbacba", "bcdcbdcb", "cdedcede", "deeedeee"],
-    [".a...ab.", "abab.bca", "bcbaacbb", "cdcbbdcc", "deddcedd", "eeeedeee"],
-    ["...a..a.", "..aba.ba", "aabcbacb", "bbcdcbdc", "ccdedcde", "deeeeeed"],
-    ["a...b...", "ba.aca.a", "cbabdbab", "dcbcecbc", "edcdedcd", "eedeeede"],
-]
-
-
-def fire(t, x0, y0, w, h, frame=0, dark=None):
-    """Flames in a firebox window: hot white-yellow at the bottom, red tips on top."""
-    legend = {'.': dark, 'a': FIRE[1], 'b': FIRE[2], 'c': FIRE[3], 'd': FIRE[4], 'e': FIRE[5]}
-    rows = FIRE_FRAMES[frame % len(FIRE_FRAMES)]
-    for y in range(h):
-        src = rows[min(len(rows) - 1, int(y * len(rows) / h + (len(rows) - h if h < len(rows) else 0)))] if h != len(rows) else rows[y]
-        for x in range(w):
-            ch = src[x % len(src)]
-            t.px(x0 + x, y0 + y, legend[ch])
-    # glowing coals at the very bottom
-    for x in range(w):
-        if (x + frame) % 3 == 0:
-            t.px(x0 + x, y0 + h - 1, EMBER)
-
-
-def ring(t, cx, cy, radius, c, step=6):
-    for a in range(0, 360, step):
-        t.px(int(round(cx + radius * math.cos(math.radians(a)))), int(round(cy + radius * math.sin(math.radians(a)))), c)
-
-
-def disc(t, cx, cy, radius, c):
-    for y in range(int(cy - radius - 1), int(cy + radius + 2)):
-        for x in range(int(cx - radius - 1), int(cx + radius + 2)):
-            if (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius:
-                t.px(x, y, c)
+    def animate(self, frames, path, frametime=2, interpolate=False):
+        strip = Image.new('RGBA', (frames[0].width, frames[0].height * len(frames)), (0, 0, 0, 0))
+        for i, f in enumerate(frames):
+            strip.paste(f, (0, i * f.height))
+        self.save(strip, path)
+        with open(os.path.join(self.root, path + '.png.mcmeta'), 'w') as fh:
+            json.dump({'animation': {'frametime': frametime, 'interpolate': interpolate}}, fh)
+            fh.write('\n')

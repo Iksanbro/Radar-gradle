@@ -1,6 +1,7 @@
 package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.item.Tooltips;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -29,7 +30,7 @@ public class PlungeWallBlock extends Block {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse." + material.blockId() + ".tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.plunge_part").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse." + material.blockId() + ".tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.plunge_part");
     }
 }

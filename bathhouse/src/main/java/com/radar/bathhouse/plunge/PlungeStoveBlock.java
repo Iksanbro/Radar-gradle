@@ -2,6 +2,7 @@ package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
 import com.radar.bathhouse.block.TakesItems;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.stove.FuelBin;
 import java.util.List;
@@ -127,6 +128,9 @@ public class PlungeStoveBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (TakesItems.isBuilding(player)) {
+            return InteractionResult.PASS;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlungeStoveBlockEntity stove) {
             player.displayClientMessage(stove.statusLine(), true);
         }
@@ -138,18 +142,20 @@ public class PlungeStoveBlock extends BaseEntityBlock implements TakesItems {
         if (!state.getValue(LIT)) {
             return;
         }
-        Direction front = state.getValue(FACING);
-        double fx = pos.getX() + 0.5 + front.getStepX() * 0.52;
-        double fz = pos.getZ() + 0.5 + front.getStepZ() * 0.52;
-        level.addParticle(ParticleTypes.SMALL_FLAME, fx, pos.getY() + 0.3, fz, 0, 0, 0);
-        if (random.nextInt(2) == 0) {
-            level.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5, 0, 0.05, 0);
+        if (random.nextInt(3) == 0) { // a spark behind the door
+            Direction front = state.getValue(FACING);
+            double side = random.nextDouble() * 0.3 - 0.15;
+            level.addParticle(ParticleTypes.SMALL_FLAME, pos.getX() + 0.5 + front.getStepX() * 0.42 + front.getStepZ() * side,
+                    pos.getY() + 0.4 + random.nextDouble() * 0.12, pos.getZ() + 0.5 + front.getStepZ() * 0.42 + front.getStepX() * side, 0, 0.005, 0);
+        }
+        if (random.nextInt(2) == 0) { // smoke from under the hat of its pipe
+            level.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5, 0, 0.05, 0);
         }
     }
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse.plunge_stove.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.plunge_part").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.plunge_stove.tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.plunge_part");
     }
 }

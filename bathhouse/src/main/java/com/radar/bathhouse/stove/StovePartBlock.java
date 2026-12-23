@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.item.LadleItem;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.item.WaterPortions;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -39,6 +40,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -52,19 +54,23 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     /** Heaters: has stones. Ash pit: full. Boiler: boiling. Water tank: hot. Damper: open. */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+    /** Ash pit, closed heater, fuel tunnel: taken over from the firebox. */
+    public static final EnumProperty<StoveLook> LOOK = EnumProperty.create("look", StoveLook.class);
     public static final Codec<StovePartType> TYPE_CODEC = StringRepresentable.fromEnum(StovePartType::values);
     public static final MapCodec<StovePartBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             propertiesCodec(),
             TYPE_CODEC.fieldOf("part").forGetter(StovePartBlock::type)
     ).apply(instance, StovePartBlock::new));
     private static final VoxelShape PILLAR = Block.box(4, 0, 4, 12, 16, 12);
+    private static final VoxelShape TANK = Block.box(1, 0, 1, 15, 16, 15);
 
     private final StovePartType type;
 
     public StovePartBlock(Properties properties, StovePartType type) {
         super(properties);
         this.type = type;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, type == StovePartType.DAMPER));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, type == StovePartType.DAMPER)
+                .setValue(LOOK, StoveLook.STEEL));
     }
 
     public StovePartType type() {
@@ -78,17 +84,29 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ACTIVE);
+        builder.add(FACING, ACTIVE, LOOK);
     }
 
+    /** Next to a firebox a part turns the way the firebox does and takes its look. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        BlockState state = defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        BlockPos core = StoveStructure.findCore(context.getLevel(), context.getClickedPos(), state);
+        if (core == null) {
+            return state;
+        }
+        BlockState firebox = context.getLevel().getBlockState(core);
+        state = state.setValue(LOOK, StoveStructure.look(firebox));
+        return type.slot() == StovePartType.Slot.FLUE ? state : state.setValue(FACING, firebox.getValue(FireboxBlock.FACING));
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return type == StovePartType.DAMPER ? PILLAR : Shapes.block();
+        return switch (type) {
+            case DAMPER -> PILLAR;
+            case WATER_TANK -> TANK;
+            default -> Shapes.block();
+        };
     }
 
     @Override
@@ -209,6 +227,9 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (TakesItems.isBuilding(player)) {
+            return InteractionResult.PASS;
+        }
         boolean client = level.isClientSide;
         if (type == StovePartType.DAMPER) {
             boolean open = !state.getValue(ACTIVE);
@@ -281,8 +302,7 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(type.translationKey() + ".tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.slot." + type.slot().name().toLowerCase(java.util.Locale.ROOT))
-                .withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, type.translationKey() + ".tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.slot." + type.slot().name().toLowerCase(java.util.Locale.ROOT));
     }
 }

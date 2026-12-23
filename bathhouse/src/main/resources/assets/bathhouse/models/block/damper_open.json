@@ -1,40 +1,303 @@
 {
-  "parent": "minecraft:block/block",
-  "textures": {
-    "particle": "bathhouse:block/damper_open",
-    "side": "bathhouse:block/damper_open",
-    "top": "bathhouse:block/chimney_top"
-  },
-  "elements": [
-    {
-      "from": [
-        4,
-        0,
-        4
-      ],
-      "to": [
-        12,
-        16,
-        12
-      ],
-      "faces": {
-        "north": {
-          "texture": "#side"
-        },
-        "south": {
-          "texture": "#side"
-        },
-        "east": {
-          "texture": "#side"
-        },
-        "west": {
-          "texture": "#side"
-        },
-        "up": {
-          "texture": "#top",
-          "cullface": "up"
-        }
-      }
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/chimney",
+  "chimney": "bathhouse:block/chimney",
+  "chimney_top": "bathhouse:block/chimney_top",
+  "damper_band": "bathhouse:block/damper_band",
+  "fittings": "bathhouse:block/fittings"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    0,
+    4
+   ],
+   "to": [
+    12,
+    16,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      0,
+      12,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      0,
+      12,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      0,
+      12,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      0,
+      12,
+      16
+     ]
     }
-  ]
+   }
+  },
+  {
+   "from": [
+    4,
+    16,
+    4
+   ],
+   "to": [
+    12,
+    16,
+    12
+   ],
+   "faces": {
+    "up": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    3.4,
+    6,
+    3.4
+   ],
+   "to": [
+    12.6,
+    10,
+    12.6
+   ],
+   "faces": {
+    "north": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      6,
+      13,
+      10
+     ]
+    },
+    "south": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      6,
+      13,
+      10
+     ]
+    },
+    "east": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      6,
+      13,
+      10
+     ]
+    },
+    "west": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      6,
+      13,
+      10
+     ]
+    },
+    "up": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      0,
+      13,
+      10
+     ]
+    },
+    "down": {
+     "texture": "#damper_band",
+     "uv": [
+      3,
+      0,
+      13,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    7.6,
+    -2
+   ],
+   "to": [
+    11,
+    8.4,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      0.8
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      0.8
+     ]
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      0.8
+     ]
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      0.8
+     ]
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ],
+     "neoforge_data": {
+      "color": "FFE7E7E7"
+     }
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    7,
+    -3.2
+   ],
+   "to": [
+    9,
+    9,
+    -2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2,
+      10
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2,
+      10
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.2,
+      10
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.2,
+      10
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2,
+      9.2
+     ],
+     "neoforge_data": {
+      "color": "FFDBDBDB"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2,
+      9.2
+     ],
+     "cullface": "north"
+    }
+   }
+  }
+ ]
 }

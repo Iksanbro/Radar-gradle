@@ -1,7 +1,7 @@
 {
-  "variants": {
-    "": {
-      "model": "bathhouse:block/plunge_wall_composite"
-    }
+ "variants": {
+  "": {
+   "model": "bathhouse:block/plunge_wall_composite"
   }
+ }
 }

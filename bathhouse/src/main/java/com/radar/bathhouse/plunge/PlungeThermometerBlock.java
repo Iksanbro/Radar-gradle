@@ -2,6 +2,7 @@ package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
 import com.radar.bathhouse.block.TakesItems;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -22,7 +23,9 @@ import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -36,6 +39,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,10 +54,16 @@ public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItem
     /** Points into the basin. */
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+    /** Height of the column, one for every {@link #DEGREES_PER_MARK} degrees: 1 is a cold plunge, 5 a hot one, 6 hot sawdust. */
+    public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 7);
+    public static final double DEGREES_PER_MARK = 8.0;
+    /** What the wall it is set in is made of. */
+    public static final EnumProperty<PlungeMaterial> WALL = EnumProperty.create("wall", PlungeMaterial.class);
 
     public PlungeThermometerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false)
+                .setValue(HEAT, 0).setValue(WALL, PlungeMaterial.WOOD));
     }
 
     @Override
@@ -62,12 +73,28 @@ public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItem
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ACTIVE);
+        builder.add(FACING, ACTIVE, HEAT, WALL);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        return fit(defaultBlockState().setValue(FACING, context.getHorizontalDirection()), context.getLevel(), context.getClickedPos());
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return neighbor.getBlock() instanceof PlungeWallBlock ? fit(state, level, pos) : state;
+    }
+
+    /** Takes the material of the wall beside or below it. */
+    private static BlockState fit(BlockState state, BlockGetter level, BlockPos pos) {
+        Direction facing = state.getValue(FACING);
+        for (Direction side : new Direction[]{facing.getClockWise(), facing.getCounterClockWise(), Direction.DOWN, Direction.UP}) {
+            if (level.getBlockState(pos.relative(side)).getBlock() instanceof PlungeWallBlock wall) {
+                return state.setValue(WALL, wall.material());
+            }
+        }
+        return state;
     }
 
     @Override
@@ -145,6 +172,9 @@ public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItem
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (TakesItems.isBuilding(player)) {
+            return InteractionResult.PASS;
+        }
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof PlungeControllerBlockEntity plunge) {
             plunge.sendReport(serverPlayer);
         }
@@ -170,7 +200,7 @@ public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItem
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse.plunge_thermometer.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("block.bathhouse.plunge_thermometer.tooltip2").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.plunge_thermometer.tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "block.bathhouse.plunge_thermometer.tooltip2");
     }
 }

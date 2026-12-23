@@ -1,34 +1,429 @@
 {
-  "variants": {
-    "active=false,facing=north": {
-      "model": "bathhouse:block/bath_gauge"
-    },
-    "active=true,facing=north": {
-      "model": "bathhouse:block/bath_gauge_active"
-    },
-    "active=false,facing=east": {
-      "model": "bathhouse:block/bath_gauge",
-      "y": 90
-    },
-    "active=true,facing=east": {
-      "model": "bathhouse:block/bath_gauge_active",
-      "y": 90
-    },
-    "active=false,facing=south": {
-      "model": "bathhouse:block/bath_gauge",
-      "y": 180
-    },
-    "active=true,facing=south": {
-      "model": "bathhouse:block/bath_gauge_active",
-      "y": 180
-    },
-    "active=false,facing=west": {
-      "model": "bathhouse:block/bath_gauge",
-      "y": 270
-    },
-    "active=true,facing=west": {
-      "model": "bathhouse:block/bath_gauge_active",
-      "y": 270
-    }
+ "multipart": [
+  {
+   "when": {
+    "facing": "north"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge"
+   }
+  },
+  {
+   "when": {
+    "facing": "east"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_0"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_1"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_2"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_3"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_4"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_5"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_6"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_7"
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_0",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_1",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_2",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_3",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_4",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_5",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_6",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_7",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_0",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_1",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_2",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_3",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_4",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_5",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_6",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_7",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_0",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_1",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_2",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_3",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_4",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_5",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_6",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_dial_7",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "active": "false"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "active": "true"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp_on"
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "active": "false"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "active": "true"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp_on",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "active": "false"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "active": "true"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp_on",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "active": "false"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "active": "true"
+   },
+   "apply": {
+    "model": "bathhouse:block/bath_gauge_lamp_on",
+    "y": 270
+   }
   }
+ ]
 }

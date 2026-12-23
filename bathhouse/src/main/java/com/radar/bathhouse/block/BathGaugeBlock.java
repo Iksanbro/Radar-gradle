@@ -1,6 +1,7 @@
 package com.radar.bathhouse.block;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -46,16 +48,19 @@ public class BathGaugeBlock extends BaseEntityBlock {
     public static final MapCodec<BathGaugeBlock> CODEC = simpleCodec(BathGaugeBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
+    /** Position of the needle, one for every {@link #DEGREES_PER_MARK} degrees. */
+    public static final IntegerProperty HEAT = IntegerProperty.create("heat", 0, 7);
+    public static final double DEGREES_PER_MARK = 15.0;
 
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
-            Direction.NORTH, Block.box(3, 3, 14, 13, 13, 16),
-            Direction.SOUTH, Block.box(3, 3, 0, 13, 13, 2),
-            Direction.EAST, Block.box(0, 3, 3, 2, 13, 13),
-            Direction.WEST, Block.box(14, 3, 3, 16, 13, 13));
+            Direction.NORTH, Block.box(1, 1, 14, 15, 15, 16),
+            Direction.SOUTH, Block.box(1, 1, 0, 15, 15, 2),
+            Direction.EAST, Block.box(0, 1, 1, 2, 15, 15),
+            Direction.WEST, Block.box(14, 1, 1, 16, 15, 15));
 
     public BathGaugeBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ACTIVE, false).setValue(HEAT, 0));
     }
 
     @Override
@@ -65,7 +70,7 @@ public class BathGaugeBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ACTIVE);
+        builder.add(FACING, ACTIVE, HEAT);
     }
 
     @Nullable
@@ -149,7 +154,7 @@ public class BathGaugeBlock extends BaseEntityBlock {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse.bath_gauge.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("block.bathhouse.bath_gauge.tooltip2").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.bath_gauge.tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "block.bathhouse.bath_gauge.tooltip2");
     }
 }

@@ -1,7 +1,68 @@
 {
-  "variants": {
-    "": {
-      "model": "bathhouse:block/sawdust"
-    }
-  }
+ "variants": {
+  "covered=false": [
+   {
+    "model": "bathhouse:block/sawdust_0_top"
+   },
+   {
+    "model": "bathhouse:block/sawdust_0_top",
+    "y": 90
+   },
+   {
+    "model": "bathhouse:block/sawdust_0_top",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/sawdust_0_top",
+    "y": 270
+   },
+   {
+    "model": "bathhouse:block/sawdust_1_top"
+   },
+   {
+    "model": "bathhouse:block/sawdust_1_top",
+    "y": 90
+   },
+   {
+    "model": "bathhouse:block/sawdust_1_top",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/sawdust_1_top",
+    "y": 270
+   }
+  ],
+  "covered=true": [
+   {
+    "model": "bathhouse:block/sawdust_0"
+   },
+   {
+    "model": "bathhouse:block/sawdust_0",
+    "y": 90
+   },
+   {
+    "model": "bathhouse:block/sawdust_0",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/sawdust_0",
+    "y": 270
+   },
+   {
+    "model": "bathhouse:block/sawdust_1"
+   },
+   {
+    "model": "bathhouse:block/sawdust_1",
+    "y": 90
+   },
+   {
+    "model": "bathhouse:block/sawdust_1",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/sawdust_1",
+    "y": 270
+   }
+  ]
+ }
 }

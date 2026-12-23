@@ -1,8 +1,789 @@
 {
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "top": "bathhouse:block/plunge_stove_top",
-    "front": "bathhouse:block/plunge_stove_front",
-    "side": "bathhouse:block/plunge_stove_side"
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "particle": "bathhouse:block/plunge_stove_side",
+  "plunge_stove_front": "bathhouse:block/plunge_stove_front",
+  "plunge_stove_side": "bathhouse:block/plunge_stove_side",
+  "plunge_stove_top": "bathhouse:block/plunge_stove_top",
+  "firebox_inside": "bathhouse:block/firebox_inside",
+  "fittings": "bathhouse:block/fittings"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_stove_side",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#plunge_stove_side",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "west"
+    },
+    "south": {
+     "texture": "#plunge_stove_side",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "south"
+    },
+    "up": {
+     "texture": "#plunge_stove_top",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#plunge_stove_side",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    12.1,
+    4.9,
+    0
+   ],
+   "to": [
+    12.1,
+    11.1,
+    4
+   ],
+   "faces": {
+    "west": {
+     "texture": "#firebox_inside",
+     "uv": [
+      4,
+      5,
+      8,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3.9,
+    4.9,
+    0
+   ],
+   "to": [
+    3.9,
+    11.1,
+    4
+   ],
+   "faces": {
+    "east": {
+     "texture": "#firebox_inside",
+     "uv": [
+      8,
+      5,
+      12,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3.9,
+    4.9,
+    0
+   ],
+   "to": [
+    12.1,
+    4.9,
+    4
+   ],
+   "faces": {
+    "up": {
+     "texture": "#firebox_inside",
+     "uv": [
+      4,
+      7,
+      12,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3.9,
+    11.1,
+    0
+   ],
+   "to": [
+    12.1,
+    11.1,
+    4
+   ],
+   "faces": {
+    "down": {
+     "texture": "#firebox_inside",
+     "uv": [
+      4,
+      5,
+      12,
+      9
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3.9,
+    4.9,
+    4
+   ],
+   "to": [
+    12.1,
+    11.1,
+    4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#firebox_inside",
+     "uv": [
+      4,
+      5,
+      12,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    11,
+    -1
+   ],
+   "to": [
+    14,
+    13,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      3,
+      14,
+      5
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      3,
+      3,
+      5
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      13,
+      3,
+      14,
+      5
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      14,
+      3,
+      2,
+      4
+     ],
+     "neoforge_data": {
+      "color": "FFF2F2F2"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      14,
+      4,
+      2,
+      5
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    3,
+    -1
+   ],
+   "to": [
+    14,
+    5,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      11,
+      14,
+      13
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      11,
+      3,
+      13
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      13,
+      11,
+      14,
+      13
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      14,
+      11,
+      2,
+      12
+     ],
+     "neoforge_data": {
+      "color": "FFF2F2F2"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      14,
+      12,
+      2,
+      13
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    12,
+    5,
+    -1
+   ],
+   "to": [
+    14,
+    11,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      5,
+      4,
+      11
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      2,
+      5,
+      3,
+      11
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      3,
+      5,
+      4,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    5,
+    -1
+   ],
+   "to": [
+    4,
+    11,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      12,
+      5,
+      14,
+      11
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      12,
+      5,
+      13,
+      11
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#plunge_stove_front",
+     "uv": [
+      13,
+      5,
+      14,
+      11
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    2.5,
+    6,
+    -2
+   ],
+   "to": [
+    3.5,
+    10,
+    -1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      4
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      4
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      4
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      4
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      1
+     ],
+     "neoforge_data": {
+      "color": "FFE7E7E7"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      9,
+      1
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    14,
+    10,
+    -1.4
+   ],
+   "to": [
+    14.5,
+    12,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      2
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      2
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      1.4,
+      2
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      1.4,
+      2
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.4
+     ],
+     "neoforge_data": {
+      "color": "FFEEEEEE"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.4
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    14,
+    4,
+    -1.4
+   ],
+   "to": [
+    14.5,
+    6,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      2
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      2
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      1.4,
+      2
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      1.4,
+      2
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.4
+     ],
+     "neoforge_data": {
+      "color": "FFEEEEEE"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      0.5,
+      1.4
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    5.8,
+    16,
+    5.8
+   ],
+   "to": [
+    10.2,
+    21,
+    10.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      12.4,
+      5
+     ],
+     "cullface": "up"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      12.4,
+      5
+     ],
+     "cullface": "up"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      12.4,
+      5
+     ],
+     "cullface": "up"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      12.4,
+      5
+     ],
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    21,
+    5
+   ],
+   "to": [
+    11,
+    22,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      1
+     ],
+     "cullface": "up"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      1
+     ],
+     "cullface": "up"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      1
+     ],
+     "cullface": "up"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      1
+     ],
+     "cullface": "up"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      6
+     ],
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      14,
+      6
+     ],
+     "cullface": "up"
+    }
+   }
   }
+ ]
 }

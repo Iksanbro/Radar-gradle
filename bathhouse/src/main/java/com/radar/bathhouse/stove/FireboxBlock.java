@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.TakesItems;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -19,6 +20,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -132,10 +134,20 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (TakesItems.isBuilding(player)) {
+            return InteractionResult.PASS;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
             player.displayClientMessage(stove.statusLine(), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
+            stove.refresh(); // parts that are already there join the stove
+        }
     }
 
     @Override
@@ -164,10 +176,11 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
         if (random.nextDouble() < 0.12) {
             level.playLocalSound(x, pos.getY(), z, SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.0F, 1.0F, false);
         }
-        double side = random.nextDouble() * 0.6 - 0.3;
-        double fx = x + front.getStepX() * 0.52 + (front.getAxis() == Direction.Axis.Z ? side : 0);
-        double fz = z + front.getStepZ() * 0.52 + (front.getAxis() == Direction.Axis.X ? side : 0);
-        level.addParticle(ParticleTypes.FLAME, fx, pos.getY() + 0.15 + random.nextDouble() * 0.3, fz, 0, 0, 0);
+        if (random.nextInt(3) == 0) { // a spark behind the door
+            double side = random.nextDouble() * 0.3 - 0.15;
+            level.addParticle(ParticleTypes.SMALL_FLAME, x + front.getStepX() * 0.42 + front.getStepZ() * side,
+                    pos.getY() + 0.35 + random.nextDouble() * 0.15, z + front.getStepZ() * 0.42 + front.getStepX() * side, 0, 0.005, 0);
+        }
 
         // No chimney in the stack: smoke pours out of the top of the stove into the room.
         BlockPos.MutableBlockPos cursor = pos.mutable();
@@ -194,8 +207,8 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(type.translationKey() + ".tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.power", Math.round(type.power())).withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.stove_core").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, type.translationKey() + ".tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.power", Math.round(type.power()));
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.stove_core");
     }
 }

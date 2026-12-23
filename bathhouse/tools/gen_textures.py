@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Draws all of the mod's textures as deliberate pixel art (see pixelkit.py for the style rules).
+"""Paints all of the mod's textures (see pixelkit.py for how).
 
 Run from the mod root:  python3 tools/gen_textures.py      (needs Pillow)
 """
-import json
 import os
 import shutil
 import sys
@@ -12,966 +11,1374 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pixelkit import *  # noqa: E402,F401,F403
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources', 'assets', 'bathhouse', 'textures')
-FRAMES = 4
+out = Store(ROOT)
+
+# Stoves come in three looks, and all parts of one stove share the look of its firebox.
+LOOKS = ('steel', 'cast_iron', 'brick')
 
 
-def save(t, path):
-    t.save(ROOT, path)
+# ================================================================================================ stove: materials
+
+def steel(seed, tone=4.0):
+    p = Paint(STEEL, tone)
+    return p.clouds(FULL, 1.1, 8, 1.6, seed).clouds(FULL, 0.6, 4, 4, seed + 1).light(FULL, 0.7)
 
 
-def save_animated(make, path, frametime=3):
-    """make(frame) -> Tex; writes a vertical strip plus .mcmeta."""
-    strip = Tex(16, 16 * FRAMES)
-    for f in range(FRAMES):
-        strip.paste(make(f), 0, 16 * f)
-    save(strip, path)
-    with open(os.path.join(ROOT, path + '.png.mcmeta'), 'w') as fh:
-        json.dump({'animation': {'frametime': frametime, 'interpolate': False}}, fh)
+def iron(seed, tone=4.2):
+    p = Paint(IRON, tone)
+    return p.clouds(FULL, 0.9, 2.5, 2.5, seed).grain(FULL, 0.35, seed + 1).light(FULL, 0.6)
 
 
-# =====================================================================================================  metal bodies
-
-def metal_side(r, seed, bands=(4, 11), rivets=True):
-    t = Tex()
-    brushed(t, r, 1, 1, 14, 14, seed)
-    t.frame(0, 0, 15, 15, r[0])
-    t.bevel(1, 1, 14, 14, r[4], r[1])
-    for y in bands:
-        t.hline(2, 13, y, r[1])
-        t.hline(2, 13, y + 1, r[4])
-    if rivets:
-        for (x, y) in ((2, 2), (12, 2), (2, 12), (12, 12)):
-            t.rivet(x, y, r)
-    return t
+def plaster(seed, tone=5.6):
+    p = Paint(PLASTER, tone)
+    return p.clouds(FULL, 1.2, 4, 2.5, seed).clouds(FULL, 0.8, 2, 2, seed + 1).light(FULL, 0.5)
 
 
-def hotplate_top(r, seed):
-    t = Tex()
-    brushed(t, r, 1, 1, 14, 14, seed, base=2)
-    t.frame(0, 0, 15, 15, r[0])
-    t.bevel(1, 1, 14, 14, r[3], r[1])
-    disc(t, 7.5, 7.5, 5.4, r[1])
-    disc(t, 7.5, 7.5, 4.6, r[2])
-    ring(t, 7.5, 7.5, 5.0, r[0], 4)
-    disc(t, 7.5, 7.5, 2.2, r[1])
-    ring(t, 7.5, 7.5, 3.6, r[3], 5)
-    t.px(5, 5, r[4]); t.px(6, 4, r[4]); t.px(4, 6, r[4])
-    t.px(7, 7, r[3]); t.px(8, 8, r[0])
-    return t
+def show_bricks(p, rows, seed, first=1):
+    """Lets the masonry show where the plaster has come off ('#')."""
+    b = bricks(Paint(BRICK), FULL, BRICK, MORTAR, seed, first=first)
+    pts = {(x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c == '#'}
+    for x, y in pts:
+        p.put(x, y, b.mat[y][x], b.tone[y][x])
+        if (x, y - 1) not in pts:
+            p.add(x, y, -1.6)
+        if (x - 1, y) not in pts:
+            p.add(x, y, -0.9)
+    for x, y in pts:
+        if (x, y + 1) not in pts:
+            p.add(x, y + 1, 1.0)
+        if (x + 1, y) not in pts:
+            p.add(x + 1, y, 0.6)
+    return p
 
 
-def door(t, x0, y0, x1, y1, frame_r, lit, frame=0, slots=True, handle=True):
-    """A firebox door with a grated window; lit doors glow."""
-    t.panel(x0, y0, x1, y1, frame_r, base=2)
-    wx0, wy0, wx1, wy1 = x0 + 2, y0 + 2, x1 - 2, y1 - 2
-    if lit:
-        fire(t, wx0, wy0, wx1 - wx0 + 1, wy1 - wy0 + 1, frame, dark=FIRE[0])
-    else:
-        t.rect(wx0, wy0, wx1, wy1, DARK_IRON[0])
-        t.hline(wx0, wx1, wy1, DARK_IRON[2])
-        t.px(wx0 + 1, wy1, ASH[2]); t.px(wx1 - 1, wy1, ASH[1])
-    if slots:
-        for x in range(wx0 + 1, wx1, 2):
-            t.vline(x, wy0, wy1, frame_r[1] if not lit else frame_r[2])
-            t.px(x, wy0, frame_r[3])
-    if handle:
-        t.px(x1, (y0 + y1) // 2, frame_r[5])
-        t.px(x1 + 1, (y0 + y1) // 2, frame_r[3])
-        t.px(x1 + 1, (y0 + y1) // 2 + 1, frame_r[1])
-    if lit:  # warm light spilling on the frame
-        for x in range(x0, x1 + 1):
-            c = t.get(x, y1)
-            t.px(x, y1, blend(c, FIRE[3], 0.35))
+def body(look, seed):
+    """The plain skin of a stove block, already lit at the edges."""
+    if look == 'steel':
+        return steel(seed).bevel(FULL, 1.6, -1.8)
+    if look == 'cast_iron':
+        return iron(seed).bevel(FULL, 1.7, -1.8)
+    p = plaster(seed)
+    p.hline(0, 15, 0, 0.8).hline(0, 15, 15, -1.6)
+    return p.vline(0, 0, 15, 0.4).vline(15, 0, 15, -0.8)
 
 
-# =====================================================================================================  fireboxes
-
-def steel_firebox():
-    save(metal_side(STEEL, 201), 'block/steel_firebox_side')
-    save(hotplate_top(STEEL, 202), 'block/steel_firebox_top')
-
-    def front(lit, f=0):
-        t = metal_side(STEEL, 203, bands=(), rivets=True)
-        t.panel(5, 2, 10, 4, AMBER, base=3)  # brass maker's plate
-        t.hline(6, 9, 3, AMBER[1])
-        door(t, 3, 6, 12, 14, IRON, lit, f)
-        return t
-    save(front(False), 'block/steel_firebox_front')
-    save_animated(lambda f: front(True, f), 'block/steel_firebox_front_on')
+def bolts(p, spots, d=1.8):
+    for x, y in spots:
+        p.add(x, y, d).add(x, y + 1, -1.3)
+    return p
 
 
-def cast_iron_firebox():
-    r = DARK_IRON
-
-    def body(seed):
-        t = Tex()
-        t.rect(0, 0, 15, 15, r[2])
-        t.frame(0, 0, 15, 15, r[0])
-        t.bevel(1, 1, 14, 14, r[4], r[1])
-        for y in (3, 7, 11):  # cast ribs
-            t.hline(2, 13, y, r[4])
-            t.hline(2, 13, y + 1, r[1])
-        t.speckle(2, 2, 13, 13, [r[3], r[1]], 14, seed)
-        return t
-    side = body(211)
-    for (x, y) in ((1, 1), (13, 1), (1, 13), (13, 13)):
-        t2 = side
-        t2.px(x, y, r[5]); t2.px(x + 1, y + 1, r[0])
-    save(side, 'block/cast_iron_firebox_side')
-    top = hotplate_top(r, 212)
-    t = top
-    for (x, y) in ((1, 1), (13, 1), (1, 13), (13, 13)):
-        t.px(x, y, r[4])
-    save(top, 'block/cast_iron_firebox_top')
-
-    def front(lit, f=0):
-        t = Tex()
-        t.rect(0, 0, 15, 15, r[2])
-        t.frame(0, 0, 15, 15, r[0])
-        t.bevel(1, 1, 14, 14, r[4], r[1])
-        # ornamental arched door
-        arch = [
-            "....######....",
-            "..##oooooo##..",
-            ".#oo......oo#.",
-            ".#o........o#.",
-            "#o..........o#",
-            "#o..........o#",
-            "#o..........o#",
-            "#o..........o#",
-            "#o..........o#",
-            "#o..........o#",
-            "#oooooooooooo#",
-            "##############",
-        ]
-        t.sprite(arch, {'#': r[0], 'o': r[4]}, 1, 3)
-        inside = [(x, y) for y, row in enumerate(arch) for x, ch in enumerate(row) if ch == '.' and 2 <= y <= 9
-                  and 0 < x < len(row) - 1 and row[:x].count('#') + row[:x].count('o') > 0 and '#' in row[x:]]
-        win = Tex()
-        if lit:
-            fire(win, 0, 0, 16, 16, f, dark=FIRE[0])
-        for (x, y) in inside:
-            t.px(1 + x, 3 + y, win.get(x + 1, y + 6) if lit else (DARK_IRON[0] if y < 8 else DARK_IRON[1]))
-        for x in (5, 8, 11):  # grill bars
-            for y in range(6, 13):
-                if t.get(x, y)[:3] != r[0][:3] and t.get(x, y)[:3] != r[4][:3]:
-                    t.px(x, y, r[3] if not lit else r[4])
-        t.px(13, 9, AMBER[4]); t.px(13, 10, AMBER[2])  # brass latch
-        if lit:
-            for x in range(2, 14):
-                t.px(x, 14, blend(t.get(x, 14), FIRE[3], 0.3))
-        return t
-    save(front(False), 'block/cast_iron_firebox_front')
-    save_animated(lambda f: front(True, f), 'block/cast_iron_firebox_front_on')
+CORNERS = ((3, 3), (12, 3), (3, 12), (12, 12))
 
 
-def whitewash(seed):
-    t = Tex()
-    bricks(t, PLASTER, ramp('#5d5650', '#7d756d', '#958d83', '#aaa196', '#d6cdc1', '#ece5da'), seed=seed)
-    return t
+def stove_sides():
+    p = body('steel', 11).bevel((2, 2, 13, 13), -1.5, 1.2)
+    for x in (4, 7, 10):  # convection slots
+        p.vline(x, 5, 10, -3.0).vline(x + 1, 5, 10, 1.0)
+    out.save(bolts(p, CORNERS), 'block/stove_steel_side')
+
+    p = body('cast_iron', 21).bevel((2, 2, 13, 13), -1.4, 1.0)
+    rosette = ["................", "................", "................", ".......++.......", "......+xx-......",
+               ".....+x..x-.....", "....+x.++.x-....", "...+x.+xx-.x-...", "...+x.+xx-.x-...", "....+x.--.x-....",
+               ".....+x..x-.....", "......+xx-......", ".......--.......", "................", "................", "................"]
+    out.save(p.sprite(rosette, {'+': 2.0, 'x': 0.8, '-': -1.6, '.': -0.25}), 'block/stove_cast_iron_side')
+
+    gone = ["................"] * 9 + ["..........####..", "........########", ".......#########", ".......#########",
+                                    "......##########", "........########", "................"]
+    out.save(show_bricks(body('brick', 31), gone, 34), 'block/stove_brick_side')
+    out.save(body('brick', 37), 'block/stove_brick_side_plain')
+
+    # tops: a hot plate with rings, a cast slab, a plastered ledge
+    for look in LOOKS:
+        p = body(look, 41)
+        if look == 'brick':
+            p.push((3, 3, 12, 12), -0.6).bevel((3, 3, 12, 12), -0.9, 0.7)
+        else:
+            for r, d in ((5.6, -1.7), (4.8, 0.9), (2.9, -1.5), (2.1, 0.8)):
+                for y in range(16):
+                    for x in range(16):
+                        if abs(math.hypot(x - 7.5, y - 7.5) - r) < 0.5:
+                            p.add(x, y, d + (0.6 if x + y < 14 else -0.4))
+        out.save(p, f'block/stove_{look}_top')
 
 
-def brick_firebox():
-    side = whitewash(221)
-    for x in range(16):  # sooty plinth
-        side.px(x, 15, BRICK[1])
-        side.px(x, 14, blend(side.get(x, 14), BRICK[2], 0.5))
-    side.hline(0, 15, 0, PLASTER[5])
-    save(side, 'block/brick_firebox_side')
-    save(whitewash(222), 'block/brick_firebox_top')
+# ================================================================================================ stove: fireboxes
 
-    def front(lit, f=0):
-        t = whitewash(223)
-        t.hline(0, 15, 0, PLASTER[5])
-        # brick arch over the door
-        for x in range(2, 14):
-            t.px(x, 4, BRICK[3] if x % 2 else BRICK[4])
-            t.px(x, 5, BRICK[2])
-        t.px(2, 5, BRICK[1]); t.px(13, 5, BRICK[1])
-        door(t, 3, 6, 12, 14, IRON, lit, f)
+def door_frame(p, box, hole, ramp_, tone, seed, hi=1.6, lo=-1.8):
+    """A raised door frame around a hole; what is behind the hole is modelled."""
+    p.plate(box, ramp_, tone, hi, lo, seed=seed)
+    x0, y0, x1, y1 = hole
+    p.bevel((x0 - 1, y0 - 1, x1 + 1, y1 + 1), -1.4, 1.0)
+    p.fill(hole, None, 0)
+    # a shadow the frame throws on what is behind it
+    bx0, by0, bx1, by1 = box
+    return p.hline(bx0 + 1, bx1 + 1, by1 + 1, -1.3).vline(bx1 + 1, by0 + 1, by1, -1.1)
+
+
+def lit_front(p, hole, strength=0.34):
+    """The same front with firelight around the opening."""
+    x0, y0, x1, y1 = hole
+
+    def amount(x, y):
+        dx, dy = max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)
+        d = math.hypot(dx, dy) - (0.4 if y > y1 else 0)
+        return strength if d <= 1.1 else strength * 0.55 if d <= 2.3 else strength * 0.22 if d <= 3.3 else 0
+    return tint(p.image(), '#ffae55', amount)
+
+
+def fireboxes():
+    # ---- steel: a big glazed door, an air slide below it
+    hole = (4, 4, 11, 10)
+    p = body('steel', 51)
+    door_frame(p, (2, 2, 13, 12), hole, INOX, 3.6, 52)
+    p.sprite(["h", "h"], {'h': (IRON, 5)}, 1, 4).sprite(["h", "h"], {'h': (IRON, 5)}, 1, 9)
+    p.fill((5, 14, 10, 14), IRON, 1).fill((7, 14, 8, 14), INOX, 6)
+    out.save(p, 'block/steel_firebox_front')
+    out.save(lit_front(p, hole), 'block/steel_firebox_front_on')
+
+    # ---- cast iron: an arched door with a grate, ornaments in the corners
+    p = body('cast_iron', 61)
+    arch = ["....oooooooo....", "...oooooooooo...", "..oooo....oooo..", "..ooo......ooo..", "..oo........oo..", "..oo........oo..",
+            "..oo........oo..", "..oo........oo..", "..oo........oo..", "..oo........oo..", "..oooooooooooo..", "..oooooooooooo.."]
+    pts = {(x, y + 2) for y, r in enumerate(arch) for x, c in enumerate(r) if c == 'o'}
+    for x, y in pts:
+        p.put(x, y, IRON, 5.0)
+    p.clouds((1, 1, 14, 14), 0.6, 3, 2, 62)
+    for x, y in pts:
+        if (x, y - 1) not in pts or (x - 1, y) not in pts:
+            p.add(x, y, 1.7)
+        if (x, y + 1) not in pts or (x + 1, y) not in pts:
+            p.add(x, y, -1.6)
+    for y in range(4, 12):
+        for x in range(4, 12):
+            if (x, y) not in pts:
+                p.put(x, y, None, 0)
+    out.save(p, 'block/cast_iron_firebox_front')
+    out.save(lit_front(p, (4, 5, 11, 11)), 'block/cast_iron_firebox_front_on')
+
+    # ---- brick: whitewash, an arch of red bricks, an iron door
+    hole = (5, 7, 10, 11)
+    p = body('brick', 71)
+    ring = ["....qwwqqwwq....", "..qwwqqwwqqwwq..", ".wwqq......qqww.", ".qq..........qq.", ".ww..........ww.", ".qq..........qq.",
+            ".ww..........ww.", ".qq..........qq.", ".ww..........ww.", ".qq..........qq.", ".ww..........ww."]
+    p.sprite(ring, {'q': (BRICK, 4.6), 'w': (BRICK, 3.2)}, 0, 2)
+    p.clouds((1, 2, 14, 12), 0.9, 2, 2, 72)
+    for y, r in enumerate(ring):
+        for x, c in enumerate(r):
+            if c != '.' and (y + 1 >= len(ring) or ring[y + 1][x] == '.') and y < 4:
+                p.add(x, y + 2, -1.3)
+    door_frame(p, (3, 5, 12, 13), hole, IRON, 4.8, 73)
+    p.hline(0, 15, 14, -0.6)
+    out.save(p, 'block/brick_firebox_front')
+    out.save(lit_front(p, hole), 'block/brick_firebox_front_on')
+
+    # ---- what is behind the doors
+    p = Paint(SOOT, 3.2).clouds(FULL, 1.2, 3, 3, 81).grain(FULL, 0.4, 82)
+    for y in range(16):
+        p.hline(0, 15, y, 0.08 * y - 0.6)
+    out.save(p, 'block/firebox_inside')
+    lining = bricks(Paint(CHAR), FULL, CHAR, SOOT, 83, tone=4.6, joint=3)
+    out.save(tint(lining.image(), '#ff7a1c', lambda x, y: 0.10 + 0.028 * y), 'block/firebox_inside_on')
+    # One sheet of flames, for doors of different sizes: 8x8 at (0, 0), 6x5 at (8, 0), 8x6 at (0, 8), 6x5 at (8, 8).
+    # The first two have a glowing background, the others are see-through and stand in front of them.
+    parts = [((0, 0), fire_frames(8, 8, 16, seed=7, density=0.95), True), ((8, 0), fire_frames(6, 5, 16, seed=9, density=0.95), True),
+             ((0, 8), fire_frames(8, 6, 16, seed=15, density=0.72), False), ((8, 8), fire_frames(6, 5, 16, seed=21, density=0.72), False)]
+    frames = []
+    for i in range(16):
+        im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+        for (x0, y0), fs, glow in parts:
+            f = fs[i]
+            if glow:
+                bg = Image.new('RGBA', f.size)
+                for y in range(f.height):
+                    for x in range(f.width):
+                        bg.putpixel((x, y), mix(rgb('#200b07'), rgb('#7a2408'), y / (f.height - 1)))
+                bg.alpha_composite(f)
+                f = bg
+            im.paste(f, (x0, y0))
+        frames.append(im)
+    out.animate(frames, 'block/firebox_fire')
+    # logs: dark bark above, embers below, in bands of two rows
+    p = Paint(CHAR, 4.5).clouds(FULL, 1.6, 4, 1, 85)
+    im = p.image()
+    rnd = random.Random(86)
+    for y in range(16):
         for x in range(16):
-            t.px(x, 15, BRICK[1])
-        return t
-    save(front(False), 'block/brick_firebox_front')
-    save_animated(lambda f: front(True, f), 'block/brick_firebox_front_on')
+            k = rnd.random()
+            if y % 2 and k < 0.62:
+                im.putpixel((x, y), rgb('#ffb347') if k < 0.16 else rgb('#f0701a') if k < 0.38 else rgb('#b8320a'))
+            elif not y % 2 and k < 0.12:
+                im.putpixel((x, y), rgb('#d4540f'))
+    out.save(im, 'block/firebox_logs')
 
 
 def heating_element():
-    r = STEEL
-    side = Tex()
-    brushed(side, r, 1, 1, 14, 14, 231, base=3)
-    side.frame(0, 0, 15, 15, r[0])
-    side.bevel(1, 1, 14, 14, r[5], r[2])
-    for y in range(3, 13, 2):  # perforated grille
-        for x in range(3, 13, 2):
-            side.px(x, y, r[0])
-            side.px(x + 1, y + 1, r[4])
-    save(side, 'block/heating_element_side')
-    top = Tex()
-    top.panel(0, 0, 15, 15, r, base=1)
-    top.rect(2, 2, 13, 13, POLYMER[0])
-    coil = [".oooooooooo.", "o..........o", ".oooooooooo.", "o..........o", ".oooooooooo.", "o..........o",
-            ".oooooooooo.", "o..........o", ".oooooooooo."]
-    top.sprite(coil, {'o': COPPER[2]}, 2, 3)
-    for y in (3, 5, 7, 9, 11):
-        top.hline(4, 11, y, COPPER[3])
-    save(top, 'block/heating_element_top')
+    p = body('steel', 91).bevel((2, 2, 13, 13), -1.5, 1.2)
+    for y in (4, 6, 8, 10):  # louvres
+        p.hline(4, 11, y, -2.6).hline(4, 11, y + 1, 1.0)
+    out.save(p, 'block/heating_element_side')
 
-    def front(on):
-        t = side.copy()
-        t.rect(2, 2, 13, 13, r[3])
-        t.panel(3, 3, 12, 8, POLYMER, base=1, sunken=True)
-        seg = AMBER[5] if on else POLYMER[3]
-        dim = AMBER[2] if on else POLYMER[2]
-        digits = ["###.###", "#.#.#..", "###.###", "..#...#", "###.###"]  # "95"
-        t.sprite(digits, {'#': seg, '.': dim if on else None}, 4, 4)
-        disc(t, 10.0, 11.0, 1.6, r[1])
-        t.px(9, 10, r[5]); t.px(10, 10, r[4]); t.px(10, 11, RED[3])
-        t.px(4, 11, RED[4] if on else RED[1]); t.px(4, 12, RED[2] if on else RED[0])
-        t.px(6, 11, GREEN[4] if on else GREEN[1]); t.px(6, 12, GREEN[2] if on else GREEN[0])
-        return t
-    save(front(False), 'block/heating_element_front')
-    save(front(True), 'block/heating_element_front_on')
+    p = body('steel', 92)
+    p.fill((2, 2, 13, 13), SOOT, 2).bevel((1, 1, 14, 14), -1.2, 0.9)
+    out.save(p, 'block/heating_element_top')
+
+    # front: a window onto the coils above, a control panel below
+    p = body('steel', 93)
+    p.plate((1, 1, 14, 7), INOX, 3.4, 1.6, -1.8, seed=94)
+    p.fill((3, 3, 12, 5), None, 0).bevel((2, 2, 13, 6), -1.4, 1.0)
+    p.fill((1, 9, 9, 14), INK, 2).bevel((1, 9, 9, 14), -1.0, 0.8)
+    for on in (False, True):
+        q = p.copy()
+        q.sprite(["###.###", "#.#.#.#", "###.#.#", "..#.###"], {'#': (AMBER, 6.6 if on else 0.6)}, 2, 10)
+        q.put(11, 14, GREEN if on else INK, 6 if on else 5).put(13, 14, INK if on else RED, 5)
+        q.hline(11, 13, 13, -1.4)
+        out.save(lit_front(q, (3, 3, 12, 5)) if on else q, 'block/heating_element_front' + ('_on' if on else ''))
+
+    for on in (False, True):
+        r = EMBER if on else IRON
+        p = Paint(SOOT, 2.4).clouds(FULL, 0.8, 4, 4, 95)
+        for y in range(1, 16, 4):  # a folded heating rod
+            p.fill((0, y, 15, y + 1), r, 6.2 if on else 5.2)
+            p.hline(0, 15, y, 1.3).hline(0, 15, y + 1, -0.8)
+        p.clouds(FULL, 1.0 if on else 0.5, 5, 9, 96)
+        out.save(p, 'block/heating_coils' + ('_on' if on else ''))
 
 
-# =====================================================================================================  stove parts
+# ================================================================================================ stove: other parts
 
-def ash_pit():
-    r = IRON
-    side = metal_side(r, 241, bands=(7,))
-    save(side, 'block/ash_pit_side')
-    top = Tex()
-    top.rect(0, 0, 15, 15, DARK_IRON[0])
-    for x in range(1, 15, 3):
-        top.rect(x, 1, x + 1, 14, DARK_IRON[3])
-        top.vline(x, 1, 14, DARK_IRON[4])
-    top.frame(0, 0, 15, 15, r[0])
-    save(top, 'block/ash_pit_top')
-    for full in (False, True):
-        t = metal_side(r, 242, bands=())
-        for x in range(4, 12, 2):  # draught vents
-            t.rect(x, 3, x, 5, r[0])
-            t.px(x + 1, 5, r[4])
-        t.panel(2, 8, 13, 14, r, base=2)  # drawer
-        t.rect(3, 9, 12, 10, DARK_IRON[0] if not full else ASH[2])
-        if full:
-            t.sprite([".oo.oo..ooo.", "oooooooooooo"], {'o': ASH[4]}, 3, 9)
-            t.px(5, 9, ASH[5]); t.px(10, 9, ASH[5])
-        t.hline(6, 9, 12, r[5])
-        t.hline(6, 9, 13, r[1])
-        save(t, 'block/ash_pit_front' + ('_full' if full else ''))
+STONE_LAYOUT = [(2, 2, 3, 2.4, GRANITE, 4.6), (8, 1.5, 3, 2.2, STONE, 4.4), (13.5, 2.6, 2.6, 2.6, BASALT, 5.6),
+                (5, 6, 3, 2.4, BASALT, 5.4), (11, 6.6, 3, 2.4, GRANITE, 4.4), (1, 9, 2.4, 2.6, STONE, 4.2),
+                (7, 11, 3, 2.4, GRANITE, 4.8), (13.6, 11, 2.6, 2.6, STONE, 4.4), (3, 14, 2.8, 2.2, BASALT, 5.4),
+                (10, 15, 3, 2.0, STONE, 4.2)]
 
 
-def closed_heater():
-    r = STEEL
-    side = metal_side(r, 251, bands=(7,))
-    save(side, 'block/closed_heater_side')
-    top = hotplate_top(r, 252)
-    disc(top, 7.5, 7.5, 2.6, BASALT[0])
-    ring(top, 7.5, 7.5, 2.9, r[4], 6)
-    save(top, 'block/closed_heater_top')
-    for filled in (False, True):
-        t = metal_side(r, 253, bands=())
-        t.panel(2, 3, 13, 13, r, base=1)
-        t.rect(3, 4, 12, 12, DARK_IRON[0])
-        if filled:
-            inner = Tex()
-            inner.rect(0, 0, 15, 15, BASALT[0])
-            for (cx, cy, rx, ry, pal) in ((5.0, 6.2, 2.4, 2.0, PEBBLE), (9.8, 5.8, 2.3, 2.0, STONE), (7.4, 9.6, 2.6, 2.0, PEBBLE),
-                                          (3.6, 10.4, 1.7, 1.6, STONE), (11.5, 10.0, 1.6, 1.7, PEBBLE)):
-                pebble(inner, cx, cy, rx, ry, pal)
-            for y in range(4, 13):
-                for x in range(3, 13):
-                    c = inner.get(x, y)
-                    t.px(x, y, blend(c, FIRE[3], 0.08 * max(0, y - 8)) if c[3] else BASALT[0])
+def rocks():
+    out.save(pebbles(Paint(BASALT), FULL, STONE_LAYOUT, SOOT, 101), 'block/heater_stones')
+    # four kinds of rough rock, 8x8 each, for the stones modelled in full
+    p = Paint(BASALT)
+    for i, (r, t) in enumerate(((GRANITE, 4.6), (BASALT, 5.2), (STONE, 4.6), (GRANITE, 3.6))):
+        x0, y0 = (i % 2) * 8, (i // 2) * 8
+        box = (x0, y0, x0 + 7, y0 + 7)
+        p.fill(box, r, t)
+        p.clouds(box, 1.3, 2.3, 2.3, 102 + i).light(box, 1.3).bevel(box, 0.7, -1.0)
+        p.add(x0, y0, -1.0).add(x0 + 7, y0, -0.8).add(x0, y0 + 7, -0.8).add(x0 + 7, y0 + 7, -0.8)
+    out.save(p, 'block/heater_rock')
+
+
+def fittings():
+    """Plain metal for knobs, handles, hinges, bars and pipes: a square of 8x8 for every metal."""
+    p = Paint(INOX, 5.4)
+    for i, (r, t) in enumerate(((INOX, 5.2), (IRON, 5.6), (BRASS, 5.0), (COPPER, 4.8))):
+        x0, y0 = (i % 2) * 8, (i // 2) * 8
+        box = (x0, y0, x0 + 7, y0 + 7)
+        p.fill(box, r, t).clouds(box, 0.8, 3, 3, 131 + i)
+        p.hline(x0, x0 + 7, y0, 1.2).hline(x0, x0 + 7, y0 + 7, -1.4)
+        p.vline(x0, y0, y0 + 7, 1.0).vline(x0 + 7, y0, y0 + 7, -1.2)
+        for x in range(x0 + 2, x0 + 7):
+            p.vline(x, y0, y0 + 7, -0.15 * (x - x0 - 1))
+    out.save(p, 'block/fittings')
+
+
+def ash_pits():
+    for look in LOOKS:
+        p = body(look, 111)
+        if look == 'brick':
+            bricks(p, (0, 9, 15, 15), BRICK, MORTAR, 112)
+            p.hline(0, 15, 8, -1.4)
+        # the slot the drawer sits in
+        p.fill((2, 7, 13, 12), None, 0)
+        p.bevel((1, 6, 14, 13), -1.4, 1.0)
+        for x in (4, 6, 8, 10):  # draught holes
+            p.vline(x, 2, 4, -3.4).vline(x + 1, 2, 4, 0.9)
+        out.save(p, f'block/ash_pit_{look}_front')
+        if look == 'brick':
+            s = body(look, 113)
+            bricks(s, (0, 9, 15, 15), BRICK, MORTAR, 114)
+            out.save(s.hline(0, 15, 8, -1.4), 'block/ash_pit_brick_side')
+    # the drawer, drawn over the whole front (only its own part is used)
+    for look, r, t in (('steel', INOX, 3.6), ('cast_iron', IRON, 5.0), ('brick', IRON, 5.0)):
+        p = Paint(r, t).clouds(FULL, 0.7, 6, 1.5, 115)
+        p.bevel((2, 7, 13, 12), 1.7, -1.9)
+        p.bevel((4, 9, 11, 10), -1.2, 0.9)
+        out.save(p, f'block/ash_drawer_{look}')
+    p = Paint(ASH, 5.2).clouds(FULL, 1.6, 3, 2.5, 116).grain(FULL, 0.7, 117)
+    rnd = random.Random(118)
+    for _ in range(9):
+        p.put(rnd.randrange(16), rnd.randrange(16), CHAR, rnd.choice((3, 5)))
+    im = p.image()
+    for x, y in ((4, 5), (10, 9), (12, 3), (6, 12)):
+        im.putpixel((x, y), rgb('#d9601a'))
+    out.save(im, 'block/ash')
+
+
+def closed_heaters():
+    for look in LOOKS:
+        p = body(look, 121)
+        if look == 'brick':
+            # a frieze of painted tiles under the cornice, an arch around the niche
+            p.fill((0, 1, 15, 5), TILE_WHITE, 6.4).clouds((0, 1, 15, 5), 0.8, 4, 2, 123)
+            for x in range(0, 16, 4):
+                p.sprite(["bbbb", ".b..", "bob.", ".b..", "BBBB"], {'b': (BLUE, 4.6), 'o': (BLUE, 7.4), 'B': (BLUE, 3.0)}, x, 1)
+            p.hline(0, 15, 6, -1.6)
+            ring = ["...wqqwwwwqqw...", "..qq........qq..", "..ww........ww..", "..qq........qq..", "..ww........ww..", "..qq........qq..",
+                    "..ww........ww..", "..qwwqqwwqqwwq.."]
+            p.sprite(ring, {'q': (BRICK, 4.8), 'w': (BRICK, 3.4)}, 0, 7)
+            hole = (4, 8, 11, 13)
         else:
-            t.hline(3, 12, 12, DARK_IRON[2])
-            t.px(5, 12, ASH[2]); t.px(9, 12, ASH[1])
-        t.hline(3, 12, 4, r[0])  # lintel shadow
-        save(t, 'block/closed_heater_front' + ('_filled' if filled else ''))
+            r, t = (INOX, 3.6) if look == 'steel' else (IRON, 5.0)
+            hole = (3, 4, 12, 12)
+            p.plate((2, 3, 13, 13), r, t, 1.6, -1.8, seed=122)
+            p.bevel((2, 3, 13, 13), 0, 0)
+            p.hline(3, 14, 14, -1.3).vline(14, 4, 13, -1.1)
+        p.fill(hole, None, 0)
+        out.save(p, f'block/closed_heater_{look}_front')
 
 
 def open_heater():
-    for filled in (False, True):
-        base = Tex()
-        if filled:
-            stone_heap(base, [PEBBLE, BASALT, PEBBLE, STONE], 261, dark=BASALT[0])
-        else:
-            base.rect(0, 0, 15, 15, POLYMER[0])
-            for x in (2, 7, 12):  # back of the basket
-                base.vline(x, 0, 15, IRON[1])
-        side = base.copy()
-        for x in (0, 5, 10, 15):
-            side.vline(x, 0, 15, IRON[3])
-            if x + 1 < 16:
-                side.vline(x + 1, 0, 15, IRON[1] if filled else POLYMER[0])
-            side.vline(x, 0, 15, IRON[3])
-        for y in (0, 8, 15):
-            side.hline(0, 15, y, IRON[4])
-            if y + 1 < 16:
-                side.hline(0, 15, y + 1, IRON[1])
-        for x in (0, 5, 10, 15):
-            for y in (0, 8, 15):
-                side.px(x, y, IRON[5])
-        save(side, 'block/open_heater_side' + ('' if filled else '_empty'))
-        top = base.copy()
-        if not filled:
-            for x in range(0, 16, 3):
-                top.vline(x, 0, 15, IRON[2])
-        top.frame(0, 0, 15, 15, IRON[3])
-        save(top, 'block/open_heater_top' + ('' if filled else '_empty'))
+    p = Paint()
+    for y in range(16):
+        for x in range(16):
+            if x % 4 == 0 or y % 4 == 3:
+                p.put(x, y, STEEL, 6.4 if x % 4 == 0 and y % 4 == 3 else 5.4 if y % 4 == 3 else 4.6)
+    out.save(p.clouds(FULL, 1.0, 5, 5, 141).light(FULL, 0.6), 'block/open_heater_mesh')
 
 
-def cylinder(t, r, x0=0, x1=15, y0=0, y1=15):
-    """Vertical cylinder shading: highlight left of centre, falling off to the right."""
-    tones = [1, 2, 3, 4, 5, 4, 3, 3, 3, 3, 2, 2, 2, 1, 1, 0]
-    n = x1 - x0 + 1
-    for i in range(n):
-        tone = tones[int(i * len(tones) / n)]
-        t.vline(x0 + i, y0, y1, r[tone])
+def pressure_gauge(rim, up):
+    """A dial of 8x8 with a needle, resting on the left or up in the red."""
+    p = Paint(w=8, h=8)
+    p.sprite([".rrrrrr.", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", ".rrrrrr."],
+             {'r': (rim, 4.6), 'w': (TILE_WHITE, 6.8)})
+    p.push((1, 1, 6, 1), -1.3).push((1, 2, 1, 6), -0.8)
+    for x, y in ((1, 0), (2, 0), (3, 0), (0, 1), (0, 2), (0, 3)):
+        p.add(x, y, 1.9)
+    for x, y in ((4, 7), (5, 7), (6, 7), (7, 4), (7, 5), (7, 6)):
+        p.add(x, y, -1.8)
+    for x, y, r, t in ((1, 4, GREEN, 4), (1, 3, GREEN, 5), (2, 2, GREEN, 5), (3, 1, AMBER, 5), (4, 1, AMBER, 5), (5, 2, RED, 4.6), (6, 3, RED, 4.4), (6, 4, RED, 4)):
+        p.put(x, y, r, t)
+    for x, y in (((4, 3), (5, 3)) if up else ((3, 5), (2, 5))):
+        p.put(x, y, INK, 1.5)
+    return p.put(3, 4, INK, 1).put(4, 4, INK, 3)
 
 
 def boiler():
-    r = COPPER
+    p = Paint(COPPER, 4.4).clouds(FULL, 1.1, 5, 5, 151).light(FULL, 1.0)
+    for x, d in enumerate((-0.4, 0.4, 0.9, 1.3, 1.0, 0.6, 0.2, 0.0, 0.0, -0.2, -0.3, -0.5, -0.7, -0.9, -1.2, -1.5)):
+        p.vline(x, 0, 15, d)
+    p.vline(8, 0, 15, -1.5).vline(9, 0, 15, 0.8)  # a seam with rivets
+    for y in range(2, 16, 3):
+        p.add(10, y, 1.9).add(10, y + 1, -1.4)
+    p.hline(0, 15, 0, 0.9).hline(0, 15, 15, -1.4)
+    # verdigris in the seam
+    for x, y, d in ((8, 5, 3.4), (8, 6, 2.8), (8, 13, 3.0), (3, 14, 3.4), (4, 14, 4.2)):
+        p.put(x, y, VERDIGRIS, d)
+    out.save(p, 'block/boiler_side')
 
-    def body():
-        t = Tex()
-        cylinder(t, r)
-        for y in (1, 13):
-            t.hline(0, 15, y, r[1])
-            t.hline(0, 15, y + 1, r[4] if y == 1 else r[2])
-            for x in range(1, 16, 4):
-                t.px(x, y, r[5]); t.px(x, y + 1, r[2])
-        return t
-    side = body()
-    t = side
-    t.vline(9, 3, 12, r[2])  # seam
-    for y in range(4, 12, 3):
-        t.px(9, y, r[4])
-    save(side, 'block/boiler_side')
-    top = Tex()
-    disc(top, 7.5, 7.5, 7.6, r[2])
-    top.rect(0, 0, 15, 15, r[1])
-    disc(top, 7.5, 7.5, 7.2, r[2])
-    disc(top, 7.0, 7.0, 5.0, r[3])
-    disc(top, 6.0, 6.0, 2.0, r[4])
-    disc(top, 7.5, 7.5, 1.6, DARK_IRON[1])
-    ring(top, 7.5, 7.5, 2.2, r[5], 8)
-    save(top, 'block/boiler_top')
-    f = body()
-    # pressure gauge
-    disc(f, 6.5, 6.5, 3.6, AMBER[1])
-    disc(f, 6.5, 6.5, 3.0, AMBER[3])
-    disc(f, 6.5, 6.5, 2.3, TILE_WHITE[5])
-    f.px(5, 4, AMBER[5]); f.px(4, 5, AMBER[5])
-    f.px(6, 6, DARK_IRON[1]); f.px(7, 5, RED[3]); f.px(8, 4, RED[3])
-    for (x, y) in ((4, 7), (5, 4), (8, 7)):
-        f.px(x, y, IRON[2])
-    # valve wheel
-    f.vline(11, 12, 13, IRON[1])
-    f.sprite([".rrr.", "r.s.r", "rsss.", "r.s.r", ".rrr."], {'r': RED[3], 's': IRON[3]}, 9, 8)
-    f.px(10, 8, RED[5]); f.px(9, 9, RED[4]); f.px(13, 11, RED[1]); f.px(12, 12, RED[1])
-    save(f, 'block/boiler_front')
+    p = Paint(IRON, 5.4).clouds(FULL, 0.8, 4, 2, 152).bevel(FULL, 1.5, -1.6).bevel((2, 2, 13, 13), -1.2, 0.9)
+    p.push((3, 3, 12, 12), -0.6)
+    out.save(bolts(p, ((1, 1), (13, 1), (1, 13), (13, 13)), 1.6), 'block/boiler_plate')
+
+    # 8x8 at (0, 0): pressure gauge, resting; at (8, 0): under steam. 5x5 at (0, 8): valve wheel
+    p = Paint()
+    p.over(pressure_gauge(BRASS, False)).over(pressure_gauge(BRASS, True), 8, 0)
+    p.sprite([".rrr.", "r.r.r", "rrhrr", "r.r.r", ".rrr."], {'r': (RED, 4.4), 'h': (BRASS, 6)}, 0, 8)
+    p.light((0, 8, 4, 12), 1.8)
+    p.fill((8, 8, 15, 11), RED, 4.6).bevel((8, 8, 15, 11), 1.2, -1.4)
+    out.save(p, 'block/boiler_fittings')
 
 
 def water_tank():
-    r = STEEL
-
-    def body():
-        t = Tex()
-        cylinder(t, r)
-        for y in (1, 14):
-            t.hline(0, 15, y, r[1])
-        t.hline(0, 15, 2, r[5])
-        return t
-    save(body(), 'block/water_tank_side')
-    top = Tex()
-    top.rect(0, 0, 15, 15, r[2])
-    disc(top, 7.5, 7.5, 7.3, r[3])
-    ring(top, 7.5, 7.5, 6.6, r[1], 4)
-    disc(top, 7.5, 7.5, 3.0, r[4])
-    ring(top, 7.5, 7.5, 3.2, r[1], 6)
-    top.rect(6, 7, 9, 8, r[1]); top.hline(6, 9, 7, r[5])  # lid handle
-    save(top, 'block/water_tank_top')
-    f = body()
-    f.panel(2, 3, 5, 13, r, base=1)  # sight glass
-    f.rect(3, 4, 4, 12, GLASS[1])
-    f.rect(3, 8, 4, 12, WATER[3])
-    f.hline(3, 4, 8, WATER[5])
-    f.px(3, 4, GLASS[4])
-    # tap
-    f.rect(8, 9, 11, 10, r[1])
-    f.hline(8, 11, 9, r[4])
-    f.rect(10, 11, 11, 12, r[2])
-    f.px(10, 13, WATER[4])
-    f.rect(8, 7, 11, 7, RED[3]); f.px(8, 7, RED[5]); f.vline(9, 8, 8, r[1])
-    save(f, 'block/water_tank_front')
+    p = Paint(INOX, 4.6).clouds(FULL, 1.0, 1.4, 8, 161).clouds(FULL, 0.7, 4, 4, 162)
+    for x, d in enumerate((-0.8, 0.2, 0.9, 1.4, 1.2, 0.7, 0.3, 0.1, 0.0, 0.0, -0.2, -0.3, -0.5, -0.8, -1.1, -1.6)):
+        p.vline(x, 0, 15, d)
+    p.hline(0, 15, 2, 0.8).hline(0, 15, 3, -1.4).hline(0, 15, 13, 0.8).hline(0, 15, 14, -1.4)
+    out.save(p, 'block/water_tank_side')
+    p = Paint(INOX, 4.8).clouds(FULL, 0.8, 5, 2, 163).bevel(FULL, 1.4, -1.6).bevel((2, 2, 13, 13), -1.3, 1.1)
+    out.save(p, 'block/water_tank_top')
+    # 2x7 sight glasses: cold at (0, 0), hot at (4, 0)
+    p = Paint()
+    for x0, water in ((0, BLUE), (4, RED)):
+        p.fill((x0, 0, x0, 1), TILE_WHITE, 6.8).fill((x0 + 1, 0, x0 + 1, 1), TILE_WHITE, 5.0)
+        p.fill((x0, 2, x0, 6), water, 5.8).fill((x0 + 1, 2, x0 + 1, 6), water, 4.0)
+        p.hline(x0, x0 + 1, 2, 1.4)
+    out.save(p, 'block/water_tank_glass')
 
 
-def chimney_and_damper():
-    def pillar(seed):
-        t = Tex()
-        bricks(t, BRICK, MORTAR, x0=0, x1=15, h=4, w=4, seed=seed, row_offset=2)
-        # soot creeping up the mortar near the bottom
-        for x in range(4, 12):
-            for y in range(13, 16):
-                t.px(x, y, blend(t.get(x, y), BASALT[1], 0.25))
-        return t
-    save(pillar(281), 'block/chimney')
-    top = pillar(282)
-    top.rect(4, 4, 11, 11, BRICK[2])
-    top.frame(4, 4, 11, 11, BRICK[4])
-    top.hline(5, 10, 11, BRICK[1]); top.vline(11, 5, 11, BRICK[1])
-    top.rect(6, 6, 9, 9, BASALT[0])
-    top.hline(6, 9, 6, BASALT[2]); top.vline(6, 6, 9, BASALT[2])
-    top.px(8, 8, hexc('#050407'))
-    save(top, 'block/chimney_top')
-    for open_ in (False, True):
-        t = pillar(283)
-        t.panel(4, 6, 11, 9, IRON, base=2)
-        if open_:
-            t.rect(5, 7, 10, 8, DARK_IRON[0])
-            t.px(10, 7, IRON[5]); t.px(10, 8, IRON[3])
-        else:
-            t.hline(5, 10, 7, IRON[5]); t.hline(5, 10, 8, IRON[1])
-            t.px(10, 7, RED[4]); t.px(10, 8, RED[2])
-        save(t, 'block/damper' + ('_open' if open_ else ''))
+def flues():
+    # every side of the flue is eight pixels wide: a long and a short brick in each course, joints broken
+    p = bricks(Paint(BRICK), FULL, BRICK, MORTAR, 171, h=4, w=8, first=1)
+    rnd = random.Random(170)
+    for course in range(4):
+        y = course * 4
+        seam = 9 if course % 2 else 6
+        p.fill((4, y, 11, y + 3), MORTAR, 4.0)
+        for x0, x1 in ((4, seam - 1), (seam + 1, 11)):
+            t = 4.2 + rnd.uniform(-1.1, 1.1)
+            p.fill((x0, y, x1, y + 2), BRICK, t).hline(x0, x1, y, 0.9).hline(x0, x1, y + 2, -0.9)
+            p.hline(x0, x1, y + 3, -1.3)
+    p.clouds(FULL, 0.8, 2.5, 1.5, 172).vline(4, 0, 15, 0.7).vline(11, 0, 15, -0.9)
+    out.save(p, 'block/chimney')
+
+    p = bricks(Paint(BRICK), FULL, BRICK, MORTAR, 172, h=4, w=8)
+    p.fill((3, 3, 12, 12), BRICK, 4.4).clouds((3, 3, 12, 12), 1.0, 3, 3, 173).bevel((3, 3, 12, 12), 1.4, -1.6)
+    p.fill((5, 5, 10, 10), SOOT, 2.6).bevel((5, 5, 10, 10), -1.6, 1.4)
+    p.push((6, 6, 9, 9), -1.4)
+    out.save(p, 'block/chimney_top')
+
+    # the plate that closes the hole where a flue goes through a ceiling
+    p = body('steel', 174).bevel((2, 2, 13, 13), -1.2, 1.0)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d < 3.6:
+                p.put(x, y, SOOT, 2.2 + (0.9 if x + y > 16 else -0.8))
+            elif d < 4.7:
+                p.put(x, y, INOX, 4.4 + (1.6 if x + y < 14 else -1.8 if x + y > 16 else 0))
+    out.save(bolts(p, ((2, 2), (12, 2), (2, 12), (12, 12)), 2.0), 'block/chimney_collar')
+
+    p = Paint(IRON, 5.2).clouds(FULL, 0.8, 5, 2, 175).bevel(FULL, 1.5, -1.7)
+    p.fill((4, 7, 11, 8), SOOT, 2).bevel((3, 6, 12, 9), -0.8, 0.8)
+    out.save(p, 'block/damper_band')
 
 
-def fuel_tunnel():
-    r = DARK_IRON
-    side = Tex()
-    side.rect(0, 0, 15, 15, r[2])
-    side.frame(0, 0, 15, 15, r[0])
-    side.bevel(1, 1, 14, 14, r[4], r[1])
-    for x in (4, 11):
-        side.vline(x, 1, 14, r[1]); side.vline(x + 1, 1, 14, r[4])
-    side.speckle(2, 2, 13, 13, [r[3]], 10, 301)
-    for (x, y) in ((2, 2), (12, 2), (2, 12), (12, 12)):
-        side.rivet(x, y, IRON)
-    save(side, 'block/fuel_tunnel_side')
-    f = side.copy()
-    door(f, 3, 3, 12, 12, DARK_IRON, False)
-    save(f, 'block/fuel_tunnel_front')
+def fuel_tunnels():
+    for look in LOOKS:
+        p = body(look, 181)
+        if look == 'brick':
+            ring = ["..qwwqqwwqqwwq..", "..wq........qw..", "..qw........wq..", "..wq........qw..", "..qw........wq..", "..wq........qw..",
+                    "..qw........wq..", "..wq........qw..", "..qw........wq..", "..wq........qw..", "..qwwqqwwqqwwq.."]
+            p.sprite(ring, {'q': (BRICK, 4.7), 'w': (BRICK, 3.3)}, 0, 2)
+        r, t = (INOX, 3.8) if look == 'steel' else (IRON, 5.0)
+        p.plate((3, 3, 12, 12), r, t, 1.6, -1.8, seed=182).bevel((5, 5, 10, 10), -1.3, 1.1)
+        p.hline(6, 9, 7, -2.6).hline(6, 9, 8, 0.9)
+        out.save(p, f'block/fuel_tunnel_{look}_front')
 
 
 def cladding():
-    t = Tex()
-    r = SOAPSTONE
-    t.rect(0, 0, 15, 15, r[0])
-    tiles = [(0, 0, 7, 7), (8, 0, 15, 7), (-4, 8, 3, 15), (4, 8, 11, 15), (12, 8, 19, 15)]
-    for i, (x0, y0, x1, y1) in enumerate(tiles):
-        tone = 2 + (i % 2)
-        for y in range(y0, y1 + 1):
-            for x in range(max(0, x0), min(15, x1) + 1):
-                t.px(x, y, r[tone])
-        t.hline(max(0, x0), min(15, x1 - 1), y0, r[tone + 2] if tone + 2 <= 5 else r[5])
-        if x0 >= 0:
-            t.vline(x0, y0, y1 - 1, r[tone + 1])
-        t.hline(max(0, x0), min(15, x1), y1, r[0])
-        if x1 <= 15:
-            t.vline(x1, y0, y1, r[0])
-            t.vline(x1 - 1, y0 + 1, y1 - 1, r[tone - 1])
-    t.speckle(1, 1, 14, 14, [r[4], r[1]], 16, 311)
-    for (x, y) in ((2, 3), (3, 4), (10, 11), (11, 12), (12, 12)):  # talc veins
-        t.px(x, y, r[5])
-    save(t, 'block/stove_cladding')
+    for i, layout in enumerate((
+            ((0, 0, 9, 7), (10, 0, 15, 7), (0, 8, 5, 15), (6, 8, 15, 15)),
+            ((0, 0, 5, 7), (6, 0, 15, 7), (0, 8, 9, 15), (10, 8, 15, 15)),
+            ((0, 0, 7, 7), (8, 0, 15, 7), (0, 8, 11, 15), (12, 8, 15, 15)))):
+        p = Paint(SOAPSTONE, 4.4)
+        rnd = random.Random(190 + i)
+        for box in layout:
+            p.push(box, rnd.uniform(-0.7, 0.7)).bevel(box, 1.2, -1.9).light(box, 0.5)
+        p.clouds(FULL, 1.2, 3, 2, 193 + i).clouds(FULL, 0.7, 1.5, 1.5, 197 + i)
+        # pale veins of talc
+        x, y = rnd.randrange(3, 9), 1 + 8 * (i % 2)
+        for step in range(8):
+            p.add(x, y, 1.7)
+            x, y = x + rnd.choice((0, 1, 1)), y + rnd.choice((0, 1, 1))
+        out.save(p, f'block/stove_cladding_{i}')
 
 
-# =====================================================================================================  appliances
+# ================================================================================================ room devices
 
 def steam_generator():
-    r = ENAMEL
-    side = Tex()
-    side.rect(0, 0, 15, 15, r[4])
-    side.frame(0, 0, 15, 15, r[1])
-    side.bevel(1, 1, 14, 14, r[5], r[2])
-    side.hline(1, 14, 11, TILE_BLUE[3]); side.hline(1, 14, 12, TILE_BLUE[2])
-    cylinder(side, STEEL, 11, 13, 1, 14)  # pipe
-    side.hline(11, 13, 4, STEEL[1]); side.hline(11, 13, 9, STEEL[1])
-    side.speckle(2, 2, 9, 9, [r[3]], 6, 401)
-    save(side, 'block/steam_generator_side')
-    top = Tex()
-    top.rect(0, 0, 15, 15, STEEL[3])
-    top.frame(0, 0, 15, 15, STEEL[0])
-    for y in range(2, 14, 2):
-        top.hline(2, 5, y, STEEL[1]); top.hline(10, 13, y, STEEL[1])
-    disc(top, 7.5, 7.5, 2.6, STEEL[1])
-    disc(top, 7.5, 7.5, 1.7, DARK_IRON[0])
-    top.px(6, 6, STEEL[5])
-    save(top, 'block/steam_generator_top')
-
-    def front(on):
-        t = side.copy()
-        disc(t, 5.5, 5.5, 3.7, STEEL[1])
-        disc(t, 5.5, 5.5, 3.0, TILE_WHITE[5])
-        ring(t, 5.5, 5.5, 3.4, STEEL[3], 8)
-        for (x, y) in ((3, 6), (3, 4), (5, 3), (7, 3), (8, 5)):
-            t.px(x, y, STEEL[2])
-        t.px(5, 5, DARK_IRON[1])
-        if on:
-            t.px(6, 4, RED[3]); t.px(7, 3, RED[3])
-        else:
-            t.px(4, 6, RED[3]); t.px(3, 7, RED[3])
-        t.panel(2, 13, 9, 15, STEEL, base=2)
-        t.px(13, 2, GREEN[5] if on else GREEN[1]); t.px(13, 3, GREEN[3] if on else GREEN[0])
-        t.px(13, 6, AMBER[4] if on else AMBER[1])
-        return t
-    save(front(False), 'block/steam_generator_front')
-    save(front(True), 'block/steam_generator_front_on')
+    def shell(seed):
+        p = Paint(ENAMEL, 5.6).clouds(FULL, 0.9, 5, 4, seed).light(FULL, 0.7).bevel(FULL, 1.4, -2.2)
+        p.fill((0, 12, 15, 13), TEAL, 4.4).clouds((0, 12, 15, 13), 0.7, 5, 2, seed + 1).hline(0, 15, 12, 0.8).hline(0, 15, 14, -1.2)
+        p.add(0, 12, 0.8).add(15, 12, -1.6).add(15, 13, -1.6)
+        for x, y in ((0, 0), (15, 0), (0, 15), (15, 15)):  # rounded corners
+            p.add(x, y, -1.8)
+        return p
+    p = shell(201)
+    for y in (3, 5, 7):
+        p.hline(3, 12, y, -2.8).hline(3, 12, y + 1, 1.0)
+    out.save(p, 'block/steam_generator_side')
+    p = Paint(ENAMEL, 5.6).clouds(FULL, 0.8, 5, 4, 203).bevel(FULL, 1.4, -2.2)
+    for y in range(3, 13, 2):
+        p.hline(3, 12, y, -3.0).hline(3, 12, y + 1, 0.9)
+    out.save(p, 'block/steam_generator_top')
+    for on in (False, True):
+        p = shell(205)
+        p.push((2, 2, 11, 11), -0.6)
+        p.over(pressure_gauge(INOX, on), 2, 2)
+        p.hline(3, 10, 10, -1.6).vline(10, 3, 9, -1.4)
+        # a switch and two lamps
+        p.fill((12, 8, 13, 10), INK, 3).put(12, 8 if on else 10, INOX, 7).put(13, 8 if on else 10, INOX, 5)
+        p.put(12, 14, GREEN if on else INK, 7 if on else 4).put(13, 14, RED, 2.5 if on else 5.5)
+        out.save(p, 'block/steam_generator_front' + ('_on' if on else ''))
 
 
-def marble(seed):
-    t = Tex()
-    t.rect(0, 0, 15, 15, MARBLE[3])
-    t.speckle(0, 0, 15, 15, [MARBLE[4], MARBLE[2]], 26, seed)
-    vein = [(0, 3), (1, 3), (2, 4), (3, 4), (4, 5), (5, 5), (6, 6), (7, 6), (8, 6), (9, 7), (10, 8), (11, 8), (12, 9),
-            (13, 9), (14, 10), (15, 10)]
-    for (x, y) in vein:
-        t.px(x, y, VEIN[2])
-        t.px(x, y + 1, MARBLE[2])
-        t.px(x, y - 1, MARBLE[4])
-    for (x, y) in ((9, 8), (9, 9), (8, 10), (8, 11), (7, 12), (6, 13)):
-        t.px(x, y, VEIN[3])
-    for (x, y) in ((2, 12), (3, 12), (4, 13)):
-        t.px(x, y, VEIN[4])
-    return t
+def marble(seed, tone=5.0):
+    p = Paint(MARBLE, tone).clouds(FULL, 1.3, 5, 4, seed).clouds(FULL, 0.8, 2.5, 2.5, seed + 1)
+    rnd = random.Random(seed + 2)
+    for start, length, d in ((rnd.randrange(16), 20, -2.0), (rnd.randrange(16), 14, -1.4), (rnd.randrange(16), 9, -1.1)):
+        x, y = start, rnd.randrange(16)
+        for _ in range(length):  # a vein wanders down to the right and fades into the stone
+            p.add(x % 16, y % 16, d)
+            p.add((x + 1) % 16, y % 16, d * 0.4)
+            step = rnd.random()
+            x, y = x + (1 if step < 0.8 else 0), y + (1 if step > 0.45 else 0)
+    return p
+
+
+WALNUT = ramp('#21140c', '#392417', '#543824', '#6f4e33', '#8d6947')
+EMBER = ramp('#74260d', '#b0451a', '#e07129', '#f7a04c', '#ffd792')
 
 
 def warm_lounger():
-    top = marble(501)
-    top.frame(0, 0, 15, 15, MARBLE[1])
-    top.bevel(1, 1, 14, 14, MARBLE[5], MARBLE[2])
-    save(top, 'block/warm_lounger_top')
-
-    def side_tex(seed):
-        t = marble(seed)
-        t.frame(0, 0, 15, 15, MARBLE[1])
-        t.hline(1, 14, 1, MARBLE[5])
-        t.hline(0, 15, 10, COPPER[4]); t.hline(0, 15, 11, COPPER[2])
-        for x in range(1, 16, 3):
-            t.px(x, 13, MARBLE[1])
-        return t
-    save(side_tex(502), 'block/warm_lounger_side')
+    out.save(marble(211, 5.4), 'block/warm_lounger_top')
     for on in (False, True):
-        t = side_tex(503)
-        t.panel(6, 4, 9, 7, STEEL, base=2)
-        t.px(7, 5, AMBER[5] if on else AMBER[0]); t.px(8, 5, AMBER[3] if on else AMBER[0])
+        p = marble(212, 4.8)
+        p.hline(0, 15, 0, 1.4).hline(0, 15, 2, -1.8)  # the slab
+        p.fill((0, 3, 15, 4), COPPER, 4.6).hline(0, 15, 3, 1.2).hline(0, 15, 4, -1.2).clouds((0, 3, 15, 4), 0.7, 5, 2, 213)
+        # painted tiles along the body
+        for x in range(0, 16, 8):
+            box = (x, 6, x + 7, 13)
+            p.fill(box, TILE_WHITE, 5.4).clouds(box, 0.8, 3, 3, 214)
+            p.sprite(["tttttttt", "t..bb..t", "t.b..b.t", "tb.tt.bt", "tb.tt.bt", "t.b..b.t", "t..bb..t", "tttttttt"],
+                     {'b': (BLUE, 4.2), 't': (TEAL, 4.4)}, x, 6)
+            p.bevel(box, 0.7, -0.9)
+        p.hline(0, 15, 5, -1.4).hline(0, 15, 14, -1.0).hline(0, 15, 15, -1.4)
+        if on:  # hot water runs through the pipe
+            p.fill((0, 3, 15, 4), EMBER, 5.0).hline(0, 15, 3, 0.9).hline(0, 15, 4, -1.0).clouds((0, 3, 15, 4), 1.5, 4, 2, 216)
+        for x in (3, 11):  # clips that hold it
+            p.put(x, 3, STEEL, 6).put(x, 4, STEEL, 3)
+        im = p.image()
         if on:
-            for x in range(16):
-                t.px(x, 10, AMBER[4])
-        save(t, 'block/warm_lounger_front' + ('_on' if on else ''))
+            tint(im, '#ff8a2a', lambda x, y: {2: 0.22, 5: 0.26, 6: 0.1}.get(y, 0))
+        out.save(im, 'block/warm_lounger_side' + ('_on' if on else ''))
 
 
-def gauge():
-    wood = Tex()
-    planks(wood, OAK, seed=511)
-    save(wood, 'block/bath_gauge_side')
-    for active in (False, True):
-        t = Tex()
-        cx = cy = 7.5
+def bath_gauge():
+    p = Paint(WALNUT, 4.6)
+    boards(p, FULL, WALNUT, 221, size=5, tone=4.8, seam=-2.0)
+    p.bevel((1, 1, 14, 14), 1.3, -1.6)
+    out.save(p, 'block/bath_gauge_wood')
+    # the dial: 12x12 in the middle of the picture, one for every step of the needle
+    cx = cy = 7.5
+    for heat in range(8):
+        p = Paint()
         for y in range(16):
             for x in range(16):
-                d = math.hypot(x - cx, y - cy)
-                if d <= 5.3:
-                    tone = 4 if (x - cx) + (y - cy) < -2 else 2 if (x - cx) + (y - cy) > 2 else 3
-                    t.px(x, y, OAK[tone])
-                if 4.7 < d <= 5.3:
-                    t.px(x, y, OAK[1] if (x - cx) + (y - cy) > 0 else OAK[3])
-                if d <= 3.9:
-                    t.px(x, y, TILE_WHITE[5] if (x - cx) + (y - cy) < 0 else TILE_WHITE[4])
-        for (x, y, c) in ((5, 6, TILE_BLUE[3]), (5, 5, TILE_BLUE[4]), (6, 4, AMBER[4]), (8, 4, FIRE[3]), (9, 4, RED[3]), (10, 5, RED[3])):
-            t.px(x, y, c)
-        if active:
-            t.px(8, 6, RED[2]); t.px(9, 5, RED[3])
-        else:
-            t.px(7, 6, RED[2]); t.px(6, 5, RED[3])
-        t.px(7, 7, DARK_IRON[1]); t.px(8, 7, DARK_IRON[2])
-        t.px(7, 10, GREEN[5] if active else STONE[2]); t.px(8, 10, GREEN[3] if active else STONE[1])
-        save(t, 'block/bath_gauge_front' + ('_active' if active else ''))
+                dx, dy = x - cx, y - cy
+                d = math.hypot(dx, dy)
+                if d <= 6.05:
+                    if d > 4.95:
+                        p.put(x, y, BRASS, 4.6 + (1.8 if dx + dy < -3 else -1.7 if dx + dy > 3 else 0))
+                    else:
+                        p.put(x, y, TILE_WHITE, 6.9 - (1.0 if d > 4.1 and dx + dy < 0 else 0))
+        # the scale runs clockwise from the lower left (cold) to the lower right (hot)
+        scale = [(3, 9, BLUE, 5), (3, 8, BLUE, 5), (3, 7, BLUE, 6), (3, 6, CYAN, 5), (4, 5, GREEN, 5), (4, 4, GREEN, 5), (5, 4, GREEN, 5), (6, 3, GREEN, 6),
+                 (7, 3, AMBER, 6), (8, 3, AMBER, 6), (9, 3, AMBER, 5), (10, 4, AMBER, 4), (11, 4, RED, 6), (11, 5, RED, 5), (12, 6, RED, 5), (12, 7, RED, 4),
+                 (12, 8, RED, 4), (12, 9, RED, 3)]
+        for x, y, r, t in scale:
+            p.put(x, y, r, t)
+        needle = [((6, 8), (5, 9)), ((6, 7), (5, 7)), ((6, 7), (5, 6)), ((7, 6), (6, 5)), ((8, 6), (8, 5)), ((9, 7), (10, 6)), ((9, 7), (10, 7)), ((9, 8), (10, 9))][heat]
+        for x, y in needle:
+            p.put(x, y, RED, 3.4)
+        for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)):
+            p.put(x, y, INK, 2 if x + y < 16 else 1)
+        out.save(p, f'block/bath_gauge_{heat}')
+
+
+def gauge_lamp():
+    for on in (False, True):
+        p = Paint(GREEN if on else INK, 6.4 if on else 4.4, 8, 8).bevel((0, 0, 7, 7), 1.0, -1.2, 2)
+        q = Paint()
+        out.save(q.over(p), 'block/bath_gauge_lamp' + ('_on' if on else ''))
 
 
 def smoke_vent():
-    for open_ in (False, True):
-        t = Tex()
-        planks(t, SPRUCE, seed=521)
-        t.panel(0, 0, 15, 15, SPRUCE, base=3)
-        t.rect(2, 2, 13, 13, SPRUCE[1])
-        if open_:
-            t.rect(3, 4, 10, 11, BASALT[0])
-            t.hline(3, 10, 4, BASALT[2]); t.vline(3, 4, 11, BASALT[2])
-            for x in range(3, 11):  # soot above the opening
-                t.px(x, 3, blend(t.get(x, 3), BASALT[0], 0.6))
-            t.rect(11, 3, 13, 12, OAK[3]); t.vline(11, 3, 12, OAK[4]); t.vline(13, 3, 12, OAK[1])
-            t.px(12, 7, IRON[4])
-        else:
-            t.rect(3, 3, 12, 12, OAK[3])
-            for x in (5, 8, 11):
-                t.vline(x, 3, 12, OAK[1])
-            t.hline(3, 12, 3, OAK[5])
-            t.px(10, 7, IRON[4]); t.px(10, 8, IRON[1])
-        save(t, 'block/smoke_vent' + ('_open' if open_ else ''))
+    p = Paint(SPRUCE)
+    boards(p, FULL, SPRUCE, 231, size=4, tone=4.6)
+    p.vline(0, 0, 15, 0.8).vline(15, 0, 15, -1.0)
+    out.save(p, 'block/smoke_vent_side')
+    # the front: boards with a hole on the left, blackened around it, and two rails for the shutter
+    for front in (True, False):
+        q = p.copy()
+        x0, x1 = (2, 8) if front else (7, 13)
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(max(x0 - x, 0, x - x1), max(4 - y, 0, y - 11))
+                if 0 < d < 3.4:
+                    q.put(x, y, SPRUCE, q.tone[y][x] - (3.4 - d) * 0.75 - (0.6 if y < 4 else 0))
+        q.fill((x0, 4, x1, 11), None, 0)
+        for y in (2, 12):
+            if front:
+                q.plate((0, y, 15, y + 1), SPRUCE, 5.4, 1.1, -1.7, seed=232 + y)
+        out.save(q, 'block/smoke_vent_' + ('front' if front else 'back'))
+    p = Paint(CHAR, 3.6).clouds(FULL, 1.3, 4, 2, 235)
+    out.save(p, 'block/smoke_vent_soot')
+    p = Paint(OAK)
+    boards(p, FULL, OAK, 236, size=4, tone=4.8, vertical=True)
+    out.save(p, 'block/smoke_vent_shutter')
 
 
-# =====================================================================================================  plunge parts
+# ================================================================================================ plunge
 
-def plunge_wood_wall():
-    t = Tex()
-    staves(t, OAK, seed=601)
-    for y in (2, 12):
-        t.hline(0, 15, y, IRON[4])
-        t.hline(0, 15, y + 1, IRON[1])
-        for x in range(1, 16, 4):
-            t.px(x, y, IRON[5])
-            t.px(x, y + 1, IRON[2])
-    return t
+def hooped(seed):
+    """Staves of larch behind two steel hoops."""
+    p = Paint(LARCH)
+    boards(p, FULL, LARCH, seed, size=4, tone=4.5, vertical=True, seam=-2.8)
+    p.hline(0, 15, 0, 0.6)
+    for y in (3, 12):
+        p.plate((0, y, 15, y + 1), STEEL, 4.6, 0, 0, seed=seed + y).hline(0, 15, y, 1.3).hline(0, 15, y + 1, -0.9).hline(0, 15, y + 2, -1.6)
+        for x in (1, 9):
+            p.add(x, y, 1.6).add(x, y + 1, -1.0)
+    return p
 
 
-def plunge_parts():
-    wall = plunge_wood_wall()
-    save(wall, 'block/plunge_wall_wood')
-    top = Tex()  # end grain of the staves: seamless, no per-block frame
-    top.rect(0, 0, 15, 15, OAK[3])
-    for x in range(0, 16, 4):
-        top.vline(x + 3, 0, 15, OAK[1])
-        top.vline(x, 0, 15, OAK[4])
-    for (x, y) in ((1, 3), (2, 4), (5, 9), (6, 10), (9, 2), (10, 3), (13, 12), (14, 13), (2, 13), (10, 7)):
-        top.px(x, y, OAK[2])
-    save(top, 'block/plunge_wall_wood_top')
+def plunge_walls():
+    out.save(hooped(301), 'block/plunge_wall_wood')
+    p = Paint(LARCH)
+    boards(p, FULL, LARCH, 301, size=4, tone=5.0, vertical=True, seam=-2.4, amp=0.5)
+    for y in (3, 4, 10, 11):  # yearly rings of the end grain
+        p.hline(0, 15, y, -0.7)
+    out.save(p.grain(FULL, 0.5, 302), 'block/plunge_wall_wood_top')
 
-    comp = Tex()
-    planks(comp, OAK, y0=2, y1=13, height=3, seed=611)
-    for y in (0, 1, 14, 15):
-        comp.hline(0, 15, y, POLYMER[2] if y in (1, 14) else POLYMER[0])
-    comp.hline(0, 15, 1, POLYMER[4])
-    save(comp, 'block/plunge_wall_composite')
-    ctop = Tex()  # polymer rim: seamless
-    ctop.rect(0, 0, 15, 15, POLYMER[2])
-    ctop.speckle(0, 0, 15, 15, [POLYMER[3], POLYMER[1]], 18, 612)
-    save(ctop, 'block/plunge_wall_composite_top')
+    # composite: pale boards on a dark polymer shell that shows at the rim, at the foot and between the boards
+    p = Paint(INK, 2.6)
+    for i, y in enumerate((3, 6, 9)):
+        box = (0, y, 15, y + 3 if i == 2 else y + 2)
+        p.fill(box, THERMO, 4.2 + (0.5, -0.4, 0.2)[i]).clouds(box, 0.9, 5, 1.2, 311 + i)
+        p.hline(0, 15, y, 1.1).hline(0, 15, box[3], -1.5)
+        for x in (3, 11):
+            p.add(x, y + 1, -1.8).add(x + 1, y + 1, 0.6)
+    for box in ((0, 0, 15, 2), (0, 13, 15, 15)):
+        p.plate(box, INK, 5.0, 0, 0, seed=315).hline(0, 15, box[1], 1.5).hline(0, 15, box[3], -1.6)
+    out.save(p, 'block/plunge_wall_composite')
+    p = Paint(INK, 5.0).clouds(FULL, 1.0, 4, 4, 313).bevel(FULL, 0, 0)
+    p.fill((4, 0, 11, 15), INK, 4.0).clouds((4, 0, 11, 15), 0.7, 3, 3, 314)
+    out.save(p, 'block/plunge_wall_composite_top')
 
-    tile = Tex()
-    tile.rect(0, 0, 15, 15, GROUT[2])
-    pattern = ["BWWB", "WBBW", "WBBW", "BWWB"]
-    for ty in range(4):
-        for tx in range(4):
-            r = TILE_BLUE if pattern[ty][tx] == 'B' else TILE_WHITE
-            x0, y0 = tx * 4, ty * 4
-            tile.rect(x0, y0, x0 + 2, y0 + 2, r[3])
-            tile.px(x0, y0, r[5]); tile.px(x0 + 1, y0, r[4]); tile.px(x0, y0 + 1, r[4])
-            tile.px(x0 + 2, y0 + 2, r[2])
-            tile.hline(x0, x0 + 3, y0 + 3, GROUT[1]); tile.vline(x0 + 3, y0, y0 + 3, GROUT[1])
-    save(tile, 'block/plunge_wall_tile')
+    # mosaic: small glossy tiles, every one of its own shade, in a dark grout
+    for i in range(4):
+        rnd = random.Random(320 + i)
+        p = Paint(POOL, 1.4).clouds(FULL, 0.5, 4, 4, 324 + i)
+        for ty in range(4):
+            for tx in range(4):
+                box = (tx * 4, ty * 4, tx * 4 + 2, ty * 4 + 2)
+                k = rnd.random()
+                if k < 0.12:
+                    p.fill(box, TILE_WHITE, 5.4)
+                else:
+                    p.fill(box, POOL if k < 0.72 else TEAL if k < 0.9 else CYAN, 4.4 + rnd.uniform(-1.3, 1.5))
+                p.hline(box[0], box[2], box[1], 1.0).hline(box[0], box[2], box[3], -1.0).add(box[0], box[1], 0.8).add(box[2], box[3], -0.6)
+        out.save(p, f'block/plunge_wall_tile_{i}')
 
-    bench = Tex()
-    planks(bench, BIRCH, seed=621)
-    for (x, y) in ((2, 1), (13, 1), (2, 5), (13, 5), (2, 9), (13, 9), (2, 13), (13, 13)):
-        bench.px(x, y, IRON[2])
-    save(bench, 'block/plunge_bench')
+    p = Paint(BIRCH)
+    boards(p, FULL, BIRCH, 331, size=4, tone=4.6, seam=-2.4)
+    out.save(p, 'block/plunge_bench')
 
-    st = metal_side(STEEL, 631, bands=(), rivets=False)
-    st.vline(5, 1, 14, STEEL[3]); st.vline(10, 1, 14, STEEL[2])
-    save(st, 'block/plunge_stove_side')
-    top = hotplate_top(STEEL, 632)
-    disc(top, 7.5, 7.5, 2.4, DARK_IRON[0])
-    save(top, 'block/plunge_stove_top')
 
-    def stove_front(lit, f=0):
-        t = metal_side(STEEL, 633, bands=(), rivets=False)
-        door(t, 4, 5, 11, 13, STEEL, lit, f, slots=False)
-        if not lit:  # glass window reflection
-            t.px(6, 7, GLASS[4]); t.px(7, 7, GLASS[3])
-        return t
-    save(stove_front(False), 'block/plunge_stove_front')
-    save_animated(lambda f: stove_front(True, f), 'block/plunge_stove_front_on')
+def plunge_machines():
+    hole = (4, 5, 11, 10)
+    p = steel(341, 4.4).bevel(FULL, 1.6, -1.8).bevel((2, 2, 13, 13), -1.2, 1.0)
+    for y in (4, 7, 10):  # stamped ribs
+        p.hline(3, 12, y, 1.1).hline(3, 12, y + 1, -1.5)
+    out.save(p, 'block/plunge_stove_side')
+    p = steel(342, 4.4).bevel(FULL, 1.6, -1.8)
+    for r, d in ((4.9, -1.8), (4.0, 1.2)):
+        for y in range(16):
+            for x in range(16):
+                if abs(math.hypot(x - 7.5, y - 7.5) - r) < 0.55:
+                    p.add(x, y, d + (0.6 if x + y < 14 else -0.5))
+    for y in range(16):
+        for x in range(16):
+            if math.hypot(x - 7.5, y - 7.5) < 3.1:
+                p.put(x, y, SOOT, 2.4 + (0.8 if x + y > 16 else -0.6))
+    out.save(p, 'block/plunge_stove_top')
+    p = steel(343, 4.4).bevel(FULL, 1.6, -1.8)
+    door_frame(p, (2, 3, 13, 12), hole, INOX, 4.2, 344)
+    p.fill((4, 14, 11, 14), IRON, 1)
+    out.save(p, 'block/plunge_stove_front')
+    out.save(lit_front(p, hole), 'block/plunge_stove_front_on')
 
-    ch = Tex()
-    ch.rect(0, 0, 15, 15, ICE[3])
-    ch.frame(0, 0, 15, 15, ICE[0])
-    for y in range(2, 14, 3):  # fins
-        ch.hline(1, 14, y, ICE[5]); ch.hline(1, 14, y + 1, ICE[2])
-    ch.speckle(1, 1, 14, 14, [hexc('#f2fbff')], 10, 641)
-    save(ch, 'block/plunge_chiller_side')
-    ctop = Tex()
-    ctop.rect(0, 0, 15, 15, STEEL[3])
-    ctop.frame(0, 0, 15, 15, STEEL[0])
-    for x in range(2, 14, 2):
-        ctop.vline(x, 2, 13, STEEL[1])
-    save(ctop, 'block/plunge_chiller_top')
+    # chiller: a round guard in the front, frost creeping up from below; the fan turns behind it
     for on in (False, True):
-        t = Tex()
-        t.panel(0, 0, 15, 15, STEEL, base=3)
-        t.panel(2, 2, 13, 9, POLYMER, base=1, sunken=True)
-        for y in (3, 5, 7):  # louvres
-            t.hline(3, 12, y, STEEL[4])
-            t.hline(3, 12, y + 1, POLYMER[0])
-        flake = [".#.#.", "..#..", "#####", "..#..", ".#.#."]
-        t.sprite(flake, {'#': ICE[5] if on else ICE[2]}, 3, 10)
-        t.panel(9, 11, 13, 13, POLYMER, base=1)
-        t.px(10, 12, hexc('#45d4ff') if on else POLYMER[3]); t.px(11, 12, ICE[5] if on else POLYMER[2])
-        save(t, 'block/plunge_chiller_front' + ('_on' if on else ''))
+        p = Paint(ENAMEL, 5.0).clouds(FULL, 0.9, 6, 3, 351).light(FULL, 0.8).bevel(FULL, 1.5, -2.2)
+        for y in range(16):
+            for x in range(16):
+                d = math.hypot(x - 7.5, y - 6.5)
+                if d < 4.7:
+                    p.put(x, y, None, 0)
+                elif d < 5.8:
+                    p.put(x, y, STEEL, 4.6 + (1.7 if x + y < 12 else -1.6 if x + y > 16 else 0))
+        rnd = random.Random(352)
+        for x in range(1, 15):
+            h = 1 + (rnd.random() < 0.6) + (rnd.random() < 0.3) if on else 1
+            for y in range(15 - h, 15):
+                if p.mat[y][x] is not None:
+                    p.put(x, y, ICE, (5.4 if on else 3.4) + rnd.uniform(-0.9, 1.4))
+        p.put(13, 1, CYAN if on else INK, 7 if on else 4).put(12, 1, ENAMEL, 2.4)
+        out.save(p, 'block/plunge_chiller_front' + ('_on' if on else ''))
+    out.save(Paint(ENAMEL, 5.0).clouds(FULL, 0.9, 6, 3, 355).light(FULL, 0.8).bevel(FULL, 1.5, -2.2).bevel((3, 3, 12, 12), -1.2, 1.0), 'block/plunge_chiller_side')
 
-    for active in (False, True):
-        t = plunge_wood_wall()
-        t.panel(5, 1, 10, 14, TILE_WHITE, base=4)
-        t.rect(7, 2, 8, 11, GLASS[4])
-        level = 5 if active else 8
-        t.rect(7, level, 8, 11, RED[3])
-        t.vline(7, level, 11, RED[4])
-        disc(t, 7.5, 12.0, 1.3, RED[3])
-        t.px(7, 12, RED[5])
-        for y in range(3, 11, 2):
-            t.px(9, y, STONE[2])
-        save(t, 'block/plunge_thermometer_front' + ('_active' if active else ''))
+    def fan(angle, on):
+        p = Paint(SOOT, 3.0)
+        for y in range(16):
+            for x in range(16):
+                dx, dy = x - 7.5, y - 6.5
+                d = math.hypot(dx, dy)
+                a = (math.degrees(math.atan2(dy, dx)) - angle) % 120
+                if d < 5.6 and a < 66:
+                    p.put(x, y, ICE if on else STEEL, (3.0 if on else 3.6) + (2.0 if a < 20 else 0.6 if a < 42 else -0.8))
+                if d < 1.6:
+                    p.put(x, y, INOX, 6 if x + y < 14 else 4)
+        return p.image()
+    out.save(fan(20, False), 'block/plunge_chiller_fan')
+    out.animate([fan(20 + i * 30, True) for i in range(4)], 'block/plunge_chiller_fan_on', frametime=1)
 
-    saw = Tex()
-    saw.rect(0, 0, 15, 15, SAWDUST[2])
-    saw.speckle(0, 0, 15, 15, [SAWDUST[3], SAWDUST[1]], 40, 651)
-    curls = [(1, 1), (8, 0), (12, 4), (4, 5), (10, 9), (1, 10), (6, 12), (13, 13)]
-    for i, (x, y) in enumerate(curls):  # wood shavings
-        saw.sprite(["oo.", "o.o", ".s."], {'o': SAWDUST[5 - i % 2], 's': SAWDUST[0]}, x, y)
-    for (x, y) in ((5, 2), (14, 8), (3, 14)):
-        saw.px(x, y, LEAF[3]); saw.px(x + 1, y, LEAF[2])
-    save(saw, 'block/sawdust')
-
-
-# =====================================================================================================  items
-
-def items():
-    ladle_rows = [
-        "................",
-        "..............o.",
-        ".............olo",
-        "............olwo",
-        "...........olwo.",
-        "..........olwo..",
-        ".........olwo...",
-        "........olwo....",
-        "..ooooooolwo....",
-        ".olllllllwdo....",
-        "olbiiiiiiibdo...",
-        "olbiiiiiiibdo...",
-        ".olwwwwwwwdo....",
-        "..oldddddoo.....",
-        "...ooooooo......",
-        "................",
-    ]
-    for kind, inner in (('ladle', OAK), ('ladle_filled', WATER), ('ladle_hot', HOT_WATER)):
-        t = Tex()
-        legend = {'o': OAK[0], 'l': OAK[5], 'w': OAK[3], 'd': OAK[1], 'b': OAK[2],
-                  'i': inner[1] if kind == 'ladle' else inner[3]}
-        t.sprite(ladle_rows, legend)
-        if kind != 'ladle':
-            t.hline(3, 9, 10, inner[5])
-            t.px(4, 11, inner[4])
-        if kind == 'ladle_hot':
-            for (x, y) in ((4, 7), (5, 6), (4, 5), (7, 6), (8, 5), (7, 4)):
-                t.px(x, y, hexc('#e9eef2', 200))
-        save(t, 'item/' + kind)
-
-    broom = [
-        ".........gGg....",
-        "......gGgLGgG...",
-        ".....gLGgGLgGg..",
-        "....gGLgGgLGgLg.",
-        "...gLgGgLGgGgG..",
-        "...gGLgGgLgGg...",
-        "....gGgLGgGg....",
-        ".....gGgGgg.....",
-        ".....tTtgg......",
-        "....tTtt........",
-        "...wbw..........",
-        "..wbw...........",
-        ".wbw............",
-        "wbw.............",
-        "ww..............",
-        "................",
-    ]
-    t = Tex()
-    t.sprite(broom, {'g': LEAF[2], 'G': LEAF[4], 'L': LEAF[5], 't': hexc('#d9c9a0'), 'T': hexc('#a8936a'),
-                     'w': BIRCH[4], 'b': BIRCH[1]})
-    save(t, 'item/bath_broom')
-
-    mitt = [
-        "................",
-        ".....oooooo.....",
-        "....oWwWwWwo....",
-        "...oWwWwWwWwo...",
-        "...owWwWwWwWo...",
-        ".oooWwWwWwWwo...",
-        "oWwoWwWwWwWwo...",
-        "owWowWwWwWwWo...",
-        "oWwWwWwWwWwWo...",
-        ".owWwWwWwWwWo...",
-        "..oWwWwWwWwo....",
-        "...oWwWwWwWo....",
-        "...occcccccco...",
-        "...oCCCCCCCCo...",
-        "...oooooooooo...",
-        "................",
-    ]
-    t = Tex()
-    t.sprite(mitt, {'o': WOOL[0], 'W': WOOL[4], 'w': WOOL[3], 'c': OAK[4], 'C': OAK[2]})
-    t.px(5, 3, WOOL[5]); t.px(6, 2, WOOL[5])
-    save(t, 'item/scrub_mitt')
+    p = Paint(ENAMEL, 5.0).clouds(FULL, 0.8, 5, 4, 353).bevel(FULL, 1.5, -2.2)
+    for x in range(3, 13, 2):
+        p.vline(x, 3, 12, -2.8).vline(x + 1, 3, 12, 0.9)
+    out.save(p, 'block/plunge_chiller_top')
 
 
-# =====================================================================================================  effect icons
-
-ICONS = {
-    'purity': '#4fb3d9', 'satiety': '#d9a35a', 'cleansing': '#5fb9a5', 'fortitude': '#c9452f', 'prowess': '#c9cdd2',
-    'steadfastness': '#8c6b4a', 'lightness': '#f08a24', 'quick_hands': '#f0c060', 'knack': '#9aa3ab',
-    'tempering': '#6fb7e8', 'hardiness': '#4c8fc0', 'frostproof': '#bfe6ff', 'bliss': '#d47aa6',
-    'suppleness': '#e3a6c6', 'featherlight': '#f4d3e3',
-}
-SHAPES = {
-    'purity': ["........#.........", ".......###........", ".......###........", "......#####.......",
-               "......#####.......", ".....#######......", "....#########.....", "....#########.....",
-               "...###########....", "...###########....", "...###########....", "...###########....",
-               "...###########....", "....#########.....", ".....#######......", "......#####.......",
-               "..................", ".................."],
-    'satiety': ["..................", "..................", "..................", "..................",
-                ".....########.....", "...####o###o###...", "..##o###o###o###..", ".##o##o###o###o##.",
-                ".################.", ".################.", ".################.", "..##############..",
-                "...############...", "..................", "..................", "..................",
-                "..................", ".................."],
-    'cleansing': ["..................", "...........####...", ".........#######..", "........########..",
-                  ".......#######o#..", "......######o###..", ".....######o####..", "....######o####...",
-                  "...######o####....", "...#####o####.....", "...####o####......", "...###o####.......",
-                  "...#########......", "..##.######.......", ".##...............", "##................",
-                  "..................", ".................."],
-    'fortitude': ["..................", "..................", "...####....####...", "..######..######..",
-                  ".########.#######.", ".################.", ".################.", ".################.",
-                  ".################.", "..##############..", "...############...", "....##########....",
-                  ".....########.....", "......######......", ".......####.......", "........##........",
-                  "..................", ".................."],
-    'prowess': ["...............##.", "..............#o#.", ".............#o#..", "............#o#...",
-                "...........#o#....", "..........#o#.....", ".........#o#......", "........#o#.......",
-                ".......#o#........", "..##..###.........", "...######.........", "....###...........",
-                "...#####..........", "..##.###..........", ".##...............", "##................",
-                "..................", ".................."],
-    'steadfastness': ["..................", "..##############..", "..##############..", "..#######o######..",
-                      "..######ooo#####..", "..#####o###o####..", "..######ooo#####..", "..#######o######..",
-                      "..##############..", "...############...", "...############...", "....##########....",
-                      ".....########.....", "......######......", ".......####.......", "........##........",
-                      "..................", ".................."],
-    'lightness': ["........#.........", "........##........", ".......###........", ".......####.......",
-                  "......#####.#.....", "......######......", ".....#######......", "....#########.....",
-                  "....####o####.....", "...####ooo####....", "...###ooooo###....", "...###ooooo###....",
-                  "...####ooo####....", "....#########.....", ".....#######......", "......#####.......",
-                  "..................", ".................."],
-    'quick_hands': ["..................", ".....#..#..#......", ".....#..#..#..#...", ".....#..#..#..#...",
-                    ".....#..#..#..#...", ".....##########...", ".....##########...", "..#..##########...",
-                    "..##.##########...", "...############...", "....##########....", ".....########.....",
-                    ".....#######......", ".....#######......", "..................", "..................",
-                    "..................", ".................."],
-    'knack': ["..................", "....##########....", "...############...", "..##...####...##..",
-              "..#.....##.....#..", ".........#........", "........##........", "........##........",
-              ".......##.........", ".......##.........", "......##..........", "......##..........",
-              ".....##...........", ".....##...........", "....##............", "....#.............",
-              "..................", ".................."],
-    'tempering': ["..................", "..####......####..", "..#####....#####..", "..######..######..",
-                  "...############...", "...############...", "...############...", "...############...",
-                  "...############...", "...############...", "...############...", "...############...",
-                  "...############...", "....##########....", "..................", "..................",
-                  "..................", ".................."],
-    'hardiness': ["..................", "........##........", ".......####.......", "......######......",
-                  ".....########.....", "....##########....", "...############...", "..##############..",
-                  "...############...", "....##########....", ".....########.....", "......######......",
-                  ".......####.......", "........##........", "..................", "..................",
-                  "..................", ".................."],
-    'frostproof': ["........#.........", ".....#..#..#......", "......#.#.#.......", ".......###........",
-                   "..#.....#.....#...", "...#....#....#....", "....#...#...#.....", ".....#.###.#......",
-                   "##################", ".....#.###.#......", "....#...#...#.....", "...#....#....#....",
-                   "..#.....#.....#...", ".......###........", "......#.#.#.......", ".....#..#..#......",
-                   "........#.........", ".................."],
-    'bliss': ["....#...#...#.....", "...#...#...#......", "....#...#...#.....", ".....#...#...#....",
-              "....#...#...#.....", "...#...#...#......", "..................", "..................",
-              "..##############..", ".################.", "##################", "##################",
-              ".################.", "..##############..", "...############...", "..................",
-              "..................", ".................."],
-    'suppleness': ["...............#..", "..............##..", ".............###..", "............####..",
-                   "...........#####..", "..........######..", ".........#######..", "........#######...",
-                   ".......#######....", "......#######.....", ".....#######......", "....######........",
-                   "...#####..........", "..###.............", ".#................", "#.................",
-                   "..................", ".................."],
-    'featherlight': ["..................", "..................", "......####........", "....########......",
-                     "...##########.##..", "..##############..", ".################.", ".################.",
-                     "..##############..", "..................", "......#....#......", ".....#....#.......",
-                     "......#....#......", ".....#....#.......", "..................", "..................",
-                     "..................", ".................."],
-}
-PENALTIES = {
-    'clogged_pores': ('purity', '#6e7f86'), 'stuffiness': ('satiety', '#8c8f6a'), 'toxins': ('cleansing', '#5e7a3a'),
-    'frailty': ('fortitude', '#7a5a52'), 'limpness': ('prowess', '#7d7a74'), 'unsteadiness': ('steadfastness', '#5c4e3e'),
-    'heaviness': ('lightness', '#7a6a55'), 'clumsiness': ('quick_hands', '#8a7a55'), 'fumbling': ('knack', '#6f6458'),
-}
+def plunge_thermometer():
+    p = Paint(OAK)
+    boards(p, FULL, OAK, 361, size=6, tone=5.0, vertical=True, seam=-1.4)
+    out.save(p, 'block/plunge_thermometer_board')
+    for heat in range(8):
+        # 4x12 at (6, 2): white enamel, a glass tube, marks on the right
+        p = Paint()
+        p.fill((5, 1, 10, 14), TILE_WHITE, 6.4).bevel((5, 1, 10, 14), 0.8, -1.8)
+        p.fill((7, 2, 8, 10), GLASS, 5.6).vline(7, 2, 10, 1.6)
+        top = 9 - heat
+        r, t = (BLUE, 4.6) if heat < 2 else (RED, 4.4)
+        p.fill((7, top, 8, 10), r, t).vline(7, top, 10, 1.4)
+        p.sprite(["bbbb", "bbbb", ".bb."], {'b': (r, t)}, 6, 11)
+        p.add(6, 11, 1.2).add(7, 11, 3.2).add(6, 12, 0.8).add(9, 12, -1.6).add(8, 13, -1.6).add(7, 13, -0.8)
+        for y in (2, 4, 6, 8):
+            p.put(9, y, INK, 5)
+        out.save(p, f'block/plunge_thermometer_{heat}')
 
 
-def shade_icon(shape, base):
-    """Fills a silhouette with a lit ramp: outline, top-left rim light, bottom-right shade, a specular dot."""
-    b = hexc(base)
-    dark = blend(b, hexc('#1a1020'), 0.62)
-    shadow = blend(b, hexc('#2a1840'), 0.3)
-    light = blend(b, hexc('#fff6e0'), 0.45)
-    spec = blend(b, hexc('#ffffff'), 0.8)
-    pts = {(x, y) for y, row in enumerate(shape) for x, ch in enumerate(row) if ch in '#o'}
-    details = {(x, y) for y, row in enumerate(shape) for x, ch in enumerate(row) if ch == 'o'}
-    t = Tex(18)
-    for (x, y) in pts:
-        edge = any((x + dx, y + dy) not in pts for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        if edge:
-            t.px(x, y, dark)
-        elif (x - 1, y) not in pts or (x, y - 1) not in pts or (x - 1, y - 1) not in pts:
-            t.px(x, y, light)
-        elif (x + 1, y) not in pts or (x, y + 1) not in pts or (x + 1, y + 1) not in pts:
-            t.px(x, y, shadow)
-        else:
-            t.px(x, y, b)
-    inner = sorted((p for p in pts if t.get(*p)[:3] == light[:3]), key=lambda p: p[0] + p[1])
-    if inner and not details:
-        t.px(inner[0][0] + 1, inner[0][1] + 1, spec)
-    for (x, y) in details:
-        t.px(x, y, spec)
-    return t
+def sawdust():
+    for i in range(2):
+        p = Paint(SAWDUST, 4.4).clouds(FULL, 1.3, 3, 3, 371 + i).grain(FULL, 0.4, 373 + i)
+        rnd = random.Random(375 + i)
+        for _ in range(9):  # curls of shavings
+            x, y = rnd.randrange(16), rnd.randrange(16)
+            flip = rnd.random() < 0.5
+            for dx, dy, d in ((0, 0, 1.2), (1, 0, 2.0), (2, 1, 1.4), (2, 2, 0.4), (1, 2, -1.5), (0, 1, -0.8)):
+                p.add((x + (2 - dx if flip else dx)) % 16, (y + dy) % 16, d)
+        for _ in range(3):
+            x, y = rnd.randrange(15), rnd.randrange(16)
+            p.add(x, y, -2.6).add(x + 1, y, -1.6)
+        out.save(p, f'block/sawdust_{i}')
+
+
+# ================================================================================================ effect icons
+
+DROP = """
+..................
+........##........
+.......####.......
+.......####.......
+......######......
+.....########.....
+.....########.....
+....##########....
+...############...
+...############...
+...############...
+...############...
+...############...
+....##########....
+.....########.....
+......######......""".split()
+LOAF = """
+..................
+..........#####...
+........########..
+......###########.
+.....############.
+....#############.
+...#############..
+..##############..
+..#############...
+.#############....
+.############.....
+.###########......
+.##########.......
+.########.........
+..######..........""".split()
+CLOUD = """
+..................
+.......#####......
+.....########.....
+....##########....
+...############...
+.###############..
+.################.
+.################.
+..##############..
+...###########....""".split()
+MINT = """
+..................
+............#####.
+.........########.
+.......##########.
+......###########.
+.....############.
+....#############.
+....############..
+...#############..
+...############...
+...###########....
+...##########.....
+...########.......
+..######..........
+..###.............
+.###..............
+.##...............""".split()
+HEART = """
+..................
+...####....####...
+..######..######..
+.################.
+.################.
+.################.
+.################.
+.################.
+..##############..
+...############...
+....##########....
+.....########.....
+......######......
+.......####.......
+........##........""".split()
+def axe_head(edge=2.6, back=13.4, wide=5.6, neck=1.9, lift=0.4):
+    """The blade looks to the upper left, square to a handle that runs up to the right."""
+    rows = []
+    for y in range(18):
+        row = ''
+        for x in range(18):
+            u, v = (x + y) / math.sqrt(2), (x - y) / math.sqrt(2) - lift
+            w = neck + (wide - neck) * max(0.0, 1 - (u - edge) / 6.2) ** 1.4
+            row += '#' if edge + 0.055 * v * v <= u <= back and abs(v) <= w else '.'
+        rows.append(row)
+    return rows
+
+
+AXE_HEAD = axe_head()
+ANCHOR = """
+.......####.......
+......##..##......
+......##..##......
+.......####.......
+...############...
+...############...
+.......####.......
+.......####.......
+.......####.......
+.##....####....##.
+.###...####...###.
+.####..####..####.
+..####.####.####..
+...############...
+....##########....
+......######......""".split()
+WEIGHT = """
+..................
+......######......
+.....########.....
+....###....###....
+....##......##....
+....##......##....
+....###....###....
+...############...
+..##############..
+.################.
+.################.
+.################.
+.################.
+.################.
+..##############..
+...############...
+....##########....""".split()
+BOOT = """
+..................
+....#######.......
+....#######.......
+....#######.......
+....#######.......
+....#######.......
+....########......
+....##########....
+....############..
+....#############.
+....#############.
+....#############.
+....#############.
+..................""".split()
+WING = """
+....###...
+..######..
+.########.
+#########.
+..#######.
+.########.
+...######.
+...######.
+.....####.""".split()
+GLOVE = """
+..................
+.......###........
+....######.###....
+....##########....
+....#############.
+....#############.
+....#############.
+....#############.
+.##.#############.
+.################.
+.################.
+..###############.
+...#############..
+....############..
+.....#########....
+.....#########....
+.....#########....""".split()
+PICK_HEAD = """
+...#######........
+..###########.....
+...############...
+......##########..
+..........#######.
+...........######.
+............#####.
+............#####.
+.............####.
+.............####.
+.............####.
+..............###.
+..............##..""".split()
+SHIELD = """
+..................
+..##############..
+..##############..
+..##############..
+..##############..
+..##############..
+..##############..
+..##############..
+..##############..
+..##############..
+...############...
+...############...
+....##########....
+.....########.....
+......######......
+........##........""".split()
+CHESTPLATE = """
+..................
+..####......####..
+.######....######.
+.################.
+.################.
+.################.
+.####.######.####.
+..##.########.##..
+.....########.....
+....##########....
+....##########....
+....##########....
+....##########....
+....##########....
+....##########....
+.....########.....""".split()
+TUB = """
+.################.
+.################.
+.################.
+..##############..
+..##############..
+..##############..
+..##############..
+...############...""".split()
+FEATHER = """
+..................
+.............###..
+...........######.
+..........#######.
+........#########.
+.......#########..
+......##########..
+.....##########...
+....##########....
+....##########....
+...##########.....
+...#########......
+..#########.......
+..#######.........
+.######...........
+.###..............""".split()
+
+
+def icon():
+    return Paint(w=18, h=18)
+
+
+def star(p, x, y, r, big=True):
+    p.sprite(["..h..", "..H..", "hHHHh", "..H..", "..h.."] if big else [".h.", "hHh", ".h."], {'h': (r, 6.2), 'H': (r, 8)}, x, y)
+    return p
+
+
+def handle(p, x0, y0, n, wood, tone=4.6):
+    """A stick going up to the right from (x0, y0)."""
+    for i in range(n):
+        x, y = x0 + i, y0 - i
+        p.put(x, y - 1, wood, tone + 1.2).put(x + 1, y - 1, wood, tone - 0.8 if i < n - 1 else 1)
+        p.put(x - 1, y, wood, 1.4).put(x, y, wood, tone - 1.6).put(x + 1, y, wood, 0.9)
+    return p.put(x0, y0 + 1, wood, 0.8).put(x0 - 1, y0 + 1, wood, 1.0)
+
+
+def save_icon(p, name):
+    out.save(p, 'mob_effect/' + name)
+
+
+MUD = ramp('#2c241c', '#4f4233', '#7a6751', '#a08b6e', '#c8b594')
+KHAKI = ramp('#38351f', '#605b36', '#8f8852', '#b7af73', '#dcd6a0')
+SKY = ramp('#17406b', '#22699b', '#3a9bcb', '#6dcbe8', '#cdf5fb')
+MINTY = ramp('#0f4438', '#1b6e55', '#2f9f78', '#63cd9f', '#c4f5dc')
+WILTED = ramp('#2b2612', '#4a431d', '#6f662c', '#968c46', '#c2b873')
+BLOOD = ramp('#4d0a12', '#8a1220', '#c9232f', '#ee4b47', '#ffa394')
+ASHEN = ramp('#33191f', '#5a323a', '#86505a', '#ad757a', '#d3a5a3')
+GOLD = ramp('#5e3407', '#a0620d', '#dd9a1c', '#f9cd3f', '#fff3a6')
+RUST = ramp('#331b12', '#5d3322', '#8d5236', '#b5764f', '#d9a47b')
+SNOW = ramp('#3d6184', '#6d95b8', '#a5c9e2', '#d8eef8', '#ffffff')
+CRUST = ramp('#4c260c', '#7d4415', '#b36b24', '#d99643', '#f6cb84')
+LEATHER = ramp('#3b1d10', '#66351d', '#96532f', '#bf7646', '#e3a372')
+DUSTY = ramp('#302a27', '#564c46', '#7f736a', '#a4978c', '#c9beb2')
+SKIN = ramp('#5a2a2a', '#934c48', '#cb7d72', '#eeaa9b', '#ffdccf')
+IVORY = ramp('#5d5a6b', '#8e8c9d', '#bfbfcd', '#e6e8ef', '#ffffff')
 
 
 def effect_icons():
-    for name, color in ICONS.items():
-        save(shade_icon(SHAPES[name], color), 'mob_effect/' + name)
-    arrow = {(12 + x, 11 + y) for y, row in enumerate(["..#..", "..#..", "..#..", "#####", ".###.", "..#.."])
-             for x, ch in enumerate(row) if ch == '#'}
-    for name, (base, color) in PENALTIES.items():
-        t = shade_icon(SHAPES[base], color)
-        for (x, y) in arrow:
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                n = (x + dx, y + dy)
-                if n not in arrow and 0 <= n[0] < 18 and 0 <= n[1] < 18:
-                    t.px(n[0], n[1], hexc('#3a0808'))
-        for (x, y) in arrow:
-            t.px(x, y, RED[4] if y < 15 else RED[3])
-        save(t, 'mob_effect/' + name)
+    # ---- mist hall: a clean drop, a fresh loaf, a mint leaf — and what bad steam makes of them
+    p = icon().part(DROP, SKY, 4.6)
+    p.sprite(["w", "w", "w", ".", "w"], {'w': (SKY, 8)}, 5, 8)
+    save_icon(star(star(p, 12, 1, SNOW), 1, 3, SNOW, False), 'purity')
+    p = icon().part(DROP, MUD, 4.4)
+    # a crust of dirt creeps over it
+    crust = ["........#.........", "..................", "..........##......", ".........##.......", "..................", "....##......##....", "....###......#....",
+             ".....##....##.....", "...........###....", "...##.......##....", "...####...........", "....###...#.......", "........####......"]
+    p.sprite(crust, {'#': (MUD, 1.6)}, 0, 3)
+    for y, r in enumerate(crust):
+        for x, c in enumerate(r):
+            if c == '#' and (y == 0 or crust[y - 1][x] != '#') and p.mat[y + 2][x]:
+                p.add(x, y + 3, 1.0)
+    save_icon(p.sprite(["w", "w"], {'w': (MUD, 7)}, 6, 6), 'clogged_pores')
+
+    p = icon().part(LOAF, CRUST, 4.6)
+    for x, y in ((4, 9), (7, 6), (10, 3)):  # cuts in the crust
+        p.sprite(["l...", "dl..", ".dl.", "..dl"], {'l': (CRUST, 7.6), 'd': (CRUST, 2.2)}, x, y)
+    save_icon(p, 'satiety')
+    p = icon().part(CLOUD, KHAKI, 5.0, 0, 0)
+    wave = [".#.", "#..", ".#.", "..#", ".#.", "#.."]
+    for x, y in ((2, 11), (7, 11), (12, 11)):
+        p.sprite(wave, {'#': (KHAKI, 5.4)}, x + 1, y).sprite(wave, {'#': (KHAKI, 2.0)}, x + 2, y)
+    save_icon(p, 'stuffiness')
+
+    vein = [(2, 14), (3, 13), (4, 12), (5, 11), (6, 10), (7, 9), (8, 8), (9, 7), (10, 6), (11, 5), (12, 4), (13, 3), (14, 2)]
+    twigs = [(6, 8), (6, 7), (9, 5), (9, 4), (8, 11), (9, 11), (11, 8), (12, 8), (12, 6), (13, 6)]
+    p = icon().part(MINT, MINTY, 4.4)
+    for x, y in vein:
+        p.put(x, y, MINTY, 7.4).add(x + 1, y + 1, -0.8)
+    for x, y in twigs:
+        p.add(x, y, 1.7)
+    p.part(["###", "###", "###"], SKY, 6.6, 12, 11, edge=2.4).put(13, 12, SKY, 8)
+    save_icon(p, 'cleansing')
+    p = icon().part(MINT, WILTED, 4.2)
+    for x, y in vein:
+        p.put(x, y, WILTED, 1.4)
+    for bx, by in ((6, 6), (10, 9)):  # holes eaten into the leaf
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            p.put(bx + dx, by + dy, None, 0)
+        for dx, dy in ((-1, 0), (-1, 1), (2, 0), (2, 1), (0, -1), (1, -1), (0, 2), (1, 2)):
+            if p.mat[by + dy][bx + dx]:
+                p.put(bx + dx, by + dy, WILTED, 0.8)
+    for x, y, n in ((12, 11, 4), (15, 8, 3)):  # poison drips
+        p.part(["##"] * n, LEAF, 6.4, x, y, edge=3.4)
+    save_icon(p, 'toxins')
+
+    # ---- steam lodge: a hooped heart, an axe, an anchor
+    p = icon().part(HEART, BLOOD, 4.8)
+    p.sprite(["ww", "w."], {'w': (BLOOD, 8)}, 4, 3)
+    p.fill((1, 7, 16, 9), None, 0)
+    p.part(["################", "################", ".##############."], BRASS, 5.2, 1, 7, edge=2.6)
+    p.put(8, 8, BRASS, 8).put(9, 8, BRASS, 7)
+    save_icon(p, 'fortitude')
+    p = icon().part(HEART, ASHEN, 4.6)
+    p.sprite(["....#.", "...##.", "..##..", ".###..", "..###.", "...##.", "..##..", ".##...", "..#..."], {'#': None}, 6, 2)
+    for x, y in ((9, 2), (8, 3), (7, 4), (6, 5), (7, 6), (8, 7), (7, 8), (6, 9), (7, 10)):
+        if p.mat[y][x]:
+            p.put(x, y, ASHEN, 0.6)
+    save_icon(p.sprite(["w"], {'w': (ASHEN, 7)}, 4, 3), 'frailty')
+
+    p = icon()
+    handle(p, 2, 15, 12, OAK, 5.0)
+    p.part(AXE_HEAD, INOX, 5.0, 1, 0, edge=0.8)
+    for y in range(18):  # the ground edge shines
+        for x in range(18):
+            if p.mat[y][x] is INOX and 2.6 <= (x - 1 + y) / math.sqrt(2) - 0.055 * ((x - 1 - y) / math.sqrt(2) - 0.4) ** 2 < 4.1:
+                p.put(x, y, INOX, 8 if x + y < 9 else 6.6)
+    save_icon(star(p, 13, 11, GOLD, False), 'prowess')
+    p = icon()
+    handle(p, 2, 15, 4, RUST, 4.4)
+    p.part(AXE_HEAD, DUSTY, 4.0, 1, 0, edge=0.7)
+    for x, y in ((2, 5), (5, 2), (5, 3), (3, 8), (9, 0)):  # chips in the edge
+        p.put(x, y, None, 0)
+    p.sprite(["r.r", ".rr", "r.."], {'r': (RUST, 5)}, 6, 5).sprite(["r"], {'r': (RUST, 5.4)}, 9, 8)
+    p.part(["###", ".##"], RUST, 4.6, 9, 10, edge=2.2)  # the rest of the handle dangles from the eye
+    for x, y in ((7, 13), (12, 14), (9, 15)):
+        p.put(x, y, RUST, 5)
+    save_icon(p, 'limpness')
+
+    p = icon().part(ANCHOR, INOX, 4.6, edge=0.4)
+    p.vline(8, 4, 13, 1.2)
+    save_icon(p, 'steadfastness')
+    p = icon()
+    broken = [r if y != 8 else ".................." for y, r in enumerate(ANCHOR)]
+    broken[7] = "........##........"
+    broken[9] = ".##.....###....##."
+    p.part(broken[:9], RUST, 4.6, 1, 0).part(broken[9:], RUST, 4.4, 0, 10)
+    save_icon(p, 'unsteadiness')
+
+    # ---- ember room: a winged boot against a dead weight, hands, picks
+    p = icon().part(BOOT, LEATHER, 5.0, 0, 3)
+    p.hline(5, 9, 6, -1.4).hline(5, 15, 14, -1.0)
+    p.part(WING, IVORY, 6.0, 0, 0, edge=2.6)
+    for x, y in ((4, 3), (3, 3), (5, 5), (4, 5), (6, 7), (5, 7)):
+        p.add(x, y, -1.6)
+    save_icon(p, 'lightness')
+    p = icon().part(WEIGHT, STEEL, 4.6)
+    p.sprite(["ww", "w."], {'w': (STEEL, 8)}, 4, 10)
+    save_icon(p.sprite([".#..###", "##..#..", ".#..###", ".#..#.#", ".#..###"], {'#': (DUSTY, 7)}, 5, 10), 'heaviness')
+
+    def glove(r, tone, y0=0):
+        g = icon().part(GLOVE, r, tone, 0, y0)
+        for x in (7, 10, 13):
+            g.vline(x, y0 + 3, y0 + 8, -2.4)
+        return g.hline(5, 13, y0 + 14, -1.8)
+    p = glove(LEATHER, 5.2)
+    p.fill((5, 14, 13, 16), None, 0).part(["#########", "#########", "#########"], BRASS, 5.4, 5, 14, edge=2.2)
+    for y, x0, n in ((3, 0, 3), (6, 0, 3), (12, 0, 2), (15, 0, 4)):  # it is moving
+        for i in range(n):
+            p.put(x0 + i, y, SNOW, 7 - i)
+    save_icon(p, 'quick_hands')
+    p = glove(DUSTY, 4.6)
+    for y in range(9, 14):  # a bandage around the palm
+        for x in range(18):
+            if p.mat[y][x]:
+                rim = not p.mat[y][x - 1] or x == 17 or not p.mat[y][x + 1]
+                p.put(x, y, IVORY, 2.4 if rim else (7.2, 5.6, 6.8, 5.4, 6.2)[y - 9] - 0.12 * x)
+    p.sprite([".r.", "rrr", ".r."], {'r': (RED, 5.4)}, 8, 10)
+    p.sprite(["w.", "ww", ".w"], {'w': (IVORY, 6)}, 15, 12)  # its loose end
+    save_icon(p, 'clumsiness')
+
+    p = icon()
+    handle(p, 2, 15, 11, OAK, 5.0)
+    p.part(PICK_HEAD, GOLD, 4.8, 0, 0, edge=0.8)
+    save_icon(star(p, 1, 5, GOLD, False), 'knack')
+    p = icon()
+    handle(p, 2, 15, 6, RUST, 4.4)
+    p.part(PICK_HEAD, DUSTY, 4.4, 0, 0, edge=0.7)
+    for x, y in ((8, 1), (8, 2), (9, 2), (9, 3), (8, 0), (7, 1)):
+        p.put(x, y, None, 0)
+    for x, y in ((8, 7), (10, 9), (11, 7), (13, 14)):
+        p.put(x, y, DUSTY, 5)
+    save_icon(p, 'fumbling')
+
+    # ---- cold plunge: frosted armour, a shield of ice, a snowflake
+    p = icon().part(CHESTPLATE, INOX, 4.6, edge=0.2)
+    p.vline(8, 7, 14, -1.0).vline(9, 7, 14, 0.8).hline(5, 12, 11, -1.2)
+    for x, y, t in ((2, 2, 7), (3, 1, 8), (4, 2, 6), (13, 1, 8), (14, 2, 7), (15, 3, 6), (5, 9, 7), (6, 10, 8), (11, 13, 7), (12, 12, 6), (5, 13, 6)):
+        p.put(x, y, SNOW, t)
+    save_icon(star(p, 12, 7, SNOW, False), 'tempering')
+    p = icon().part(SHIELD, SKY, 5.0)
+    for i in range(6):  # facets
+        p.add(4 + i, 9 - i, 2.2).add(5 + i, 9 - i, 1.0).add(8 + i, 12 - i, 1.6)
+    p.vline(9, 2, 12, 0.7).hline(3, 14, 6, -0.8)
+    save_icon(p.sprite(["ww", "w."], {'w': (SKY, 8)}, 4, 3), 'hardiness')
+    flake = set()
+    for d in range(9):
+        flake |= {(d, 0), (0, d)}
+    for d in range(7):
+        flake.add((d, d))
+    flake |= {(1, 6), (2, 7), (6, 1), (7, 2), (1, 3), (3, 1), (5, 3), (6, 3), (3, 5), (3, 6)}
+    flake = {(8 + sx * x, 8 + sy * y) for x, y in flake for sx in (1, -1) for sy in (1, -1)}
+    p = icon()
+    for x, y in flake:
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):  # a thin rim makes it read on any background
+            if (x + dx, y + dy) not in flake:
+                p.put(x + dx, y + dy, SNOW, 0.6)
+    for x, y in flake:
+        d = max(abs(x - 8), abs(y - 8))
+        p.put(x, y, SNOW, 8 if d < 2 else 7.0 - 0.14 * (x + y - 16) - 0.12 * d)
+    save_icon(p, 'frostproof')
+
+    # ---- hot plunge: a steaming tub, a cat's paw, a feather
+    p = icon().part(TUB, OAK, 5.4, 0, 9)
+    for x in (5, 9, 13):
+        p.vline(x, 12, 15, -1.8)
+    p.fill((2, 10, 15, 11), WATER, 5.6).hline(2, 15, 10, 1.6).put(5, 11, WATER, 8).put(6, 11, WATER, 8).put(11, 11, WATER, 7.6)
+    p.fill((2, 13, 15, 13), STEEL, 5).put(3, 13, STEEL, 8)
+    curl = ["..#", ".#.", "#..", "#..", ".#.", "..#", "..#", ".#."]
+    for x, y in ((3, 1), (8, 0), (13, 1)):
+        p.sprite(curl, {'#': (IVORY, 7.4)}, x, y).sprite(curl, {'#': (IVORY, 3.2)}, x + 1, y)
+    save_icon(p, 'bliss')
+    p = icon()
+    p.part(["...####...", ".########.", "##########", "##########", "##########", "##########", ".###..###."], SKIN, 5.6, 4, 10, edge=1.4)
+    p.put(7, 12, SKIN, 8).put(8, 12, SKIN, 7.4).put(6, 13, SKIN, 7.4)
+    for x, y in ((0, 6), (4, 1), (10, 1), (14, 6)):
+        p.part([".##.", "####", "####", "####", ".##."], SKIN, 6.0, x, y, edge=1.6).put(x + 1, y + 1, SKIN, 8)
+    save_icon(p, 'suppleness')
+    p = icon().part(FEATHER, IVORY, 5.8)
+    for i in range(14):  # the quill
+        p.put(2 + i, 15 - i, IVORY, 2.4).add(3 + i, 15 - i, -0.8)
+    for x, y in ((6, 8), (5, 9), (9, 5), (10, 10), (11, 9), (12, 6)):  # notches in the vane
+        p.add(x, y, -1.8)
+    p.put(1, 16, IVORY, 1.6).put(0, 17, IVORY, 1.0)
+    save_icon(p, 'featherlight')
+
+
+# ================================================================================================ items
+
+def items():
+    # ---- ladle: a wooden scoop on a long handle; cold water, hot water
+    scoop = """
+................
+................
+................
+................
+................
+................
+................
+.##########.....
+.##########.....
+.##########.....
+.##########.....
+.##########.....
+..########......
+..########......
+...######.......""".split()
+    for name, water in (('ladle', None), ('ladle_filled', WATER), ('ladle_hot', AMBER)):
+        p = Paint()
+        for i in range(7):  # the handle
+            x, y = 9 + i, 8 - i
+            p.put(x, y, OAK, 5.6).put(x, y - 1, OAK, 7.0 if i < 6 else 3).put(x + 1, y, OAK, 2.0)
+        p.part(scoop, OAK, 5.0, edge=1.0)
+        for x in (4, 7):
+            p.vline(x, 10, 13, -1.5)
+        p.hline(2, 9, 11, 0).sprite(["ssssssss"], {'s': (STEEL, 5.4)}, 2, 11).put(2, 11, STEEL, 7.6).put(9, 11, STEEL, 3)
+        p.fill((2, 8, 9, 9), OAK, 1.6).hline(2, 9, 9, 0.8)
+        if water:
+            r = WATER if name == 'ladle_filled' else SKY
+            p.fill((2, 8, 9, 9), r, 5.2).hline(2, 9, 8, 1.2)
+            p.put(4, 8, r, 8).put(5, 8, r, 7.6).put(8, 9, r, 7)
+        if name == 'ladle_hot':
+            curl = [".#", "#.", "#.", ".#", ".#", "#."]
+            for x, y in ((2, 1), (6, 2)):
+                p.sprite(curl, {'#': (IVORY, 7.6)}, x, y).sprite(curl, {'#': (IVORY, 4.4)}, x + 1, y)
+        out.save(p, 'item/' + name)
+
+    # ---- broom: a bundle of birch twigs, leaves pointing up
+    p = Paint()
+    handle(p, 2, 14, 6, OAK, 4.8)
+    bundle = """
+.........####...
+.......#######..
+......#########.
+.....##########.
+.....##########.
+....###########.
+....###########.
+....##########..
+....#########...
+.....#######....
+......####......""".split()
+    p.part(bundle, LEAF, 4.2, 0, 0, edge=1.0)
+    rnd = random.Random(401)
+    for _ in range(13):  # single leaves
+        x, y = rnd.randrange(5, 13), rnd.randrange(1, 9)
+        if p.mat[y][x] is LEAF and p.mat[y + 1][x + 1] is LEAF:
+            p.add(x, y, 2.0).add(x + 1, y, 1.0).add(x + 1, y + 1, -1.6).add(x, y + 1, -0.8)
+    for x, y in ((8, 0), (13, 0), (15, 3), (15, 6), (3, 4), (12, 9), (3, 7)):  # and some that stick out
+        p.put(x, y, LEAF, 3.0)
+    p.sprite(["r..", "Rr.", ".Rr"], {'r': (RED, 6), 'R': (RED, 4)}, 5, 8)
+    out.save(p, 'item/bath_broom')
+
+    # ---- mitt: coarse weave, a bright cuff
+    p = Paint()
+    mitt = """
+.....######.....
+....########....
+...##########...
+...##########...
+...##########...
+...##########...
+.#.##########...
+####.########...
+#############...
+#############...
+.############...
+..###########...
+...##########...""".split()
+    mitt[7] = "#############..."
+    mitt[6] = ".############..."
+    p.part(mitt, WOOL, 5.2, 0, 0, edge=1.4)
+    for y in range(13):  # the weave
+        for x in range(13):
+            if p.mat[y][x] is WOOL and p.tone[y][x] > 2.4 and (x + y) % 2 == 0:
+                p.add(x, y, -0.9)
+    for x, y in ((3, 6), (3, 7), (4, 5)):
+        p.add(x, y, -1.4)
+    p.part(["##########", "##########", "##########"], RED, 4.8, 3, 12, edge=1.8)
+    p.hline(4, 11, 13, 1.0)
+    for x in (5, 8, 11):
+        p.put(x, 13, TILE_WHITE, 7)
+    out.save(p, 'item/scrub_mitt')
+
+    # ---- gauge, as it hangs on the wall
+    p = Paint(WALNUT, 4.6)
+    boards(p, FULL, WALNUT, 221, size=5, tone=4.8, seam=-2.0)
+    p.bevel(FULL, 1.3, -1.6)
+    for x, y in ((0, 0), (1, 0), (0, 1), (15, 0), (14, 0), (15, 1), (0, 15), (1, 15), (0, 14), (15, 15), (14, 15), (15, 14)):
+        p.put(x, y, None, 0)
+    im = p.image()
+    dial = Image.open(os.path.join(ROOT, 'block', 'bath_gauge_4.png')).convert('RGBA')
+    im.alpha_composite(dial)
+    lamp = Paint().part(["##", "##"], GREEN, 6, 13, 13, edge=5).image()
+    im.alpha_composite(lamp)
+    out.save(im, 'item/bath_gauge')
+
+
+THERMO = ramp('#4a2e1d', '#6b4329', '#8c5b38', '#a9744a', '#c69263')  # heat-treated ash
+POOL = ramp('#1f5068', '#2b6d86', '#3c8ca3', '#5caabb', '#9dcfd4')  # glazed mosaic
+TILE_WHITE = ramp('#8c9396', '#aeb5b6', '#cdd2d1', '#e3e6e3', '#f8f8f4')
 
 
 if __name__ == '__main__':
-    shutil.rmtree(ROOT, ignore_errors=True)
-    steel_firebox()
-    cast_iron_firebox()
-    brick_firebox()
+    for d in ('block', 'item', 'mob_effect'):
+        shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
+    stove_sides()
+    fireboxes()
     heating_element()
-    ash_pit()
-    closed_heater()
+    rocks()
+    fittings()
+    ash_pits()
+    closed_heaters()
     open_heater()
     boiler()
     water_tank()
-    chimney_and_damper()
-    fuel_tunnel()
+    flues()
+    fuel_tunnels()
     cladding()
     steam_generator()
     warm_lounger()
-    gauge()
+    bath_gauge()
+    gauge_lamp()
     smoke_vent()
-    plunge_parts()
+    plunge_walls()
+    plunge_machines()
+    plunge_thermometer()
+    sawdust()
     items()
     effect_icons()
-    print('textures written to', os.path.normpath(ROOT))
+    print(len(out.names), 'textures written to', os.path.normpath(ROOT))

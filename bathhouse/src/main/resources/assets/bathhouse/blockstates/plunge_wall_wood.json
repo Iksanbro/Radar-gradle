@@ -1,7 +1,7 @@
 {
-  "variants": {
-    "": {
-      "model": "bathhouse:block/plunge_wall_wood"
-    }
+ "variants": {
+  "": {
+   "model": "bathhouse:block/plunge_wall_wood"
   }
+ }
 }

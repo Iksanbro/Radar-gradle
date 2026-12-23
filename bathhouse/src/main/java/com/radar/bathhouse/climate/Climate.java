@@ -35,4 +35,15 @@ public final class Climate {
     public static double ambientVapour(double ambientTemperature) {
         return AMBIENT_HUMIDITY * saturation(ambientTemperature);
     }
+
+    /**
+     * Which mark a needle points at. It leaves its mark only when the value has clearly moved on, or it would tremble
+     * between two of them.
+     */
+    public static int needle(int mark, int lastMark, double value, double perMark) {
+        if (Math.abs(value - mark * perMark) <= perMark * 0.6) {
+            return mark;
+        }
+        return Mth.clamp((int) Math.round(value / perMark), 0, lastMark);
+    }
 }

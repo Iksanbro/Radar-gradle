@@ -246,6 +246,20 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     public void refresh() {
         if (level != null) {
             assembly = StoveStructure.assemble(level, worldPosition);
+            if (!assembly.dressed() && !level.isClientSide) {
+                dress(level, assembly);
+            }
+        }
+    }
+
+    /** Gives the parts the look of the firebox. */
+    private static void dress(Level level, StoveStructure.Assembly asm) {
+        StoveLook look = StoveLook.of(asm.firebox());
+        for (BlockPos pos : new BlockPos[]{asm.ashPit(), asm.chamberPos(), asm.tunnel()}) {
+            BlockState part = pos == null ? null : level.getBlockState(pos);
+            if (part != null && part.getBlock() instanceof StovePartBlock) {
+                level.setBlock(pos, part.setValue(StovePartBlock.LOOK, look), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
         }
     }
 

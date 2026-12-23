@@ -1,7 +1,34 @@
 {
-  "variants": {
-    "": {
-      "model": "bathhouse:block/plunge_wall_tile"
-    }
-  }
+ "variants": {
+  "": [
+   {
+    "model": "bathhouse:block/plunge_wall_tile_0"
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_0",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_1"
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_1",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_2"
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_2",
+    "y": 180
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_3"
+   },
+   {
+    "model": "bathhouse:block/plunge_wall_tile_3",
+    "y": 180
+   }
+  ]
+ }
 }

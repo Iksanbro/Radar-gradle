@@ -1,0 +1,438 @@
+package com.radar.bathhouse.gametest;
+
+import static com.radar.bathhouse.gametest.TestWorld.EMPTY;
+import static com.radar.bathhouse.gametest.TestWorld.FIREBOX;
+import static com.radar.bathhouse.gametest.TestWorld.GAUGE;
+import static com.radar.bathhouse.gametest.TestWorld.basin;
+import static com.radar.bathhouse.gametest.TestWorld.expect;
+import static com.radar.bathhouse.gametest.TestWorld.gauge;
+import static com.radar.bathhouse.gametest.TestWorld.shell;
+import static com.radar.bathhouse.gametest.TestWorld.stove;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.radar.bathhouse.Bathhouse;
+import com.radar.bathhouse.block.BathGaugeBlock;
+import com.radar.bathhouse.block.BathGaugeBlockEntity;
+import com.radar.bathhouse.block.ChimneyBlock;
+import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.RoomScan;
+import com.radar.bathhouse.climate.RoomScanner;
+import com.radar.bathhouse.climate.SmokeVariant;
+import com.radar.bathhouse.plunge.PlungeChillerBlock;
+import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
+import com.radar.bathhouse.plunge.PlungeMaterial;
+import com.radar.bathhouse.plunge.PlungeThermometerBlock;
+import com.radar.bathhouse.plunge.SawdustBlock;
+import com.radar.bathhouse.registry.ModBlocks;
+import com.radar.bathhouse.registry.ModEffects;
+import com.radar.bathhouse.registry.ModItems;
+import com.radar.bathhouse.stove.StoveBlockEntity;
+import com.radar.bathhouse.stove.StoveLook;
+import com.radar.bathhouse.stove.StovePartBlock;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/** How the blocks fit in with what is around them, and whether there is a picture for everything that can be seen. */
+@GameTestHolder(Bathhouse.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class LookTests {
+
+    // ------------------------------------------------------------------------------------------------ stove
+
+    @GameTest(template = EMPTY)
+    public static void partsTakeTheLookOfTheFirebox(GameTestHelper helper) {
+        shell(helper, Blocks.OAK_PLANKS);
+        StoveBlockEntity stove = stove(helper, ModBlocks.BRICK_FIREBOX.get(), true, ModBlocks.CLOSED_HEATER.get(), false);
+        helper.setBlock(FIREBOX.north(), ModBlocks.FUEL_TUNNEL.get());
+        BlockPos[] parts = {FIREBOX.below(), FIREBOX.above(), FIREBOX.north()};
+        stove.refresh();
+        for (BlockPos part : parts) {
+            helper.assertBlockProperty(part, StovePartBlock.LOOK, StoveLook.BRICK);
+        }
+
+        // Another firebox in the same place: a builder's, so the parts change at once. A click with a part in hand builds,
+        // without sneaking, though the ash pit answers clicks itself.
+        helper.setBlock(FIREBOX, Blocks.AIR);
+        Bot bot = Bot.join(helper, new BlockPos(2, 2, 2));
+        bot.hold(new ItemStack(ModBlocks.CAST_IRON_FIREBOX.get()));
+        bot.click(helper, FIREBOX.below(), Direction.UP);
+        helper.assertBlockPresent(ModBlocks.CAST_IRON_FIREBOX.get(), FIREBOX);
+        helper.assertBlockProperty(FIREBOX.below(), StovePartBlock.LOOK, StoveLook.CAST_IRON);
+        helper.assertBlockProperty(FIREBOX.above(), StovePartBlock.LOOK, StoveLook.CAST_IRON);
+
+        // A part added to a finished stove looks right from the first moment and turns like the firebox.
+        helper.setBlock(FIREBOX.above(), Blocks.AIR);
+        bot.hold(new ItemStack(ModBlocks.CLOSED_HEATER.get()));
+        bot.click(helper, FIREBOX, Direction.UP);
+        helper.assertBlockPresent(ModBlocks.CLOSED_HEATER.get(), FIREBOX.above());
+        helper.assertBlockProperty(FIREBOX.above(), StovePartBlock.LOOK, StoveLook.CAST_IRON);
+        expect(helper, helper.getBlockState(FIREBOX.above()).getValue(StovePartBlock.FACING)
+                == helper.getBlockState(FIREBOX).getValue(StovePartBlock.FACING), "the heater faces the way the firebox does");
+        bot.leave();
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void chimneyFitsItsSurroundings(GameTestHelper helper) {
+        shell(helper, Blocks.OAK_PLANKS);
+        stove(helper, ModBlocks.STEEL_FIREBOX.get(), true, null, false);
+        Bot bot = Bot.join(helper, new BlockPos(2, 2, 2));
+        bot.hold(new ItemStack(ModBlocks.CHIMNEY.get(), 8));
+        BlockPos inCeiling = new BlockPos(FIREBOX.getX(), 5, FIREBOX.getZ());
+        helper.setBlock(inCeiling, Blocks.AIR);
+        for (int y = FIREBOX.getY(); y <= 5; y++) {
+            bot.click(helper, new BlockPos(FIREBOX.getX(), y, FIREBOX.getZ()), Direction.UP);
+        }
+        chimney(helper, inCeiling.below(), false, false);
+        chimney(helper, inCeiling, true, false);
+        chimney(helper, inCeiling.above(), false, true);
+        BlockPos abs = helper.absolutePos(inCeiling);
+        expect(helper, helper.getBlockState(inCeiling).isCollisionShapeFullBlock(helper.getLevel(), abs), "built in it fills the hole in the ceiling");
+
+        helper.setBlock(inCeiling.above(), Blocks.AIR);
+        helper.setBlock(inCeiling.north(), Blocks.AIR);
+        chimney(helper, inCeiling, true, false); // three sides hold it
+        helper.setBlock(inCeiling.south(), Blocks.AIR);
+        chimney(helper, inCeiling, false, true);
+        helper.setBlock(inCeiling.south(), Blocks.OAK_PLANKS);
+        helper.setBlock(inCeiling.north(), Blocks.OAK_PLANKS);
+        chimney(helper, inCeiling, true, false);
+
+        // In a wall it is held from both sides, above and below; standing before a wall it is just a pillar.
+        BlockPos inWall = new BlockPos(3, 3, 5);
+        helper.setBlock(inWall, Blocks.AIR);
+        bot.click(helper, inWall.below(), Direction.UP);
+        chimney(helper, inWall, true, false);
+        bot.click(helper, new BlockPos(2, 1, 4), Direction.UP);
+        chimney(helper, new BlockPos(2, 2, 4), false, true);
+        bot.leave();
+        helper.succeed();
+    }
+
+    private static void chimney(GameTestHelper helper, BlockPos pos, boolean builtIn, boolean top) {
+        BlockState state = helper.getBlockState(pos);
+        expect(helper, state.is(ModBlocks.CHIMNEY.get()) && state.getValue(ChimneyBlock.BUILT_IN) == builtIn && state.getValue(ChimneyBlock.TOP) == top,
+                "chimney at " + pos.toShortString() + " should be built_in=" + builtIn + " top=" + top + ", is " + state);
+    }
+
+    /** The chimney opening in the ceiling makes a bath "gray" whatever shape the block takes. */
+    @GameTest(template = EMPTY)
+    public static void builtInChimneyStillDrawsTheSmoke(GameTestHelper helper) {
+        shell(helper, Blocks.OAK_PLANKS);
+        StoveBlockEntity stove = stove(helper, ModBlocks.BRICK_FIREBOX.get(), true, ModBlocks.CLOSED_HEATER.get(), false);
+        stove.refresh();
+        BathGaugeBlockEntity gauge = gauge(helper);
+        gauge.reassess();
+        expect(helper, gauge.assessment().variant() == SmokeVariant.BLACK, "without any chimney the bath is black: " + gauge.assessment().variant());
+        BlockPos hole = new BlockPos(2, 5, 2);
+        helper.setBlock(hole, ModBlocks.CHIMNEY.get());
+        helper.setBlock(hole.above(), ModBlocks.CHIMNEY.get()); // its neighbour changes: the one in the ceiling takes its shape
+        chimney(helper, hole, true, false);
+        RoomScan scan = RoomScanner.scan(helper.getLevel(), helper.absolutePos(GAUGE), 300);
+        expect(helper, scan.enclosed() && scan.draftFlues().equals(List.of(helper.absolutePos(hole))), "the room is closed and has a flue: " + scan.draftFlues());
+        gauge.rescan();
+        gauge.reassess();
+        expect(helper, gauge.assessment().variant() == SmokeVariant.GRAY, "with a chimney in the ceiling it is gray: " + gauge.assessment().variant());
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------------------------------------ devices
+
+    @GameTest(template = EMPTY)
+    public static void ventAndChillerFaceTheBuilder(GameTestHelper helper) {
+        shell(helper, Blocks.OAK_PLANKS);
+        Bot bot = Bot.join(helper, new BlockPos(3, 2, 3));
+        BlockPos ceiling = new BlockPos(3, 5, 3);
+        BlockPos wall = new BlockPos(3, 3, 1);
+        helper.setBlock(ceiling, Blocks.AIR);
+        helper.setBlock(wall, Blocks.AIR);
+        bot.hold(new ItemStack(ModBlocks.SMOKE_VENT.get(), 2));
+        bot.click(helper, ceiling.west(), Direction.EAST);
+        helper.assertBlockProperty(ceiling, SmokeVentBlock.FACING, Direction.DOWN);
+        bot.click(helper, wall.above(), Direction.DOWN);
+        helper.assertBlockProperty(wall, SmokeVentBlock.FACING, Direction.SOUTH);
+
+        BlockState vent = helper.getBlockState(wall);
+        expect(helper, vent.rotate(helper.getLevel(), helper.absolutePos(wall), Rotation.CLOCKWISE_90).getValue(SmokeVentBlock.FACING) == Direction.WEST
+                && vent.mirror(Mirror.LEFT_RIGHT).getValue(SmokeVentBlock.FACING) == Direction.NORTH, "it turns with its building");
+        BlockPos abs = helper.absolutePos(wall);
+        expect(helper, vent.getLightBlock(helper.getLevel(), abs) == 15, "a closed window lets no light in");
+        bot.hold(ItemStack.EMPTY);
+        bot.click(helper, wall, Direction.SOUTH);
+        vent = helper.getBlockState(wall);
+        expect(helper, vent.getValue(SmokeVentBlock.OPEN) && vent.getValue(SmokeVentBlock.FACING) == Direction.SOUTH
+                && vent.getLightBlock(helper.getLevel(), abs) == 0, "an open one does");
+
+        bot.hold(new ItemStack(ModBlocks.PLUNGE_CHILLER.get()));
+        bot.click(helper, new BlockPos(3, 1, 2), Direction.UP);
+        helper.assertBlockProperty(new BlockPos(3, 2, 2), PlungeChillerBlock.FACING, Direction.SOUTH);
+        bot.leave();
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void needlesFollowTheTemperature(GameTestHelper helper) {
+        expect(helper, Climate.needle(3, 7, 52.6, 15.0) == 3 && Climate.needle(4, 7, 52.6, 15.0) == 4, "between two marks the needle stays where it is");
+        expect(helper, Climate.needle(3, 7, 54.5, 15.0) == 4 && Climate.needle(4, 7, 50.0, 15.0) == 3, "and moves on when the value does");
+        expect(helper, Climate.needle(0, 7, -40.0, 15.0) == 0 && Climate.needle(2, 7, 500.0, 15.0) == 7, "it ends at the last mark");
+
+        shell(helper, Blocks.OAK_PLANKS);
+        stove(helper, ModBlocks.HEATING_ELEMENT.get(), false, ModBlocks.OPEN_HEATER.get(), false);
+        BathGaugeBlockEntity gauge = gauge(helper);
+        helper.setBlock(GAUGE.west(), ModBlocks.BATH_GAUGE.get().defaultBlockState().setValue(BathGaugeBlock.FACING, Direction.SOUTH));
+        TestWorld.everyTick(helper, tick -> gauge.mainGauge().setClimate(90.0, 10.0, 0.0));
+        helper.runAfterDelay(65, () -> {
+            helper.assertBlockProperty(GAUGE, BathGaugeBlock.HEAT, 6);
+            helper.assertBlockProperty(GAUGE.west(), BathGaugeBlock.HEAT, 6); // the spare gauge shows the same
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------ plunge
+
+    @GameTest(template = EMPTY)
+    public static void thermometerFitsItsWall(GameTestHelper helper) {
+        BlockPos thermometer = basin(helper, 2, 2, ModBlocks.PLUNGE_WALL_TILE.get());
+        TestWorld.fill(helper, 2, 2, false);
+        helper.setBlock(thermometer, Blocks.AIR);
+        Bot bot = Bot.join(helper, new BlockPos(5, 4, 2));
+        bot.hold(new ItemStack(ModBlocks.PLUNGE_THERMOMETER.get()));
+        bot.click(helper, thermometer.below(), Direction.UP);
+        helper.assertBlockProperty(thermometer, PlungeThermometerBlock.WALL, PlungeMaterial.TILE);
+        for (BlockPos side : new BlockPos[]{thermometer.north(), thermometer.south(), thermometer.below(), thermometer.above()}) {
+            helper.setBlock(side, ModBlocks.PLUNGE_WALL_COMPOSITE.get());
+        }
+        helper.assertBlockProperty(thermometer, PlungeThermometerBlock.WALL, PlungeMaterial.COMPOSITE);
+        helper.setBlock(thermometer.above(), Blocks.AIR);
+
+        PlungeControllerBlockEntity plunge = helper.getBlockEntity(thermometer);
+        TestWorld.everyTick(helper, tick -> plunge.setTemperature(tick < 40 ? 8.0 : 40.0));
+        helper.runAfterDelay(35, () -> helper.assertBlockProperty(thermometer, PlungeThermometerBlock.HEAT, 1));
+        helper.runAfterDelay(75, () -> {
+            helper.assertBlockProperty(thermometer, PlungeThermometerBlock.HEAT, 5);
+            helper.assertBlockProperty(thermometer, PlungeThermometerBlock.WALL, PlungeMaterial.COMPOSITE);
+            bot.leave();
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = EMPTY)
+    public static void sawdustKnowsWhatLiesOnIt(GameTestHelper helper) {
+        BlockPos lower = new BlockPos(3, 2, 3);
+        helper.setBlock(lower.below(), Blocks.STONE);
+        Bot bot = Bot.join(helper, new BlockPos(1, 2, 1));
+        bot.hold(new ItemStack(ModBlocks.SAWDUST.get(), 3));
+        bot.click(helper, lower.below(), Direction.UP);
+        helper.assertBlockProperty(lower, SawdustBlock.COVERED, false);
+        bot.click(helper, lower, Direction.UP);
+        helper.assertBlockProperty(lower, SawdustBlock.COVERED, true);
+        helper.assertBlockProperty(lower.above(), SawdustBlock.COVERED, false);
+        helper.setBlock(lower.above(), Blocks.AIR);
+        helper.assertBlockProperty(lower, SawdustBlock.COVERED, false);
+        bot.leave();
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------------------------------------ pictures
+
+    /** Every state of every block has exactly one model (or a set of parts), every model its textures, every item and effect its icon. */
+    @GameTest(template = EMPTY)
+    public static void everythingHasAPicture(GameTestHelper helper) {
+        List<String> missing = new ArrayList<>();
+        Map<String, Boolean> models = new HashMap<>();
+        for (var holder : ModBlocks.BLOCKS.getEntries()) {
+            String id = holder.getId().getPath();
+            JsonObject json = read("blockstates/" + id + ".json");
+            if (json == null) {
+                missing.add("blockstates/" + id);
+                continue;
+            }
+            for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
+                List<String> used = modelsOf(json, state);
+                if (used.isEmpty()) {
+                    missing.add("model of " + state);
+                }
+                used.forEach(model -> checkModel(model, models, missing));
+            }
+        }
+        for (var holder : ModItems.ITEMS.getEntries()) {
+            checkModel(Bathhouse.MOD_ID + ":item/" + holder.getId().getPath(), models, missing);
+        }
+        for (var holder : ModEffects.EFFECTS.getEntries()) {
+            if (!exists("textures/mob_effect/" + holder.getId().getPath() + ".png")) {
+                missing.add("icon of " + holder.getId());
+            }
+        }
+        expect(helper, missing.isEmpty(), missing.size() + " missing: " + missing.subList(0, Math.min(10, missing.size())));
+        expect(helper, models.size() > 60, "the check has looked at all models, not only at " + models.size());
+        helper.succeed();
+    }
+
+    /** Both languages have the same texts, and every block, item, effect and tooltip has its own. */
+    @GameTest(template = EMPTY)
+    public static void everythingHasAName(GameTestHelper helper) {
+        JsonObject russian = read("lang/ru_ru.json");
+        JsonObject english = read("lang/en_us.json");
+        Set<String> different = new TreeSet<>(russian.keySet());
+        different.removeAll(english.keySet());
+        Set<String> onlyEnglish = new TreeSet<>(english.keySet());
+        onlyEnglish.removeAll(russian.keySet());
+        different.addAll(onlyEnglish);
+        expect(helper, different.isEmpty(), "in one language only: " + different);
+        List<String> missing = new ArrayList<>();
+        List<Block> blocks = new ArrayList<>();
+        ModBlocks.BLOCKS.getEntries().forEach(holder -> blocks.add(holder.get()));
+        blocks.stream().map(Block::getDescriptionId).filter(key -> !russian.has(key)).forEach(missing::add);
+        ModItems.ITEMS.getEntries().stream().map(holder -> holder.get().getDescriptionId()).filter(key -> !russian.has(key)).forEach(missing::add);
+        ModEffects.EFFECTS.getEntries().stream().map(holder -> holder.get().getDescriptionId()).filter(key -> !russian.has(key)).forEach(missing::add);
+        expect(helper, missing.isEmpty(), "without a name: " + missing);
+        for (String key : russian.keySet()) {
+            int args = placeholders(russian.get(key).getAsString());
+            expect(helper, args == placeholders(english.get(key).getAsString()), "different numbers of arguments in " + key);
+        }
+        helper.succeed();
+    }
+
+    private static int placeholders(String text) {
+        return text.replace("%%", "").split("%(\\d+\\$)?[sd]", -1).length - 1;
+    }
+
+    private static List<String> modelsOf(JsonObject json, BlockState state) {
+        List<String> models = new ArrayList<>();
+        if (json.has("variants")) {
+            for (Map.Entry<String, JsonElement> variant : json.getAsJsonObject("variants").entrySet()) {
+                if (matches(variant.getKey(), state)) {
+                    if (!models.isEmpty()) {
+                        return List.of(); // two variants for one state: the game would refuse the file
+                    }
+                    addModels(variant.getValue(), models);
+                }
+            }
+        } else {
+            for (JsonElement part : json.getAsJsonArray("multipart")) {
+                JsonObject object = part.getAsJsonObject();
+                if (!object.has("when") || object.getAsJsonObject("when").entrySet().stream()
+                        .allMatch(e -> has(state, e.getKey(), e.getValue().getAsString()))) {
+                    addModels(object.get("apply"), models);
+                }
+            }
+        }
+        return models;
+    }
+
+    private static void addModels(JsonElement variant, List<String> models) {
+        if (variant instanceof JsonArray choices) {
+            choices.forEach(choice -> addModels(choice, models));
+        } else {
+            models.add(variant.getAsJsonObject().get("model").getAsString());
+        }
+    }
+
+    private static boolean matches(String key, BlockState state) {
+        if (key.isEmpty()) {
+            return true;
+        }
+        for (String condition : key.split(",")) {
+            int split = condition.indexOf('=');
+            if (!has(state, condition.substring(0, split), condition.substring(split + 1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A property the block does not have is a mistake in the file, not just another state. */
+    private static boolean has(BlockState state, String name, String values) {
+        Property<?> property = state.getBlock().getStateDefinition().getProperty(name);
+        if (property == null) {
+            throw new IllegalStateException(state.getBlock() + " has no property " + name);
+        }
+        String actual = valueName(state, property);
+        for (String value : values.split("\\|")) {
+            if (property.getValue(value).isEmpty()) {
+                throw new IllegalStateException(state.getBlock() + ": " + name + " cannot be " + value);
+            }
+            if (value.equals(actual)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static <T extends Comparable<T>> String valueName(BlockState state, Property<T> property) {
+        return property.getName(state.getValue(property));
+    }
+
+    private static void checkModel(String id, Map<String, Boolean> seen, List<String> missing) {
+        ResourceLocation location = ResourceLocation.parse(id);
+        if (!location.getNamespace().equals(Bathhouse.MOD_ID) || seen.putIfAbsent(id, true) != null) {
+            return;
+        }
+        JsonObject json = read("models/" + location.getPath() + ".json");
+        if (json == null) {
+            missing.add("model " + id);
+            return;
+        }
+        if (json.has("parent")) {
+            checkModel(json.get("parent").getAsString(), seen, missing);
+        }
+        Set<String> names = new TreeSet<>();
+        if (json.has("textures")) {
+            for (Map.Entry<String, JsonElement> texture : json.getAsJsonObject("textures").entrySet()) {
+                names.add(texture.getKey());
+                String value = texture.getValue().getAsString();
+                if (value.startsWith(Bathhouse.MOD_ID + ":") && !exists("textures/" + value.substring(Bathhouse.MOD_ID.length() + 1) + ".png")) {
+                    missing.add("texture " + value + " of " + id);
+                }
+            }
+        }
+        if (json.has("elements")) {
+            for (JsonElement element : json.getAsJsonArray("elements")) {
+                for (Map.Entry<String, JsonElement> face : element.getAsJsonObject().getAsJsonObject("faces").entrySet()) {
+                    String texture = face.getValue().getAsJsonObject().get("texture").getAsString().substring(1);
+                    if (!names.contains(texture)) {
+                        missing.add("texture #" + texture + " of " + id);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean exists(String path) {
+        return Bathhouse.class.getResource("/assets/" + Bathhouse.MOD_ID + "/" + path) != null;
+    }
+
+    private static JsonObject read(String path) {
+        try (InputStream in = Bathhouse.class.getResourceAsStream("/assets/" + Bathhouse.MOD_ID + "/" + path)) {
+            return in == null ? null : JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

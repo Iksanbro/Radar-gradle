@@ -1,9 +1,11 @@
 package com.radar.bathhouse.block;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.item.Tooltips;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -12,12 +14,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -28,10 +35,12 @@ import net.minecraft.world.phys.BlockHitResult;
 public class SmokeVentBlock extends Block {
     public static final MapCodec<SmokeVentBlock> CODEC = simpleCodec(SmokeVentBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    /** The side with the shutter: towards the one who built it in, be it a wall or the ceiling. */
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     public SmokeVentBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(OPEN, false));
+        registerDefaultState(stateDefinition.any().setValue(OPEN, false).setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -41,7 +50,28 @@ public class SmokeVentBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(OPEN);
+        builder.add(OPEN, FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return rotate(state, mirror.getRotation(state.getValue(FACING)));
+    }
+
+    /** Light comes through the open window only. */
+    @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(OPEN) ? 0 : level.getMaxLightLevel();
     }
 
     @Override
@@ -56,6 +86,6 @@ public class SmokeVentBlock extends Block {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse.smoke_vent.tooltip").withStyle(ChatFormatting.GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.smoke_vent.tooltip");
     }
 }

@@ -1,6 +1,7 @@
 package com.radar.bathhouse.plunge;
 
 import com.mojang.serialization.MapCodec;
+import com.radar.bathhouse.item.Tooltips;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -70,7 +71,7 @@ public class PlungeBenchBlock extends Block implements SimpleWaterloggedBlock {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("block.bathhouse.plunge_bench.tooltip").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.plunge_part").withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.plunge_bench.tooltip");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.plunge_part");
     }
 }

@@ -96,7 +96,7 @@ L = {
     "effect.bathhouse.featherlight": ("Невесомость", "Featherlight"),
 
     # ---- failed steaming: inverted parts at half strength
-    "effect.bathhouse.clogged_pores": ("Закупоренные поры", "Clogged Pores"),
+    "effect.bathhouse.clogged_pores": ("Забитые поры", "Clogged Pores"),
     "effect.bathhouse.stuffiness": ("Духота", "Stuffiness"),
     "effect.bathhouse.toxins": ("Шлаки", "Toxins"),
     "effect.bathhouse.frailty": ("Хилость", "Frailty"),
@@ -165,7 +165,6 @@ L = {
 
     # ---- problems
     "bathhouse.problem.no_room": ("Парная не найдена", "No steam room found"),
-    "bathhouse.problem.duplicate": ("В этой парной уже висит другой термогигрометр", "This steam room already has another thermo-hygrometer"),
     "bathhouse.problem.leaky": ("Парная не замкнута (открыта дверь, люк или калитка) или в ней больше %s блоков воздуха", "The room is not closed (open door, trapdoor or gate) or holds more than %s blocks of air"),
     "bathhouse.problem.too_small": ("Слишком тесно: %s м³, нужно от %s м³", "Too cramped: %s m³, needs at least %s m³"),
     "bathhouse.problem.overheat": ("Опасный перегрев: %s°C", "Dangerous heat: %s °C"),

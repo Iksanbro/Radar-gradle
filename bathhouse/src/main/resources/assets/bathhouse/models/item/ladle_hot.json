@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "bathhouse:item/ladle_hot"
-  }
+ "parent": "minecraft:item/handheld",
+ "textures": {
+  "layer0": "bathhouse:item/ladle_hot"
+ }
 }

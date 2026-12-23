@@ -1,7 +1,16 @@
 {
-  "variants": {
-    "": {
-      "model": "bathhouse:block/chimney"
-    }
+ "variants": {
+  "built_in=false,top=false": {
+   "model": "bathhouse:block/chimney"
+  },
+  "built_in=false,top=true": {
+   "model": "bathhouse:block/chimney_crown"
+  },
+  "built_in=true,top=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,top=true": {
+   "model": "bathhouse:block/chimney_collar"
   }
+ }
 }

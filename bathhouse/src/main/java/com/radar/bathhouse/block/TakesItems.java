@@ -1,7 +1,11 @@
 package com.radar.bathhouse.block;
 
+import com.radar.bathhouse.Bathhouse;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -14,6 +18,15 @@ public interface TakesItems {
 
     /** Whether it also does while the player sneaks (when vanilla would use the item and ignore the block). */
     boolean takesWhileSneaking(ItemStack stack);
+
+    /**
+     * Whether the player holds another block of a bath. Then a click is about putting it there and not about asking how
+     * this one is doing, or a stove could be stacked only while sneaking.
+     */
+    static boolean isBuilding(Player player) {
+        Item held = player.getMainHandItem().getItem();
+        return held instanceof BlockItem && BuiltInRegistries.ITEM.getKey(held).getNamespace().equals(Bathhouse.MOD_ID);
+    }
 
     /**
      * The hand whose item the click is about: the off hand if only that one holds something for this block — a broom in

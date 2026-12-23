@@ -29,7 +29,7 @@ public final class StoveStructure {
     public record Assembly(BlockPos core, FireboxType firebox, Direction facing, @Nullable BlockPos ashPit,
                            ChamberType chamber, @Nullable BlockPos chamberPos, List<BlockPos> flue, boolean chimney,
                            @Nullable BlockPos damper, boolean damperOpen, List<BlockPos> tanks,
-                           @Nullable BlockPos tunnel, int cladding) {
+                           @Nullable BlockPos tunnel, int cladding, boolean dressed) {
     }
 
     @Nullable
@@ -46,10 +46,23 @@ public final class StoveStructure {
         return state.getBlock() instanceof FireboxBlock;
     }
 
+    public static StoveLook look(BlockState firebox) {
+        return firebox.getBlock() instanceof FireboxBlock block ? StoveLook.of(block.type()) : StoveLook.STEEL;
+    }
+
+    private static boolean wears(BlockState part, StoveLook look) {
+        return part.getValue(StovePartBlock.LOOK) == look;
+    }
+
     /** The firebox a block belongs to, or null if it is not part of a stove. */
     @Nullable
     public static BlockPos findCore(BlockGetter level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
+        return findCore(level, pos, level.getBlockState(pos));
+    }
+
+    /** The same for a block that is about to be placed there. */
+    @Nullable
+    public static BlockPos findCore(BlockGetter level, BlockPos pos, BlockState state) {
         if (isFirebox(state)) {
             return pos;
         }
@@ -117,14 +130,24 @@ public final class StoveStructure {
         FireboxType firebox = coreState.getBlock() instanceof FireboxBlock block ? block.type() : FireboxType.STEEL;
         Direction facing = coreState.hasProperty(FireboxBlock.FACING) ? coreState.getValue(FireboxBlock.FACING) : Direction.NORTH;
 
-        BlockPos ashPit = partType(level.getBlockState(core.below())) == StovePartType.ASH_PIT ? core.below() : null;
+        StoveLook look = StoveLook.of(firebox);
+        boolean dressed = true;
+
+        BlockState below = level.getBlockState(core.below());
+        BlockPos ashPit = null;
+        if (partType(below) == StovePartType.ASH_PIT) {
+            ashPit = core.below();
+            dressed = wears(below, look);
+        }
 
         ChamberType chamber = ChamberType.NONE;
         BlockPos chamberPos = null;
-        StovePartType above = partType(level.getBlockState(core.above()));
-        if (above != null && above.slot() == StovePartType.Slot.CHAMBER) {
-            chamber = above.chamber();
+        BlockState above = level.getBlockState(core.above());
+        StovePartType aboveType = partType(above);
+        if (aboveType != null && aboveType.slot() == StovePartType.Slot.CHAMBER) {
+            chamber = aboveType.chamber();
             chamberPos = core.above();
+            dressed &= wears(above, look);
         }
 
         List<BlockPos> flue = new ArrayList<>();
@@ -152,8 +175,12 @@ public final class StoveStructure {
             }
         }
 
-        BlockPos front = core.relative(facing);
-        BlockPos tunnel = partType(level.getBlockState(front)) == StovePartType.FUEL_TUNNEL ? front : null;
+        BlockState front = level.getBlockState(core.relative(facing));
+        BlockPos tunnel = null;
+        if (partType(front) == StovePartType.FUEL_TUNNEL) {
+            tunnel = core.relative(facing);
+            dressed &= wears(front, look);
+        }
 
         int cladding = 0;
         for (BlockPos base : chamberPos != null ? List.of(core, chamberPos) : List.of(core)) {
@@ -164,6 +191,6 @@ public final class StoveStructure {
             }
         }
         return new Assembly(core, firebox, facing, ashPit, chamber, chamberPos, List.copyOf(flue), chimney, damper,
-                damperOpen, List.copyOf(tanks), tunnel, Math.min(cladding, MAX_CLADDING));
+                damperOpen, List.copyOf(tanks), tunnel, Math.min(cladding, MAX_CLADDING), dressed);
     }
 }

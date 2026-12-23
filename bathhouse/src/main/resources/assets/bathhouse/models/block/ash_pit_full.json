@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "top": "bathhouse:block/ash_pit_top",
-    "front": "bathhouse:block/ash_pit_front_full",
-    "side": "bathhouse:block/ash_pit_side"
-  }
-}

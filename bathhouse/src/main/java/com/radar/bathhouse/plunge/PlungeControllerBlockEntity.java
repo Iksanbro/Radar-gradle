@@ -3,6 +3,7 @@ package com.radar.bathhouse.plunge;
 import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.BathClassifier;
+import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.Map;
 import java.util.Objects;
@@ -79,6 +80,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
         }
         seconds++;
         simulate(1.0);
+        showTemperature(level);
         if (watched && level instanceof ServerLevel serverLevel && kind != null && kind.heated() && temperature >= STEAM_THRESHOLD
                 && scan != null && scan.bounds() != null) {
             AABB box = scan.bounds();
@@ -88,6 +90,15 @@ public class PlungeControllerBlockEntity extends BlockEntity {
         if (!(Math.abs(temperature - savedTemperature) < SAVED_TOLERANCE)) {
             savedTemperature = temperature;
             setChanged();
+        }
+    }
+
+    private void showTemperature(Level level) {
+        BlockState state = getBlockState();
+        int shown = state.getValue(PlungeThermometerBlock.HEAT);
+        int heat = Climate.needle(shown, 7, temperature(), PlungeThermometerBlock.DEGREES_PER_MARK);
+        if (heat != shown) {
+            level.setBlock(worldPosition, state.setValue(PlungeThermometerBlock.HEAT, heat), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 

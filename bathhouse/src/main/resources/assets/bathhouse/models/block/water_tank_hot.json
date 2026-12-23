@@ -1,0 +1,779 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "particle": "bathhouse:block/water_tank_side",
+  "water_tank_side": "bathhouse:block/water_tank_side",
+  "water_tank_top": "bathhouse:block/water_tank_top",
+  "chimney_collar": "bathhouse:block/chimney_collar",
+  "fittings": "bathhouse:block/fittings",
+  "water_tank_glass": "bathhouse:block/water_tank_glass",
+  "boiler_fittings": "bathhouse:block/boiler_fittings"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    0,
+    1
+   ],
+   "to": [
+    15,
+    13.5,
+    15
+   ],
+   "faces": {
+    "north": {
+     "texture": "#water_tank_side",
+     "uv": [
+      1,
+      2.5,
+      15,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#water_tank_side",
+     "uv": [
+      1,
+      2.5,
+      15,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#water_tank_side",
+     "uv": [
+      1,
+      2.5,
+      15,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#water_tank_side",
+     "uv": [
+      1,
+      2.5,
+      15,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#water_tank_top",
+     "uv": [
+      1,
+      1,
+      15,
+      15
+     ],
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    13,
+    0.5
+   ],
+   "to": [
+    15.5,
+    14.5,
+    15.5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0.5,
+      15.5,
+      15.5
+     ]
+    },
+    "down": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0.5,
+      15.5,
+      15.5
+     ]
+    },
+    "north": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0,
+      15.5,
+      1.5
+     ]
+    },
+    "south": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0,
+      15.5,
+      1.5
+     ]
+    },
+    "east": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0,
+      15.5,
+      1.5
+     ]
+    },
+    "west": {
+     "texture": "#water_tank_top",
+     "uv": [
+      0.5,
+      0,
+      15.5,
+      1.5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    14.5,
+    3
+   ],
+   "to": [
+    13,
+    15.5,
+    13
+   ],
+   "faces": {
+    "up": {
+     "texture": "#water_tank_top",
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ]
+    },
+    "north": {
+     "texture": "#water_tank_top",
+     "uv": [
+      3,
+      2,
+      13,
+      3
+     ]
+    },
+    "south": {
+     "texture": "#water_tank_top",
+     "uv": [
+      3,
+      2,
+      13,
+      3
+     ]
+    },
+    "east": {
+     "texture": "#water_tank_top",
+     "uv": [
+      3,
+      2,
+      13,
+      3
+     ]
+    },
+    "west": {
+     "texture": "#water_tank_top",
+     "uv": [
+      3,
+      2,
+      13,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    15.5,
+    4
+   ],
+   "to": [
+    12,
+    16,
+    12
+   ],
+   "faces": {
+    "up": {
+     "texture": "#chimney_collar",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "up"
+    },
+    "north": {
+     "texture": "#water_tank_top",
+     "uv": [
+      4,
+      2,
+      12,
+      2.5
+     ]
+    },
+    "south": {
+     "texture": "#water_tank_top",
+     "uv": [
+      4,
+      2,
+      12,
+      2.5
+     ]
+    },
+    "east": {
+     "texture": "#water_tank_top",
+     "uv": [
+      4,
+      2,
+      12,
+      2.5
+     ]
+    },
+    "west": {
+     "texture": "#water_tank_top",
+     "uv": [
+      4,
+      2,
+      12,
+      2.5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    2.6,
+    0.8
+   ],
+   "to": [
+    6,
+    11.6,
+    1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      11,
+      8
+     ]
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.2,
+      8
+     ]
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.2,
+      8
+     ]
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      11,
+      0.2
+     ]
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      11,
+      0.2
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3.5,
+    3.6,
+    0
+   ],
+   "to": [
+    5.5,
+    10.6,
+    0.8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#water_tank_glass",
+     "uv": [
+      4,
+      0,
+      6,
+      7
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#water_tank_glass",
+     "uv": [
+      4,
+      0,
+      5,
+      7
+     ]
+    },
+    "west": {
+     "texture": "#water_tank_glass",
+     "uv": [
+      5,
+      0,
+      6,
+      7
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3.2,
+    2.9,
+    -0.3
+   ],
+   "to": [
+    5.8,
+    3.9,
+    0.8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.1,
+      9
+     ]
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.1,
+      9
+     ]
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9.1
+     ],
+     "neoforge_data": {
+      "color": "FFFBFBFB"
+     }
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9.1
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3.2,
+    10.3,
+    -0.3
+   ],
+   "to": [
+    5.8,
+    11.3,
+    0.8
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.1,
+      9
+     ]
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.1,
+      9
+     ]
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9.1
+     ],
+     "neoforge_data": {
+      "color": "FFFBFBFB"
+     }
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      9.1
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    9.6,
+    4,
+    -1.6
+   ],
+   "to": [
+    12,
+    6.2,
+    1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.4,
+      10.2
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.4,
+      10.2
+     ]
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      10.2
+     ]
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.6,
+      10.2
+     ]
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.4,
+      10.6
+     ],
+     "neoforge_data": {
+      "color": "FFECECEC"
+     }
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      2.4,
+      10.6
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    10,
+    2.6,
+    -1.4
+   ],
+   "to": [
+    11.6,
+    4,
+    -0.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.6,
+      9.4
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.6,
+      9.4
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.2,
+      9.4
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.2,
+      9.4
+     ],
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      8,
+      1.6,
+      9.2
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    10.4,
+    6.2,
+    -0.8
+   ],
+   "to": [
+    11.2,
+    7.2,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      1
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      1
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      1
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      1
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      0.8
+     ],
+     "neoforge_data": {
+      "color": "FFF5F5F5"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      8,
+      0,
+      8.8,
+      0.8
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    9,
+    7.2,
+    -0.8
+   ],
+   "to": [
+    12.6,
+    7.9,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "cullface": "north"
+    },
+    "south": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "cullface": "north"
+    },
+    "west": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "neoforge_data": {
+      "color": "FFF5F5F5"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#boiler_fittings",
+     "uv": [
+      0,
+      11,
+      3,
+      12
+     ],
+     "cullface": "north"
+    }
+   }
+  }
+ ]
+}

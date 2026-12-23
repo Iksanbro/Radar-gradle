@@ -9,18 +9,18 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModComponents {
-    public static final DeferredRegister.DataComponents COMPONENTS =
-            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Bathhouse.MOD_ID);
+    /** A plain register: the factory made for components does not exist in the first builds of NeoForge 21.1. */
+    public static final DeferredRegister<DataComponentType<?>> COMPONENTS = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Bathhouse.MOD_ID);
 
     /** Number of water portions held by a ladle. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> LADLE_WATER =
-            COMPONENTS.registerComponentType("ladle_water",
-                    builder -> builder.persistent(Codec.intRange(0, 64)).networkSynchronized(ByteBufCodecs.VAR_INT));
+            COMPONENTS.register("ladle_water",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, 64)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
 
     /** The ladle holds hot water from the stove's tank. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> LADLE_HOT =
-            COMPONENTS.registerComponentType("ladle_hot",
-                    builder -> builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+            COMPONENTS.register("ladle_hot",
+                    () -> DataComponentType.<Boolean>builder().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
     private ModComponents() {
     }

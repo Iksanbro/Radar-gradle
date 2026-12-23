@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Writes the mod's JSON assets and data (blockstates, models, recipes, loot tables, tags).
+"""Writes the mod's data: recipes, loot tables, tags. (Pictures: gen_textures.py, models: gen_models.py, texts: gen_lang.py.)
 
 Run from the mod root:  python3 tools/gen_resources.py
-Language files are maintained by hand in assets/bathhouse/lang.
 """
 import json
 import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources')
 NS = 'bathhouse'
-FACINGS = {'north': 0, 'east': 90, 'south': 180, 'west': 270}
 
 FIREBOXES = ['steel_firebox', 'cast_iron_firebox', 'brick_firebox', 'heating_element']
 APPLIANCES = ['steam_generator', 'warm_lounger']
@@ -24,189 +22,6 @@ def write(path, obj):
     with open(full, 'w', encoding='utf-8') as f:
         json.dump(obj, f, indent=2, ensure_ascii=False)
         f.write('\n')
-
-
-def variant(model, y):
-    v = {'model': model}
-    if y:
-        v['y'] = y
-    return v
-
-
-def orientable(name, top, front, side):
-    return {'parent': 'minecraft:block/orientable', 'textures': {'top': top, 'front': front, 'side': side}}
-
-
-def tex(name):
-    return f'{NS}:block/{name}'
-
-
-def facing_states(name, prop, models, rotate=0):
-    """Blockstate over facing x boolean property; models = {false_model, true_model}."""
-    variants = {}
-    for facing, y in FACINGS.items():
-        for value in ('false', 'true'):
-            variants[f'facing={facing},{prop}={value}'] = variant(models[value], (y + rotate) % 360)
-    return {'variants': variants}
-
-
-def assets():
-    a = f'assets/{NS}'
-    bs = f'{a}/blockstates'
-    bm = f'{a}/models/block'
-    im = f'{a}/models/item'
-
-    # fireboxes and single appliances: orientable cubes with a lit front
-    for name in FIREBOXES + APPLIANCES:
-        for suffix in ('', '_on'):
-            write(f'{bm}/{name}{suffix}.json', orientable(name, tex(f'{name}_top'), tex(f'{name}_front{suffix}'), tex(f'{name}_side')))
-        write(f'{bs}/{name}.json', facing_states(name, 'lit', {'false': f'{NS}:block/{name}', 'true': f'{NS}:block/{name}_on'}))
-        write(f'{im}/{name}.json', {'parent': f'{NS}:block/{name}'})
-
-    # stove parts (all have facing + active)
-    write(f'{bm}/ash_pit.json', orientable('ash_pit', tex('ash_pit_top'), tex('ash_pit_front'), tex('ash_pit_side')))
-    write(f'{bm}/ash_pit_full.json', orientable('ash_pit', tex('ash_pit_top'), tex('ash_pit_front_full'), tex('ash_pit_side')))
-    write(f'{bs}/ash_pit.json', facing_states('ash_pit', 'active', {'false': f'{NS}:block/ash_pit', 'true': f'{NS}:block/ash_pit_full'}))
-
-    write(f'{bm}/closed_heater.json', orientable('closed_heater', tex('closed_heater_top'), tex('closed_heater_front'), tex('closed_heater_side')))
-    write(f'{bm}/closed_heater_filled.json', orientable('closed_heater', tex('closed_heater_top'), tex('closed_heater_front_filled'), tex('closed_heater_side')))
-    write(f'{bs}/closed_heater.json', facing_states('closed_heater', 'active',
-                                                     {'false': f'{NS}:block/closed_heater', 'true': f'{NS}:block/closed_heater_filled'}))
-
-    write(f'{bm}/open_heater.json', {'parent': 'minecraft:block/cube_column',
-                                     'textures': {'side': tex('open_heater_side_empty'), 'end': tex('open_heater_top_empty')}})
-    write(f'{bm}/open_heater_filled.json', {'parent': 'minecraft:block/cube_column',
-                                            'textures': {'side': tex('open_heater_side'), 'end': tex('open_heater_top')}})
-    write(f'{bs}/open_heater.json', facing_states('open_heater', 'active',
-                                                   {'false': f'{NS}:block/open_heater', 'true': f'{NS}:block/open_heater_filled'}))
-
-    for name in ('boiler', 'water_tank'):
-        write(f'{bm}/{name}.json', orientable(name, tex(f'{name}_top'), tex(f'{name}_front'), tex(f'{name}_side')))
-        write(f'{bs}/{name}.json', facing_states(name, 'active', {'false': f'{NS}:block/{name}', 'true': f'{NS}:block/{name}'}))
-
-    write(f'{bm}/fuel_tunnel.json', orientable('fuel_tunnel', tex('fuel_tunnel_side'), tex('fuel_tunnel_front'), tex('fuel_tunnel_side')))
-    write(f'{bs}/fuel_tunnel.json', facing_states('fuel_tunnel', 'active', {'false': f'{NS}:block/fuel_tunnel', 'true': f'{NS}:block/fuel_tunnel'}))
-
-    write(f'{bm}/stove_cladding.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': tex('stove_cladding')}})
-    write(f'{bs}/stove_cladding.json', facing_states('stove_cladding', 'active',
-                                                      {'false': f'{NS}:block/stove_cladding', 'true': f'{NS}:block/stove_cladding'}))
-
-    def pillar(texture):
-        return {
-            'parent': 'minecraft:block/block',
-            'textures': {'particle': texture, 'side': texture, 'top': tex('chimney_top')},
-            'elements': [{
-                'from': [4, 0, 4], 'to': [12, 16, 12],
-                'faces': {
-                    'north': {'texture': '#side'}, 'south': {'texture': '#side'},
-                    'east': {'texture': '#side'}, 'west': {'texture': '#side'},
-                    # no bottom face: stacked flues would z-fight at the joint
-                    'up': {'texture': '#top', 'cullface': 'up'},
-                },
-            }],
-        }
-    write(f'{bm}/damper.json', pillar(tex('damper')))
-    write(f'{bm}/damper_open.json', pillar(tex('damper_open')))
-    write(f'{bs}/damper.json', facing_states('damper', 'active', {'false': f'{NS}:block/damper', 'true': f'{NS}:block/damper_open'}))
-
-    for name in STOVE_PARTS:
-        model = {'closed_heater': 'closed_heater_filled', 'open_heater': 'open_heater_filled', 'damper': 'damper_open'}.get(name, name)
-        write(f'{im}/{name}.json', {'parent': f'{NS}:block/{model}'})
-
-    # chimney
-    write(f'{bs}/chimney.json', {'variants': {'': {'model': f'{NS}:block/chimney'}}})
-    write(f'{bm}/chimney.json', pillar(tex('chimney')))
-    write(f'{im}/chimney.json', {'parent': f'{NS}:block/chimney'})
-
-    # thermo-hygrometer: thin plate on the wall
-    variants = {}
-    for facing, y in FACINGS.items():
-        for active in ('false', 'true'):
-            model = f'{NS}:block/bath_gauge' + ('_active' if active == 'true' else '')
-            variants[f'active={active},facing={facing}'] = variant(model, y)
-    write(f'{bs}/bath_gauge.json', {'variants': variants})
-    for suffix in ('', '_active'):
-        write(f'{bm}/bath_gauge{suffix}.json', {
-            'parent': 'minecraft:block/block',
-            'render_type': 'minecraft:cutout',
-            'textures': {'particle': tex('bath_gauge_side'), 'front': tex(f'bath_gauge_front{suffix}'), 'side': tex('bath_gauge_side')},
-            'elements': [{
-                'from': [3, 3, 14], 'to': [13, 13, 16],
-                'faces': {
-                    'north': {'uv': [3, 3, 13, 13], 'texture': '#front'},
-                    'south': {'uv': [3, 3, 13, 13], 'texture': '#side', 'cullface': 'south'},
-                    'east': {'uv': [0, 3, 2, 13], 'texture': '#side'},
-                    'west': {'uv': [14, 3, 16, 13], 'texture': '#side'},
-                    'up': {'uv': [3, 14, 13, 16], 'texture': '#side'},
-                    'down': {'uv': [3, 0, 13, 2], 'texture': '#side'},
-                },
-            }],
-        })
-    write(f'{im}/bath_gauge.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': tex('bath_gauge_front')}})
-
-    # smoke window
-    write(f'{bs}/smoke_vent.json', {'variants': {
-        'open=false': {'model': f'{NS}:block/smoke_vent'},
-        'open=true': {'model': f'{NS}:block/smoke_vent_open'},
-    }})
-    for suffix in ('', '_open'):
-        write(f'{bm}/smoke_vent{suffix}.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': tex(f'smoke_vent{suffix}')}})
-    write(f'{im}/smoke_vent.json', {'parent': f'{NS}:block/smoke_vent'})
-
-    # plunge parts
-    write(f'{bm}/plunge_wall_wood.json', {'parent': 'minecraft:block/cube_column',
-                                          'textures': {'side': tex('plunge_wall_wood'), 'end': tex('plunge_wall_wood_top')}})
-    write(f'{bm}/plunge_wall_composite.json', {'parent': 'minecraft:block/cube_column',
-                                               'textures': {'side': tex('plunge_wall_composite'), 'end': tex('plunge_wall_composite_top')}})
-    write(f'{bm}/plunge_wall_tile.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': tex('plunge_wall_tile')}})
-    for name in ('plunge_wall_wood', 'plunge_wall_composite', 'plunge_wall_tile'):
-        write(f'{bs}/{name}.json', {'variants': {'': {'model': f'{NS}:block/{name}'}}})
-
-    write(f'{bm}/plunge_bench.json', {'parent': 'minecraft:block/slab',
-                                      'textures': {'bottom': tex('plunge_bench'), 'top': tex('plunge_bench'), 'side': tex('plunge_bench')}})
-    write(f'{bs}/plunge_bench.json', {'variants': {
-        'waterlogged=false': {'model': f'{NS}:block/plunge_bench'},
-        'waterlogged=true': {'model': f'{NS}:block/plunge_bench'},
-    }})
-
-    for suffix in ('', '_on'):
-        write(f'{bm}/plunge_stove{suffix}.json', orientable('plunge_stove', tex('plunge_stove_top'),
-                                                           tex(f'plunge_stove_front{suffix}'), tex('plunge_stove_side')))
-        write(f'{bm}/plunge_chiller{suffix}.json', {'parent': 'minecraft:block/cube_column',
-                                                    'textures': {'side': tex(f'plunge_chiller_front{suffix}'), 'end': tex('plunge_chiller_top')}})
-    write(f'{bs}/plunge_stove.json', facing_states('plunge_stove', 'lit',
-                                                    {'false': f'{NS}:block/plunge_stove', 'true': f'{NS}:block/plunge_stove_on'}))
-    write(f'{bs}/plunge_chiller.json', {'variants': {
-        'powered=false': {'model': f'{NS}:block/plunge_chiller'},
-        'powered=true': {'model': f'{NS}:block/plunge_chiller_on'},
-    }})
-
-    for suffix in ('', '_active'):
-        write(f'{bm}/plunge_thermometer{suffix}.json', orientable('plunge_thermometer', tex('plunge_wall_wood_top'),
-                                                                  tex(f'plunge_thermometer_front{suffix}'), tex('plunge_wall_wood')))
-    # FACING points into the basin; the dial faces out.
-    write(f'{bs}/plunge_thermometer.json', facing_states('plunge_thermometer', 'active',
-                                                          {'false': f'{NS}:block/plunge_thermometer',
-                                                           'true': f'{NS}:block/plunge_thermometer_active'}, rotate=180))
-
-    write(f'{bm}/sawdust.json', {'parent': 'minecraft:block/cube_all', 'textures': {'all': tex('sawdust')}})
-    write(f'{bs}/sawdust.json', {'variants': {'': {'model': f'{NS}:block/sawdust'}}})
-
-    for name in PLUNGE_PARTS:
-        write(f'{im}/{name}.json', {'parent': f'{NS}:block/{name}'})
-
-    # items
-    write(f'{im}/ladle.json', {
-        'parent': 'minecraft:item/handheld',
-        'textures': {'layer0': f'{NS}:item/ladle'},
-        'overrides': [
-            {'predicate': {f'{NS}:filled': 0.5}, 'model': f'{NS}:item/ladle_filled'},
-            {'predicate': {f'{NS}:filled': 1.0}, 'model': f'{NS}:item/ladle_hot'},
-        ],
-    })
-    for name in ('ladle_filled', 'ladle_hot', 'bath_broom'):
-        write(f'{im}/{name}.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': f'{NS}:item/{name}'}})
-    write(f'{im}/scrub_mitt.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': f'{NS}:item/scrub_mitt'}})
 
 
 def item(i):
@@ -344,9 +159,7 @@ def data():
 
 if __name__ == '__main__':
     import shutil
-    for d in ('assets/bathhouse/blockstates', 'assets/bathhouse/models', 'data/bathhouse/recipe',
-              'data/bathhouse/loot_table', 'data/bathhouse/tags', 'data/minecraft'):
+    for d in ('data/bathhouse/recipe', 'data/bathhouse/loot_table', 'data/bathhouse/tags', 'data/minecraft'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
-    assets()
     data()
     print('resources written to', os.path.normpath(ROOT))

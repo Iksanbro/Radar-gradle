@@ -1,34 +1,94 @@
 {
-  "variants": {
-    "facing=north,active=false": {
-      "model": "bathhouse:block/closed_heater"
-    },
-    "facing=north,active=true": {
-      "model": "bathhouse:block/closed_heater_filled"
-    },
-    "facing=east,active=false": {
-      "model": "bathhouse:block/closed_heater",
-      "y": 90
-    },
-    "facing=east,active=true": {
-      "model": "bathhouse:block/closed_heater_filled",
-      "y": 90
-    },
-    "facing=south,active=false": {
-      "model": "bathhouse:block/closed_heater",
-      "y": 180
-    },
-    "facing=south,active=true": {
-      "model": "bathhouse:block/closed_heater_filled",
-      "y": 180
-    },
-    "facing=west,active=false": {
-      "model": "bathhouse:block/closed_heater",
-      "y": 270
-    },
-    "facing=west,active=true": {
-      "model": "bathhouse:block/closed_heater_filled",
-      "y": 270
-    }
+ "variants": {
+  "active=false,facing=north,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel"
+  },
+  "active=false,facing=north,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron"
+  },
+  "active=false,facing=north,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick"
+  },
+  "active=true,facing=north,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel_filled"
+  },
+  "active=true,facing=north,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron_filled"
+  },
+  "active=true,facing=north,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick_filled"
+  },
+  "active=false,facing=east,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel",
+   "y": 90
+  },
+  "active=false,facing=east,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron",
+   "y": 90
+  },
+  "active=false,facing=east,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick",
+   "y": 90
+  },
+  "active=true,facing=east,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel_filled",
+   "y": 90
+  },
+  "active=true,facing=east,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron_filled",
+   "y": 90
+  },
+  "active=true,facing=east,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick_filled",
+   "y": 90
+  },
+  "active=false,facing=south,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel",
+   "y": 180
+  },
+  "active=false,facing=south,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron",
+   "y": 180
+  },
+  "active=false,facing=south,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick",
+   "y": 180
+  },
+  "active=true,facing=south,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel_filled",
+   "y": 180
+  },
+  "active=true,facing=south,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron_filled",
+   "y": 180
+  },
+  "active=true,facing=south,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick_filled",
+   "y": 180
+  },
+  "active=false,facing=west,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel",
+   "y": 270
+  },
+  "active=false,facing=west,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron",
+   "y": 270
+  },
+  "active=false,facing=west,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick",
+   "y": 270
+  },
+  "active=true,facing=west,look=steel": {
+   "model": "bathhouse:block/closed_heater_steel_filled",
+   "y": 270
+  },
+  "active=true,facing=west,look=cast_iron": {
+   "model": "bathhouse:block/closed_heater_cast_iron_filled",
+   "y": 270
+  },
+  "active=true,facing=west,look=brick": {
+   "model": "bathhouse:block/closed_heater_brick_filled",
+   "y": 270
   }
+ }
 }

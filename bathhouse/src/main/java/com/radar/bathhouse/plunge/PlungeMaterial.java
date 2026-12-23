@@ -1,5 +1,7 @@
 package com.radar.bathhouse.plunge;
 
+import net.minecraft.util.StringRepresentable;
+
 /**
  * Plunge basin walls:
  * <ul>
@@ -8,23 +10,28 @@ package com.radar.bathhouse.plunge;
  *     <li>TILE — concrete with tiles or mosaic: a stationary basin, loses heat but keeps the cold.</li>
  * </ul>
  */
-public enum PlungeMaterial {
-    WOOD("plunge_wall_wood", 0.008, true),
-    COMPOSITE("plunge_wall_composite", 0.005, true),
-    TILE("plunge_wall_tile", 0.016, false);
+public enum PlungeMaterial implements StringRepresentable {
+    WOOD("wood", 0.008, true),
+    COMPOSITE("composite", 0.005, true),
+    TILE("tile", 0.016, false);
 
-    private final String blockId;
+    private final String id;
     private final double conductance;
     private final boolean insulated;
 
-    PlungeMaterial(String blockId, double conductance, boolean insulated) {
-        this.blockId = blockId;
+    PlungeMaterial(String id, double conductance, boolean insulated) {
+        this.id = id;
         this.conductance = conductance;
         this.insulated = insulated;
     }
 
+    @Override
+    public String getSerializedName() {
+        return id;
+    }
+
     public String blockId() {
-        return blockId;
+        return "plunge_wall_" + id;
     }
 
     /** Heat loss per face, kW/°C. */

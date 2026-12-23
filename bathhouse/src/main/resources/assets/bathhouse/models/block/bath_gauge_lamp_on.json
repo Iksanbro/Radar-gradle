@@ -1,0 +1,74 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/bath_gauge_wood",
+  "bath_gauge_lamp_on": "bathhouse:block/bath_gauge_lamp_on"
+ },
+ "elements": [
+  {
+   "from": [
+    2,
+    1.5,
+    14
+   ],
+   "to": [
+    3.5,
+    3,
+    15
+   ],
+   "neoforge_data": {
+    "block_light": 15,
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "shade": false,
+   "faces": {
+    "north": {
+     "texture": "#bath_gauge_lamp_on",
+     "uv": [
+      0,
+      0,
+      8,
+      8
+     ]
+    },
+    "east": {
+     "texture": "#bath_gauge_lamp_on",
+     "uv": [
+      0,
+      0,
+      8,
+      8
+     ]
+    },
+    "west": {
+     "texture": "#bath_gauge_lamp_on",
+     "uv": [
+      0,
+      0,
+      8,
+      8
+     ]
+    },
+    "up": {
+     "texture": "#bath_gauge_lamp_on",
+     "uv": [
+      0,
+      0,
+      8,
+      8
+     ]
+    },
+    "down": {
+     "texture": "#bath_gauge_lamp_on",
+     "uv": [
+      0,
+      0,
+      8,
+      8
+     ]
+    }
+   }
+  }
+ ]
+}

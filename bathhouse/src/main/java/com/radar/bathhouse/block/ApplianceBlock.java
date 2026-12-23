@@ -2,6 +2,7 @@ package com.radar.bathhouse.block;
 
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -128,6 +129,9 @@ public class ApplianceBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (TakesItems.isBuilding(player)) {
+            return InteractionResult.PASS;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ApplianceBlockEntity appliance) {
             player.displayClientMessage(appliance.statusLine(), true);
         }
@@ -142,8 +146,8 @@ public class ApplianceBlock extends BaseEntityBlock implements TakesItems {
         double x = pos.getX() + 0.5;
         double z = pos.getZ() + 0.5;
         if (type == ApplianceType.STEAM_GENERATOR ? random.nextInt(3) == 0 : random.nextInt(10) == 0) {
-            double spread = type == ApplianceType.STEAM_GENERATOR ? 0.3 : 0.8;
-            level.addParticle(ParticleTypes.WHITE_SMOKE, x + (random.nextDouble() - 0.5) * spread, pos.getY() + 1.05,
+            double spread = type == ApplianceType.STEAM_GENERATOR ? 0.1 : 0.8;
+            level.addParticle(ParticleTypes.WHITE_SMOKE, x + (random.nextDouble() - 0.5) * spread, pos.getY() + 1.12,
                     z + (random.nextDouble() - 0.5) * spread, 0.0, type == ApplianceType.STEAM_GENERATOR ? 0.06 : 0.01, 0.0);
         }
     }
@@ -151,7 +155,7 @@ public class ApplianceBlock extends BaseEntityBlock implements TakesItems {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         String base = "block.bathhouse." + type.getSerializedName() + ".tooltip";
-        tooltip.add(Component.translatable(base).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("bathhouse.tooltip.power", Math.round(type.power())).withStyle(ChatFormatting.DARK_GRAY));
+        Tooltips.add(tooltip, ChatFormatting.GRAY, base);
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "bathhouse.tooltip.power", Math.round(type.power()));
     }
 }

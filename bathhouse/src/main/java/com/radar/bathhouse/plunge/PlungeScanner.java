@@ -108,7 +108,7 @@ public final class PlungeScanner {
                 } else if (block instanceof PlungeWallBlock wall) {
                     faces[wall.material().ordinal()]++;
                 } else if (block instanceof PlungeThermometerBlock) {
-                    faces[PlungeMaterial.WOOD.ordinal()]++;
+                    faces[state.getValue(PlungeThermometerBlock.WALL).ordinal()]++;
                 } else if (block instanceof PlungeStoveBlock) {
                     stoves.merge(next.immutable(), 1, Integer::sum);
                 } else if (block instanceof PlungeChillerBlock) {

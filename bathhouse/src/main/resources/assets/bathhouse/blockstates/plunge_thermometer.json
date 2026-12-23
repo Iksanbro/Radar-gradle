@@ -1,34 +1,367 @@
 {
-  "variants": {
-    "facing=north,active=false": {
-      "model": "bathhouse:block/plunge_thermometer",
-      "y": 180
+ "multipart": [
+  {
+   "when": {
+    "wall": "wood"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_wall_wood"
+   }
+  },
+  {
+   "when": {
+    "wall": "composite"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_wall_composite"
+   }
+  },
+  {
+   "when": {
+    "wall": "tile"
+   },
+   "apply": [
+    {
+     "model": "bathhouse:block/plunge_wall_tile_0"
     },
-    "facing=north,active=true": {
-      "model": "bathhouse:block/plunge_thermometer_active",
-      "y": 180
+    {
+     "model": "bathhouse:block/plunge_wall_tile_0",
+     "y": 180
     },
-    "facing=east,active=false": {
-      "model": "bathhouse:block/plunge_thermometer",
-      "y": 270
+    {
+     "model": "bathhouse:block/plunge_wall_tile_1"
     },
-    "facing=east,active=true": {
-      "model": "bathhouse:block/plunge_thermometer_active",
-      "y": 270
+    {
+     "model": "bathhouse:block/plunge_wall_tile_1",
+     "y": 180
     },
-    "facing=south,active=false": {
-      "model": "bathhouse:block/plunge_thermometer"
+    {
+     "model": "bathhouse:block/plunge_wall_tile_2"
     },
-    "facing=south,active=true": {
-      "model": "bathhouse:block/plunge_thermometer_active"
+    {
+     "model": "bathhouse:block/plunge_wall_tile_2",
+     "y": 180
     },
-    "facing=west,active=false": {
-      "model": "bathhouse:block/plunge_thermometer",
-      "y": 90
+    {
+     "model": "bathhouse:block/plunge_wall_tile_3"
     },
-    "facing=west,active=true": {
-      "model": "bathhouse:block/plunge_thermometer_active",
-      "y": 90
+    {
+     "model": "bathhouse:block/plunge_wall_tile_3",
+     "y": 180
     }
+   ]
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_0"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_1"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_2"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_3"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_4"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_5"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_6"
+   }
+  },
+  {
+   "when": {
+    "facing": "north",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_7"
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_0",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_1",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_2",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_3",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_4",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_5",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_6",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "east",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_7",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_0",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_1",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_2",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_3",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_4",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_5",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_6",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "south",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_7",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "0"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_0",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_1",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_2",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_3",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_4",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_5",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_6",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "facing": "west",
+    "heat": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/plunge_thermometer_7",
+    "y": 270
+   }
   }
+ ]
 }

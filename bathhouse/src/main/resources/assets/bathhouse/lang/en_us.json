@@ -140,7 +140,6 @@
   "bathhouse.criterion.icy": "water 4–8°C",
   "bathhouse.criterion.cycle": "second round",
   "bathhouse.problem.no_room": "No steam room found",
-  "bathhouse.problem.duplicate": "This steam room already has another thermo-hygrometer",
   "bathhouse.problem.leaky": "The room is not closed (open door, trapdoor or gate) or holds more than %s blocks of air",
   "bathhouse.problem.too_small": "Too cramped: %s m³, needs at least %s m³",
   "bathhouse.problem.overheat": "Dangerous heat: %s °C",

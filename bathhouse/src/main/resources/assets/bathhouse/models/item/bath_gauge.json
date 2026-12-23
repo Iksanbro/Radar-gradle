@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "bathhouse:block/bath_gauge_front"
-  }
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bathhouse:item/bath_gauge"
+ }
 }

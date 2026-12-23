@@ -1,80 +1,216 @@
 {
-  "parent": "minecraft:block/block",
-  "render_type": "minecraft:cutout",
-  "textures": {
-    "particle": "bathhouse:block/bath_gauge_side",
-    "front": "bathhouse:block/bath_gauge_front",
-    "side": "bathhouse:block/bath_gauge_side"
-  },
-  "elements": [
-    {
-      "from": [
-        3,
-        3,
-        14
-      ],
-      "to": [
-        13,
-        13,
-        16
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            3,
-            3,
-            13,
-            13
-          ],
-          "texture": "#front"
-        },
-        "south": {
-          "uv": [
-            3,
-            3,
-            13,
-            13
-          ],
-          "texture": "#side",
-          "cullface": "south"
-        },
-        "east": {
-          "uv": [
-            0,
-            3,
-            2,
-            13
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            14,
-            3,
-            16,
-            13
-          ],
-          "texture": "#side"
-        },
-        "up": {
-          "uv": [
-            3,
-            14,
-            13,
-            16
-          ],
-          "texture": "#side"
-        },
-        "down": {
-          "uv": [
-            3,
-            0,
-            13,
-            2
-          ],
-          "texture": "#side"
-        }
-      }
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/bath_gauge_wood",
+  "bath_gauge_wood": "bathhouse:block/bath_gauge_wood"
+ },
+ "elements": [
+  {
+   "from": [
+    2,
+    1,
+    15
+   ],
+   "to": [
+    14,
+    15,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      2,
+      1,
+      14,
+      15
+     ]
+    },
+    "south": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      2,
+      1,
+      14,
+      15
+     ],
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      1,
+      1,
+      15
+     ]
+    },
+    "west": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      1,
+      1,
+      15
+     ]
+    },
+    "up": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      2,
+      0,
+      14,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      2,
+      0,
+      14,
+      1
+     ]
     }
-  ]
+   }
+  },
+  {
+   "from": [
+    14,
+    2,
+    15
+   ],
+   "to": [
+    15,
+    14,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      1,
+      2,
+      2,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      14,
+      2,
+      15,
+      14
+     ],
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      2,
+      1,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      2,
+      1,
+      14
+     ]
+    },
+    "up": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      1,
+      0,
+      2,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      1,
+      0,
+      2,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    2,
+    15
+   ],
+   "to": [
+    2,
+    14,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      14,
+      2,
+      15,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      1,
+      2,
+      2,
+      14
+     ],
+     "cullface": "south"
+    },
+    "east": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      2,
+      1,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      0,
+      2,
+      1,
+      14
+     ]
+    },
+    "up": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      14,
+      0,
+      15,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#bath_gauge_wood",
+     "uv": [
+      14,
+      0,
+      15,
+      1
+     ]
+    }
+   }
+  }
+ ]
 }

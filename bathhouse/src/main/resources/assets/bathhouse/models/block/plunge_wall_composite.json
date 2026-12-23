@@ -1,7 +1,460 @@
 {
-  "parent": "minecraft:block/cube_column",
-  "textures": {
-    "side": "bathhouse:block/plunge_wall_composite",
-    "end": "bathhouse:block/plunge_wall_composite_top"
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/plunge_wall_composite",
+  "plunge_wall_composite": "bathhouse:block/plunge_wall_composite",
+  "plunge_wall_composite_top": "bathhouse:block/plunge_wall_composite_top"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "north"
+    },
+    "east": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "west"
+    },
+    "south": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "south"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite_top",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite_top",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    13,
+    -0.5
+   ],
+   "to": [
+    16,
+    16,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    13,
+    16
+   ],
+   "to": [
+    16,
+    16,
+    16.5
+   ],
+   "faces": {
+    "south": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "cullface": "south"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "south"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    16,
+    13,
+    0
+   ],
+   "to": [
+    16.5,
+    16,
+    16
+   ],
+   "faces": {
+    "east": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "cullface": "east"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "east"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "cullface": "east"
+    }
+   }
+  },
+  {
+   "from": [
+    -0.5,
+    13,
+    0
+   ],
+   "to": [
+    0,
+    16,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      3
+     ],
+     "cullface": "west"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "west"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      2,
+      16,
+      3
+     ],
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    -0.5
+   ],
+   "to": [
+    16,
+    3,
+    0
+   ],
+   "faces": {
+    "north": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ],
+     "cullface": "north"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      14
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "north"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    16
+   ],
+   "to": [
+    16,
+    3,
+    16.5
+   ],
+   "faces": {
+    "south": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ],
+     "cullface": "south"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      14
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "south"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ],
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    16,
+    0,
+    0
+   ],
+   "to": [
+    16.5,
+    3,
+    16
+   ],
+   "faces": {
+    "east": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ],
+     "cullface": "east"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      14
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "east"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ],
+     "cullface": "east"
+    }
+   }
+  },
+  {
+   "from": [
+    -0.5,
+    0,
+    0
+   ],
+   "to": [
+    0,
+    3,
+    16
+   ],
+   "faces": {
+    "west": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ],
+     "cullface": "west"
+    },
+    "up": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      13,
+      16,
+      14
+     ],
+     "neoforge_data": {
+      "color": "FFF8F8F8"
+     },
+     "cullface": "west"
+    },
+    "down": {
+     "texture": "#plunge_wall_composite",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ],
+     "cullface": "west"
+    }
+   }
   }
+ ]
 }

@@ -306,8 +306,14 @@ public class BathGaugeBlockEntity extends BlockEntity {
             return;
         }
         BlockState state = getBlockState();
-        if (state.getBlock() instanceof BathGaugeBlock && state.getValue(BathGaugeBlock.ACTIVE) != assessment.ready()) {
-            level.setBlock(worldPosition, state.setValue(BathGaugeBlock.ACTIVE, assessment.ready()), Block.UPDATE_ALL);
+        if (state.getBlock() instanceof BathGaugeBlock) {
+            boolean ready = assessment.ready();
+            int heat = Climate.needle(state.getValue(BathGaugeBlock.HEAT), 7, temperature(), BathGaugeBlock.DEGREES_PER_MARK);
+            if (state.getValue(BathGaugeBlock.ACTIVE) != ready) {
+                level.setBlock(worldPosition, state.setValue(BathGaugeBlock.ACTIVE, ready).setValue(BathGaugeBlock.HEAT, heat), Block.UPDATE_ALL);
+            } else if (state.getValue(BathGaugeBlock.HEAT) != heat) {
+                level.setBlock(worldPosition, state.setValue(BathGaugeBlock.HEAT, heat), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
         }
         int signal = comparatorSignal();
         if (signal != lastSignal) {
