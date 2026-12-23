@@ -1,33 +1,63 @@
 {
  "variants": {
-  "active=false,facing=north": {
+  "active=false,facing=north,piped=false": {
    "model": "bathhouse:block/damper"
   },
-  "active=true,facing=north": {
+  "active=false,facing=north,piped=true": {
+   "model": "bathhouse:block/damper_steel"
+  },
+  "active=true,facing=north,piped=false": {
    "model": "bathhouse:block/damper_open"
   },
-  "active=false,facing=east": {
+  "active=true,facing=north,piped=true": {
+   "model": "bathhouse:block/damper_steel_open"
+  },
+  "active=false,facing=east,piped=false": {
    "model": "bathhouse:block/damper",
    "y": 90
   },
-  "active=true,facing=east": {
+  "active=false,facing=east,piped=true": {
+   "model": "bathhouse:block/damper_steel",
+   "y": 90
+  },
+  "active=true,facing=east,piped=false": {
    "model": "bathhouse:block/damper_open",
    "y": 90
   },
-  "active=false,facing=south": {
+  "active=true,facing=east,piped=true": {
+   "model": "bathhouse:block/damper_steel_open",
+   "y": 90
+  },
+  "active=false,facing=south,piped=false": {
    "model": "bathhouse:block/damper",
    "y": 180
   },
-  "active=true,facing=south": {
+  "active=false,facing=south,piped=true": {
+   "model": "bathhouse:block/damper_steel",
+   "y": 180
+  },
+  "active=true,facing=south,piped=false": {
    "model": "bathhouse:block/damper_open",
    "y": 180
   },
-  "active=false,facing=west": {
+  "active=true,facing=south,piped=true": {
+   "model": "bathhouse:block/damper_steel_open",
+   "y": 180
+  },
+  "active=false,facing=west,piped=false": {
    "model": "bathhouse:block/damper",
    "y": 270
   },
-  "active=true,facing=west": {
+  "active=false,facing=west,piped=true": {
+   "model": "bathhouse:block/damper_steel",
+   "y": 270
+  },
+  "active=true,facing=west,piped=false": {
    "model": "bathhouse:block/damper_open",
+   "y": 270
+  },
+  "active=true,facing=west,piped=true": {
+   "model": "bathhouse:block/damper_steel_open",
    "y": 270
   }
  }

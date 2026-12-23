@@ -81,9 +81,9 @@ public class BathGameTests {
         StoveStructure.Assembly asm = StoveStructure.assemble(helper.getLevel(), core);
         expect(helper, asm.ashPit() != null, "ash pit under the firebox");
         expect(helper, asm.chamber() == ChamberType.CLOSED, "closed heater on top, got " + asm.chamber());
-        expect(helper, asm.chimney() && asm.flue().size() == 3, "flue of damper, tank and chimney: " + asm.flue());
-        expect(helper, asm.damper() != null && !asm.damperOpen(), "the damper is closed");
-        expect(helper, asm.tanks().size() == 1, "one water tank");
+        expect(helper, asm.chimney(null) && asm.flue().blocks().size() == 3, "flue of damper, tank and chimney: " + asm.flue().blocks());
+        expect(helper, asm.flue().damper() != null && !asm.flue().damperOpen(), "the damper is closed");
+        expect(helper, asm.flue().tanks().size() == 1, "one water tank");
         expect(helper, asm.tunnel() != null, "fuel tunnel in front of the door");
         expect(helper, asm.cladding() == 2, "two cladding blocks, got " + asm.cladding());
 

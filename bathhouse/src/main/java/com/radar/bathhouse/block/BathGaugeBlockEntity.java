@@ -69,6 +69,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private double temperature = Double.NaN;
     private double vapour = Double.NaN;
     private double smoke;
+    private double monoxide;
 
     @Nullable
     private RoomScan scan;
@@ -142,7 +143,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         for (BlockPos pos : sourcePositions()) {
             HeatSource source = source(pos);
             if (source != null) {
-                SourceInfo info = source.info();
+                SourceInfo info = source.info(scan);
                 sources.add(info);
                 smoky |= info.smoky();
             }
@@ -183,6 +184,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
                 temperature = main.temperature;
                 vapour = main.vapour;
                 smoke = main.smoke;
+                monoxide = main.monoxide;
             }
             return;
         }
@@ -209,6 +211,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
 
         double steam = 0.0;
         double smokeIn = 0.0;
+        double monoxideIn = 0.0;
         double warmed = temperature - Math.min(1.0, conductance * dt / capacity) * (temperature - outside);
         for (BlockPos pos : sourcePositions()) {
             HeatSource source = source(pos);
@@ -216,11 +219,12 @@ public class BathGaugeBlockEntity extends BlockEntity {
                 continue;
             }
             RoomLink link = source.link();
-            link.accept(worldPosition, temperature, !leaky, level.getGameTime());
+            link.accept(worldPosition, scan, temperature, !leaky, level.getGameTime());
             if (link.serves(worldPosition)) {
                 warmed += link.collect((source.holds() - warmed) * capacity) / capacity;
                 steam += link.vapour();
                 smokeIn += link.smoke();
+                monoxideIn += link.monoxide();
                 airExchange += source.drying();
                 link.clear();
             }
@@ -229,8 +233,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
         temperature = warmed;
         vapour += steam / volume - Math.min(1.0, airExchange * dt) * (vapour - outsideVapour);
         vapour = Mth.clamp(vapour, 0.0, Climate.saturation(temperature)); // the rest condenses on the walls
-        smoke += smokeIn * Climate.REFERENCE_VOLUME / volume - Math.min(1.0, smokeExchange * dt) * smoke;
-        smoke = Mth.clamp(smoke, 0.0, 100.0);
+        double aired = Math.min(1.0, smokeExchange * dt);
+        smoke = Mth.clamp(smoke + smokeIn * Climate.REFERENCE_VOLUME / volume - aired * smoke, 0.0, 100.0);
+        monoxide = Mth.clamp(monoxide + monoxideIn * Climate.REFERENCE_VOLUME / volume - aired * monoxide, 0.0, 100.0);
     }
 
     public void reassess() {
@@ -398,7 +403,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         for (BlockPos pos : sourcePositions()) {
             HeatSource source = source(pos);
             if (source != null) {
-                player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(source)));
+                player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(source, scan)));
             }
         }
 
@@ -457,8 +462,8 @@ public class BathGaugeBlockEntity extends BlockEntity {
         }
     }
 
-    private static Component describe(HeatSource source) {
-        SourceInfo info = source.info();
+    private static Component describe(HeatSource source, @Nullable RoomScan room) {
+        SourceInfo info = source.info(room);
         if (info.kind() != SourceInfo.Kind.STOVE || info.firebox() == null) {
             String key = info.kind() == SourceInfo.Kind.STEAM_GENERATOR ? "block.bathhouse.steam_generator" : "block.bathhouse.warm_lounger";
             MutableComponent line = Component.translatable(key).withStyle(ChatFormatting.GOLD);
@@ -534,6 +539,15 @@ public class BathGaugeBlockEntity extends BlockEntity {
         return smoke;
     }
 
+    /** Carbon monoxide, percent of a deadly dose. */
+    public double monoxide() {
+        return monoxide;
+    }
+
+    public void setMonoxide(double monoxide) {
+        this.monoxide = monoxide;
+    }
+
     /** Sets the room climate directly (relative humidity in percent). */
     public void setClimate(double temperature, double humidity, double smoke) {
         this.temperature = temperature;
@@ -571,6 +585,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
             tag.putDouble("Vapour", vapour);
         }
         tag.putDouble("Smoke", smoke);
+        tag.putDouble("Monoxide", monoxide);
     }
 
     @Override
@@ -579,6 +594,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         temperature = load(tag, "Temperature", -50.0, 500.0, Double.NaN);
         vapour = load(tag, "Vapour", 0.0, 5000.0, Double.NaN);
         smoke = load(tag, "Smoke", 0.0, 100.0, 0.0);
+        monoxide = load(tag, "Monoxide", 0.0, 100.0, 0.0);
     }
 
     private static double load(CompoundTag tag, String key, double min, double max, double otherwise) {

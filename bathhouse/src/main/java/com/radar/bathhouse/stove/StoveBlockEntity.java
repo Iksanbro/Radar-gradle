@@ -4,6 +4,7 @@ import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
+import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.session.BathSessionTracker;
@@ -46,6 +47,12 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     /** Draft without an ash pit (or with a full one) — and with the damper shut while burning. */
     public static final double POOR_DRAFT = 0.6;
     public static final double SMOKE_RATE = 2.0;
+    /** Carbon monoxide of a fire whose smoke stays in the room; with the damper shut the fire chokes and gives more. */
+    public static final double MONOXIDE_RATE = 1.2;
+    private static final double CHOKED_MONOXIDE = 1.5;
+    /** Heat lost on the way to a heater that stands away from the firebox, for every block of pipe. */
+    private static final double PIPE_LOSS = 0.04;
+    private static final double MAX_PIPE_LOSS = 0.5;
     /** Core cooling per gram of water thrown on the stones, kJ. */
     public static final double LATENT_HEAT = 0.6;
     /** A boiler steams the harder the hotter the stove is: grams per second for every degree above boiling. */
@@ -135,10 +142,22 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         StoveStructure.Assembly asm = assembly();
         StovePartBlockEntity ashPit = part(asm.ashPit());
         double draft = ashPit != null && !ashPit.ashFull() ? 1.0 : POOR_DRAFT;
-        if (burning() && asm.damper() != null && !asm.damperOpen()) {
+        Flue.Opening exit = asm.flue().exit(room());
+        if (burning() && (exit == null ? !asm.flue().damperOpen() : !exit.open())) {
             draft *= 0.5;
         }
-        return draft;
+        return exit == null ? draft : draft * exit.pull();
+    }
+
+    /** The room the stove heats, or null. */
+    @Nullable
+    private RoomScan room() {
+        return isLinked() ? link.room() : null;
+    }
+
+    /** The part of the heat that gets to a heater standing away from the firebox; 1 for an ordinary stove. */
+    private double share() {
+        return 1.0 - Math.min(MAX_PIPE_LOSS, PIPE_LOSS * assembly().pipe());
     }
 
     public double mass() {
@@ -178,12 +197,14 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             power = 0.0;
         }
 
+        Flue.Opening exit = asm.flue().exit(room());
+        boolean draws = exit != null && exit.open();
         double toRoom = transfer() * (core - environment);
-        double flueLoss = !burning && type.burnsFuel() && asm.chimney() && asm.damperOpen() ? 0.02 * (core - outside) : 0.0;
+        double flueLoss = !burning && type.burnsFuel() && draws ? 0.02 * (core - outside) : 0.0;
         double steam = asm.chamber() == ChamberType.BOILER ? boil(part(asm.chamberPos()), dt) : 0.0;
         core += ((power - toRoom - flueLoss) * dt - steam * BOILER_LATENT_HEAT) / mass();
 
-        for (BlockPos tankPos : asm.tanks()) {
+        for (BlockPos tankPos : asm.flue().tanks()) {
             StovePartBlockEntity tank = part(tankPos);
             if (tank != null) {
                 tank.heatWater(burning && core > 150.0, outside, dt);
@@ -191,9 +212,9 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
 
         if (linked) {
-            boolean backdraft = burning && asm.damper() != null && !asm.damperOpen();
-            boolean smoky = burning && (!asm.chimney() || backdraft);
-            link.give(toRoom * dt, steam, smoky ? SMOKE_RATE * (draft < 1.0 ? 1.5 : 1.0) * dt : 0.0);
+            double fumes = burning && !draws ? (draft < 1.0 ? 1.5 : 1.0) * dt : 0.0;
+            boolean choked = !asm.flue().damperOpen();
+            link.give(toRoom * share() * dt, steam, SMOKE_RATE * fumes, MONOXIDE_RATE * (choked ? CHOKED_MONOXIDE : 1.0) * fumes);
         } else {
             link.clear();
         }
@@ -222,7 +243,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             hottest = Math.max(roomTemperature + (power - BOILER_MAX_STEAM * BOILER_LATENT_HEAT) / transfer,
                     (power + transfer * roomTemperature + perDegree * BOILING) / (transfer + perDegree));
         }
-        return transfer * (Math.min(hottest, firebox().maxCore()) - roomTemperature);
+        return share() * transfer * (Math.min(hottest, firebox().maxCore()) - roomTemperature);
     }
 
     /** Turns boiler water into steam; returns grams. */
@@ -273,26 +294,29 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
     }
 
-    /** Gives the parts the look of the firebox. */
+    /** Gives the parts the look of the firebox, and lets those in the flue fit in with it. */
     private static void dress(Level level, StoveStructure.Assembly asm) {
         StoveLook look = StoveLook.of(asm.firebox());
         for (BlockPos pos : new BlockPos[]{asm.ashPit(), asm.chamberPos(), asm.tunnel()}) {
-            BlockState part = pos == null ? null : level.getBlockState(pos);
-            if (part != null && part.getBlock() instanceof StovePartBlock) {
-                level.setBlock(pos, part.setValue(StovePartBlock.LOOK, look), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (pos != null) {
+                StovePartBlock.dress(level, pos, look);
             }
+        }
+        if (asm.flue().damper() != null) {
+            StovePartBlock.dress(level, asm.flue().damper(), null);
         }
     }
 
     @Override
-    public SourceInfo info() {
+    public SourceInfo info(@Nullable RoomScan room) {
         StoveStructure.Assembly asm = assembly();
+        Flue.Opening exit = asm.flue().exit(room);
         StovePartBlockEntity chamber = part(asm.chamberPos());
         int stones = chamber == null ? 0 : chamber.stoneCount();
         double quality = chamber == null ? 0.0 : chamber.stoneQuality();
-        return new SourceInfo(SourceInfo.Kind.STOVE, firebox(), asm.chamber(), asm.ashPit() != null, asm.chimney(),
-                asm.cladding(), stones, asm.chamber().stoneCapacity(), quality, running,
-                firebox().burnsFuel() && !asm.chimney());
+        return new SourceInfo(SourceInfo.Kind.STOVE, firebox(), asm.chamber(), asm.ashPit() != null, asm.flue().way(room),
+                exit == null ? 1.0 : exit.pull(), asm.cladding(), stones, asm.chamber().stoneCapacity(), quality, running,
+                firebox().burnsFuel() && exit == null);
     }
 
     // ------------------------------------------------------------------------------------------- interaction
@@ -307,8 +331,8 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             player.displayClientMessage(Component.translatable("bathhouse.appliance.fuel_full").withStyle(ChatFormatting.YELLOW), true);
             return;
         }
-        if (!viaTunnel && isLinked()) {
-            link.give(0.0, 0.0, 1.5);
+        if (!viaTunnel && isLinked() && !assembly().apart()) {
+            link.give(0.0, 0.0, 1.5, 0.0);
         }
         level.playSound(null, worldPosition, wasCold ? SoundEvents.FIRECHARGE_USE : SoundEvents.WOOD_PLACE, SoundSource.BLOCKS,
                 0.7F, 0.9F + level.random.nextFloat() * 0.2F);
@@ -324,7 +348,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     public double stoneTemperature() {
         double environment = isLinked() ? link.roomTemperature() : level == null ? 15.0 : ambient.temperature(level, worldPosition);
         double c = Double.isNaN(core) ? environment : core;
-        return environment + assembly().chamber().stoneHeat() * (c - environment);
+        return environment + assembly().chamber().stoneHeat() * share() * (c - environment);
     }
 
     /**
@@ -356,7 +380,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         double steam = grams * efficiency;
         core -= steam * LATENT_HEAT * (hot ? 0.6 : 1.0) / mass();
         if (isLinked()) {
-            link.give(0.0, steam, 0.0);
+            link.give(0.0, steam, 0.0, 0.0);
         }
         if (player instanceof ServerPlayer serverPlayer) {
             BathSessionTracker.recordThrow(serverPlayer, efficiency >= 0.95);
@@ -396,10 +420,18 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
                     : Component.translatable("bathhouse.stove.ash", ashPit.ash(), StovePartBlockEntity.MAX_ASH)
                     .withStyle(ashPit.ashFull() ? ChatFormatting.RED : ChatFormatting.GRAY));
             sep(line);
-            line.append(asm.chimney()
-                    ? Component.translatable("bathhouse.stove.chimney").withStyle(ChatFormatting.GRAY)
-                    : Component.translatable("bathhouse.stove.no_chimney").withStyle(ChatFormatting.DARK_GRAY));
-            if (asm.damper() != null && !asm.damperOpen()) {
+            Flue.Way way = asm.flue().way(room());
+            line.append(Component.translatable(way.translationKey()).withStyle(switch (way) {
+                case OUT -> ChatFormatting.GRAY;
+                case NONE -> ChatFormatting.DARK_GRAY;
+                case INSIDE, BLOCKED -> ChatFormatting.RED;
+            }));
+            Flue.Opening exit = asm.flue().exit(room());
+            if (exit != null && exit.pull() < 1.0) {
+                sep(line);
+                line.append(Component.translatable("bathhouse.flue.pull", Math.round(exit.pull() * 100)).withStyle(ChatFormatting.YELLOW));
+            }
+            if (!asm.flue().damperOpen()) {
                 sep(line);
                 line.append(Component.translatable("bathhouse.stove.damper_closed").withStyle(burning() ? ChatFormatting.RED : ChatFormatting.YELLOW));
             }
@@ -408,6 +440,10 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             line.append(signal > 0
                     ? Component.translatable("bathhouse.appliance.power", Math.round(signal * 100 / 15.0))
                     : Component.translatable("bathhouse.appliance.no_power").withStyle(ChatFormatting.RED));
+        }
+        if (asm.apart()) {
+            sep(line);
+            line.append(Component.translatable("bathhouse.stove.apart", asm.pipe()).withStyle(ChatFormatting.GRAY));
         }
         if (asm.cladding() > 0) {
             sep(line);

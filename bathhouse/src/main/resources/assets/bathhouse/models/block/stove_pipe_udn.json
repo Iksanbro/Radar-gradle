@@ -1,0 +1,802 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/stove_pipe",
+  "stove_pipe_knee": "bathhouse:block/stove_pipe_knee",
+  "stove_pipe": "bathhouse:block/stove_pipe",
+  "stove_pipe_end": "bathhouse:block/stove_pipe_end",
+  "fittings": "bathhouse:block/fittings"
+ },
+ "elements": [
+  {
+   "from": [
+    4.6,
+    4.6,
+    4.6
+   ],
+   "to": [
+    11.4,
+    11.4,
+    11.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "up": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe_knee",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    11,
+    6
+   ],
+   "to": [
+    11,
+    16,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    11,
+    5
+   ],
+   "to": [
+    10,
+    16,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    15,
+    5.5
+   ],
+   "to": [
+    11.5,
+    16,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      7,
+      5
+     ]
+    },
+    "up": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      5.5,
+      11.5,
+      10.5
+     ],
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    5.5,
+    15,
+    4.5
+   ],
+   "to": [
+    10.5,
+    16,
+    11.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      5,
+      7
+     ]
+    },
+    "up": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      4.5,
+      10.5,
+      11.5
+     ],
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    0,
+    6
+   ],
+   "to": [
+    11,
+    5,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    0,
+    5
+   ],
+   "to": [
+    10,
+    5,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    0,
+    5.5
+   ],
+   "to": [
+    11.5,
+    1,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      1,
+      11.5,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      1,
+      11.5,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      1,
+      10.5,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      1,
+      10.5,
+      2
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      5.5,
+      11.5,
+      10.5
+     ],
+     "cullface": "down"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      7,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5.5,
+    0,
+    4.5
+   ],
+   "to": [
+    10.5,
+    1,
+    11.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      1,
+      10.5,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      1,
+      10.5,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      1,
+      11.5,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      1,
+      11.5,
+      2
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      4.5,
+      10.5,
+      11.5
+     ],
+     "cullface": "down"
+    },
+    "up": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      5,
+      7
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    6,
+    0
+   ],
+   "to": [
+    11,
+    10,
+    5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ],
+     "rotation": 90
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    5,
+    0
+   ],
+   "to": [
+    10,
+    11,
+    5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      0,
+      10,
+      5
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe",
+     "uv": [
+      6,
+      11,
+      10,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      0,
+      11,
+      5
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#stove_pipe",
+     "uv": [
+      5,
+      11,
+      11,
+      16
+     ],
+     "rotation": 90
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    5.5,
+    0
+   ],
+   "to": [
+    11.5,
+    10.5,
+    1
+   ],
+   "faces": {
+    "up": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ],
+     "rotation": 90
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      7,
+      5
+     ]
+    },
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      5.5,
+      11.5,
+      10.5
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    5.5,
+    4.5,
+    0
+   ],
+   "to": [
+    10.5,
+    11.5,
+    1
+   ],
+   "faces": {
+    "up": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      0,
+      10.5,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      4.5,
+      0,
+      11.5,
+      1
+     ],
+     "rotation": 90
+    },
+    "south": {
+     "texture": "#fittings",
+     "uv": [
+      0,
+      0,
+      5,
+      7
+     ]
+    },
+    "north": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5.5,
+      4.5,
+      10.5,
+      11.5
+     ],
+     "cullface": "north"
+    }
+   }
+  }
+ ]
+}

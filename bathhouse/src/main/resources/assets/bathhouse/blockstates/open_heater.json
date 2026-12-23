@@ -1,33 +1,63 @@
 {
  "variants": {
-  "active=false,facing=north": {
+  "active=false,facing=north,piped=false": {
    "model": "bathhouse:block/open_heater"
   },
-  "active=true,facing=north": {
+  "active=false,facing=north,piped=true": {
+   "model": "bathhouse:block/open_heater_piped"
+  },
+  "active=true,facing=north,piped=false": {
    "model": "bathhouse:block/open_heater_filled"
   },
-  "active=false,facing=east": {
+  "active=true,facing=north,piped=true": {
+   "model": "bathhouse:block/open_heater_piped_filled"
+  },
+  "active=false,facing=east,piped=false": {
    "model": "bathhouse:block/open_heater",
    "y": 90
   },
-  "active=true,facing=east": {
+  "active=false,facing=east,piped=true": {
+   "model": "bathhouse:block/open_heater_piped",
+   "y": 90
+  },
+  "active=true,facing=east,piped=false": {
    "model": "bathhouse:block/open_heater_filled",
    "y": 90
   },
-  "active=false,facing=south": {
+  "active=true,facing=east,piped=true": {
+   "model": "bathhouse:block/open_heater_piped_filled",
+   "y": 90
+  },
+  "active=false,facing=south,piped=false": {
    "model": "bathhouse:block/open_heater",
    "y": 180
   },
-  "active=true,facing=south": {
+  "active=false,facing=south,piped=true": {
+   "model": "bathhouse:block/open_heater_piped",
+   "y": 180
+  },
+  "active=true,facing=south,piped=false": {
    "model": "bathhouse:block/open_heater_filled",
    "y": 180
   },
-  "active=false,facing=west": {
+  "active=true,facing=south,piped=true": {
+   "model": "bathhouse:block/open_heater_piped_filled",
+   "y": 180
+  },
+  "active=false,facing=west,piped=false": {
    "model": "bathhouse:block/open_heater",
    "y": 270
   },
-  "active=true,facing=west": {
+  "active=false,facing=west,piped=true": {
+   "model": "bathhouse:block/open_heater_piped",
+   "y": 270
+  },
+  "active=true,facing=west,piped=false": {
    "model": "bathhouse:block/open_heater_filled",
+   "y": 270
+  },
+  "active=true,facing=west,piped=true": {
+   "model": "bathhouse:block/open_heater_piped_filled",
    "y": 270
   }
  }

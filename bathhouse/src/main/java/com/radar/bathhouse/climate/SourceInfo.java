@@ -2,6 +2,7 @@ package com.radar.bathhouse.climate;
 
 import com.radar.bathhouse.stove.ChamberType;
 import com.radar.bathhouse.stove.FireboxType;
+import com.radar.bathhouse.stove.Flue;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -9,17 +10,23 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param firebox       the stove's firebox, null for single-block appliances
  * @param chamber       what sits on the firebox (stones, boiler) — {@link ChamberType#NONE} otherwise
+ * @param flue          where its smoke goes
+ * @param pull          how well the flue draws: 1, or less if it runs sideways farther than up
  * @param stoneQuality  average quality of the stones, 1 (poor) .. 3 (excellent); 0 without stones
- * @param smoky         burns wood without its own chimney: smoke goes into the room
+ * @param smoky         burns wood without a flue that leads outside: smoke goes into the room
  */
-public record SourceInfo(Kind kind, @Nullable FireboxType firebox, ChamberType chamber, boolean ashPit, boolean chimney,
+public record SourceInfo(Kind kind, @Nullable FireboxType firebox, ChamberType chamber, boolean ashPit, Flue.Way flue, double pull,
                          int cladding, int stones, int stoneCapacity, double stoneQuality, boolean running, boolean smoky) {
     public enum Kind {
         STOVE, STEAM_GENERATOR, WARM_LOUNGER
     }
 
     public static SourceInfo appliance(Kind kind, boolean running) {
-        return new SourceInfo(kind, null, ChamberType.NONE, false, false, 0, 0, 0, 0, running, false);
+        return new SourceInfo(kind, null, ChamberType.NONE, false, Flue.Way.NONE, 1.0, 0, 0, 0, 0, running, false);
+    }
+
+    public boolean chimney() {
+        return flue == Flue.Way.OUT;
     }
 
     public boolean woodFired() {

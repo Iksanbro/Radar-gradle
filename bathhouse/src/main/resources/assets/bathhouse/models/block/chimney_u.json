@@ -53,6 +53,16 @@
       12,
       16
      ]
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "down"
     }
    }
   },

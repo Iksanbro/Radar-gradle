@@ -1,0 +1,198 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/chimney",
+  "chimney": "bathhouse:block/chimney",
+  "chimney_top": "bathhouse:block/chimney_top"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    0,
+    4
+   ],
+   "to": [
+    12,
+    12,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      4,
+      12,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      4,
+      12,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      4,
+      12,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#chimney",
+     "uv": [
+      4,
+      4,
+      12,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    12,
+    3
+   ],
+   "to": [
+    13,
+    15,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "south": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "east": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "west": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "up": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ]
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    15,
+    4
+   ],
+   "to": [
+    12,
+    16,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "up"
+    }
+   }
+  }
+ ]
+}

@@ -440,6 +440,31 @@ def flues():
     p.fill((4, 7, 11, 8), SOOT, 2).bevel((3, 6, 12, 9), -0.8, 0.8)
     out.save(p, 'block/damper_band')
 
+    # a flue lying on its side: two courses of bricks along it (rows 4 to 11)
+    p = bricks(Paint(BRICK), FULL, BRICK, MORTAR, 176, h=4, w=8, first=1)
+    p.hline(0, 15, 4, 0.6).hline(0, 15, 11, -0.8)
+    out.save(p, 'block/chimney_run')
+
+    # stove pipe: rolled sheet steel, the pipe runs up the middle six columns; its light side is the left one
+    p = Paint(INOX, 4.0).clouds(FULL, 0.7, 1.6, 6, 177).clouds(FULL, 0.4, 3, 2, 178)
+    for x, d in zip(range(4, 12), (-1.8, -0.6, 1.2, 2.2, 0.8, -0.6, -1.6, -2.4)):
+        p.vline(x, 0, 15, d)
+    p.vline(9, 0, 15, -0.7)  # the seam
+    out.save(p, 'block/stove_pipe')
+
+    # its fittings: clamps (row 0 lit, row 1 in the shade, rows 3 to 12 seen from the end), the open mouth, the knee
+    p = Paint(INOX, 4.0)
+    for x, d in zip(range(4, 12), (-0.8, 0.6, 2.0, 2.8, 1.6, 0.4, -0.6, -1.4)):
+        p.put(x, 0, INOX, 5.0 + d).put(x, 1, INOX, 2.6 + d * 0.8)
+    p.fill((3, 3, 12, 12), INOX, 4.6).bevel((3, 3, 12, 12), 1.4, -1.8)
+    p.fill((5, 5, 10, 10), SOOT, 2.4).bevel((5, 5, 10, 10), -1.4, 1.2).push((6, 6, 9, 9), -1.2)
+    out.save(p, 'block/stove_pipe_end')
+    p = Paint(INOX, 4.2).clouds(FULL, 0.45, 5, 2, 179).light((4, 4, 11, 11), 1.1).bevel((4, 4, 11, 11), 1.5, -1.7)
+    out.save(p, 'block/stove_pipe_knee')
+    p = Paint(INOX, 4.4).clouds(FULL, 0.8, 4, 3, 180).light(FULL, 0.8)  # the rain cap
+    p.bevel((3, 3, 12, 12), 1.5, -1.7).bevel((5, 5, 10, 10), 1.2, -1.3).hline(3, 12, 1, 1.2).hline(3, 12, 2, -1.4)
+    out.save(p, 'block/stove_pipe_cap')
+
 
 def fuel_tunnels():
     for look in LOOKS:

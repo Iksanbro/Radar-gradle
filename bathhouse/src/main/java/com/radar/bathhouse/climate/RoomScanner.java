@@ -2,10 +2,11 @@ package com.radar.bathhouse.climate;
 
 import com.radar.bathhouse.block.ApplianceBlock;
 import com.radar.bathhouse.block.BathGaugeBlock;
-import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.SmokeVentBlock;
 import com.radar.bathhouse.stove.FireboxBlock;
+import com.radar.bathhouse.stove.Flue;
 import com.radar.bathhouse.stove.StovePartBlock;
+import com.radar.bathhouse.stove.StovePartType;
 import com.radar.bathhouse.stove.StoveStructure;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -42,9 +43,9 @@ public final class RoomScanner {
         int marble = 0;
         List<BlockPos> sources = new ArrayList<>(2);
         List<BlockPos> stoveParts = new ArrayList<>(8);
+        List<BlockPos> flueBlocks = new ArrayList<>(8);
         List<BlockPos> openVents = new ArrayList<>(0);
         List<BlockPos> closedVents = new ArrayList<>(2);
-        List<BlockPos> draftFlues = new ArrayList<>(0);
         long mainGauge = start.asLong();
 
         interior.add(start.asLong());
@@ -96,20 +97,20 @@ public final class RoomScanner {
                 Block block = state.getBlock();
                 if (block instanceof ApplianceBlock) {
                     remember(sources, next);
-                } else if (block instanceof FireboxBlock || block instanceof StovePartBlock || block instanceof ChimneyBlock) {
+                } else if (Flue.isFlue(state)) {
+                    remember(flueBlocks, next); // it may only be passing through on its way from another room
+                } else if (block instanceof FireboxBlock || block instanceof StovePartBlock) {
                     if (stoveParts.contains(next)) {
                         continue; // seen from another side
                     }
                     BlockPos core = StoveStructure.findCore(level, next);
-                    if (core != null) {
-                        remember(sources, core);
-                        stoveParts.add(next.immutable());
-                    } else if (block instanceof ChimneyBlock) {
-                        // A flue opening in the ceiling or wall: the smoke of a chimney-less stove goes through the room into it.
-                        draftFlues.add(next.immutable());
-                        stoveParts.add(next.immutable());
-                    } else {
+                    if (core == null) {
                         faces[WallMaterial.of(state).ordinal()]++; // a stray part is just a wall
+                        continue;
+                    }
+                    stoveParts.add(next.immutable());
+                    if (!sources.contains(core) && heats(level, next, state, core)) {
+                        sources.add(core.immutable());
                     }
                 } else if (block instanceof SmokeVentBlock) {
                     remember(state.getValue(SmokeVentBlock.OPEN) ? openVents : closedVents, next);
@@ -122,9 +123,47 @@ public final class RoomScanner {
             }
         }
 
+        List<BlockPos> draftFlues = new ArrayList<>(0);
+        while (!flueBlocks.isEmpty()) {
+            BlockPos pos = flueBlocks.getLast();
+            Flue flue = Flue.through(level, pos);
+            flueBlocks.removeAll(flue.blocks());
+            flueBlocks.remove(pos);
+            if (flue.cores().isEmpty() && draws(flue, interior)) {
+                draftFlues.add(pos);
+            }
+        }
+
         AABB bounds = new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
         return new RoomScan(true, interior, Arrays.copyOf(cells, size), faces, marble, sources, openVents, closedVents, draftFlues,
                 BlockPos.of(mainGauge), bounds);
+    }
+
+    /** Whether a part gives its stove's heat to the room: of a stove whose heater stands elsewhere, only that heater does. */
+    private static boolean heats(Level level, BlockPos pos, BlockState state, BlockPos core) {
+        StovePartType part = StoveStructure.partType(state);
+        if (part != null && part.slot() == StovePartType.Slot.CHAMBER) {
+            return true;
+        }
+        if (part == StovePartType.ASH_PIT || part == StovePartType.FUEL_TUNNEL) {
+            return false;
+        }
+        StovePartType above = StoveStructure.partType(level.getBlockState(core.above()));
+        return above != null && above.slot() == StovePartType.Slot.CHAMBER || !StoveStructure.assemble(level, core).apart();
+    }
+
+    /** A flue without a stove that opens into the room at one end and outside at the other: the smoke of a stove goes into it. */
+    private static boolean draws(Flue flue, LongOpenHashSet interior) {
+        boolean inlet = false;
+        boolean outlet = false;
+        for (Flue.Opening opening : flue.openings()) {
+            if (opening.clear() && opening.open()) {
+                boolean inside = interior.contains(opening.cell().asLong());
+                inlet |= inside;
+                outlet |= !inside;
+            }
+        }
+        return inlet && outlet;
     }
 
     private static void remember(List<BlockPos> list, BlockPos pos) {

@@ -4,6 +4,7 @@ import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
+import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import net.minecraft.ChatFormatting;
@@ -76,7 +77,7 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
         double toRoom = type.transfer() * (core - environment);
         core += (power - toRoom) * dt / type.mass();
         if (linked) {
-            link.give(toRoom * dt, steam, 0.0);
+            link.give(toRoom * dt, steam, 0.0, 0.0);
         } else {
             link.clear();
         }
@@ -111,7 +112,7 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
     }
 
     @Override
-    public SourceInfo info() {
+    public SourceInfo info(@Nullable RoomScan room) {
         return SourceInfo.appliance(type().kind(), running);
     }
 

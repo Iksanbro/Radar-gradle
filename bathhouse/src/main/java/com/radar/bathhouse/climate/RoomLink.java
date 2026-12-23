@@ -17,16 +17,19 @@ public final class RoomLink {
     private boolean enclosed;
     private long time = Long.MIN_VALUE / 2;
     private double roomTemperature;
+    @Nullable
+    private RoomScan room;
     private double heat;
     private double vapour;
     private double smoke;
+    private double monoxide;
     private double heldBack;
 
     /**
      * A gauge reports for the source. First come, first served — but a closed room takes the source over from a gauge
      * that hangs in the open, such as one left behind by a demolished bath.
      */
-    public void accept(BlockPos gauge, double roomTemperature, boolean enclosed, long gameTime) {
+    public void accept(BlockPos gauge, @Nullable RoomScan room, double roomTemperature, boolean enclosed, long gameTime) {
         if (!gauge.equals(this.gauge)) {
             if (isActive(gameTime) && (this.enclosed || !enclosed)) {
                 return;
@@ -34,6 +37,7 @@ public final class RoomLink {
             this.gauge = gauge.immutable();
         }
         this.enclosed = enclosed;
+        this.room = room;
         this.roomTemperature = roomTemperature;
         this.time = gameTime;
     }
@@ -50,11 +54,18 @@ public final class RoomLink {
         return roomTemperature;
     }
 
-    /** Heat in kJ, vapour in g, smoke in percent of a small room. */
-    public void give(double heat, double vapour, double smoke) {
+    /** The room, as the gauge last saw it. */
+    @Nullable
+    public RoomScan room() {
+        return room;
+    }
+
+    /** Heat in kJ, vapour in g, smoke and carbon monoxide in percent of a small room. */
+    public void give(double heat, double vapour, double smoke, double monoxide) {
         this.heat += heat;
         this.vapour += vapour;
         this.smoke += smoke;
+        this.monoxide += monoxide;
     }
 
     /**
@@ -83,10 +94,15 @@ public final class RoomLink {
         return smoke;
     }
 
+    public double monoxide() {
+        return monoxide;
+    }
+
     /** The gauge has collected the output, or there is no room to give it to. */
     public void clear() {
         heat = 0.0;
         vapour = 0.0;
         smoke = 0.0;
+        monoxide = 0.0;
     }
 }

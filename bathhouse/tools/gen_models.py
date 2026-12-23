@@ -222,7 +222,7 @@ def closed_heaters():
 def open_heater():
     """A mesh basket: the stones lie open, the flue goes up through the middle."""
     mesh, stones = tex('open_heater_mesh'), tex('heater_stones')
-    for filled in (False, True):
+    for filled, piped in ((False, False), (True, False), (False, True), (True, True)):
         m = Model(stones, cutout=True)
         m.box((0, 0, -16), (16, 1, 0), {s: (tex('boiler_plate'), None if s in ('up', 'down') else [0, 0, 16, 1]) for s in ('front', 'back', 'left', 'right', 'up', 'down')})
         for x, z in ((0, -16), (15, -16), (0, -1), (15, -1)):
@@ -241,11 +241,16 @@ def open_heater():
                                     (3, (1.7, 11.5, -10.4), (5.6, 15.4, -6), ('y', 22.5, (3.6, 13, -8))), (1, (5.4, 12, -10.6), (10.6, 16, -5.6), None),
                                     (2, (10.6, 11.5, -10.6), (14.4, 14.8, -6.4), ('y', -22.5, (12.5, 13, -8.5))), (1, (1.8, 11.5, -14.4), (6, 14.4, -10.6), None),
                                     (0, (6.2, 11.5, -14.3), (10, 15, -10.6), None), (2, (10.2, 11.5, -14.4), (14.3, 14.6, -10.8), None)):
-                rock(m, kind, a, b, rot, sides=('front', 'back', 'left', 'right', 'up'))
-        else:
+                if not (piped and a == (5.4, 12, -10.6)):  # the stone in the middle makes way for the pipe
+                    rock(m, kind, a, b, rot, sides=('front', 'back', 'left', 'right', 'up'))
+        if piped:
+            pipe_piece(m, 'y', 12 if filled else 1, 16)
+            clamp_ring(m, 'y', 15, 16, True)
+        elif not filled:
             m.box((5, 1, -11), (11, 16, -5), {s: (tex('stove_cast_iron_side'), [5, 0, 11, 15]) for s in ('front', 'back', 'left', 'right')})
-        model('open_heater' + ('_filled' if filled else ''), m)
-    states('open_heater', {'facing': FACINGS, 'active': BOOL}, lambda facing, active: variant('open_heater' + ('_filled' if active == 'true' else ''), FACINGS[facing]))
+        model('open_heater' + ('_piped' if piped else '') + ('_filled' if filled else ''), m)
+    states('open_heater', {'facing': FACINGS, 'active': BOOL, 'piped': BOOL}, lambda facing, active, piped: variant(
+        'open_heater' + ('_piped' if piped == 'true' else '') + ('_filled' if active == 'true' else ''), FACINGS[facing]))
     item('open_heater', 'open_heater_filled')
 
 
@@ -319,38 +324,240 @@ def water_tank():
     item('water_tank')
 
 
-def flue(m, y0=0, y1=16):
-    side = tex('chimney')
-    return m.box((4, y0, -12), (12, y1, -4), {s: (side, [4, 16 - y1, 12, 16 - y0]) for s in ('front', 'back', 'left', 'right')})
+# Flues. Every state is one model: the arms go where the block is joined to something, or out into the open.
+UP, DOWN = 'U', 'D'
+COMPASS = 'NESW'
+
+
+def brick_flue(joints, arms):
+    side, run, top = tex('chimney'), tex('chimney_run'), tex('chimney_top')
+    m = Model(side)
+    lying = [d for d in arms if d in COMPASS]
+    if not lying:
+        crown = UP not in joints
+        y1 = 12 if crown else 16
+        m.box((4, 0, -12), (12, y1, -4), {**{s: (side, [4, 16 - y1, 12, 16]) for s in ('front', 'back', 'left', 'right')}, 'down': (top, None)})
+        if crown:
+            m.box((3, 12, -13), (13, 15, -3), {'front': (top, [3, 0, 13, 3]), 'back': (top, [3, 0, 13, 3]), 'left': (top, [3, 0, 13, 3]), 'right': (top, [3, 0, 13, 3]),
+                                               'up': (top, None), 'down': (top, None)})
+            m.box((4, 15, -12), (12, 16, -4), {'front': (top, [4, 0, 12, 1]), 'back': (top, [4, 0, 12, 1]), 'left': (top, [4, 0, 12, 1]), 'right': (top, [4, 0, 12, 1]), 'up': (top, None)})
+        else:
+            m.box((4, 16, -12), (12, 16, -4), {'up': (top, None)})
+        return m
+    # the middle, without the sides the arms start from
+    lengthwise = 'N' in arms or 'S' in arms
+    faces = {}
+    for face, d in (('front', 'N'), ('back', 'S'), ('left', 'E'), ('right', 'W')):
+        if d not in arms:
+            faces[face] = (run if UP not in arms and DOWN not in arms else side, None)
+    for face, d in (('up', UP), ('down', DOWN)):
+        if d not in arms:
+            faces[face] = (run, [4, 4, 12, 12], 90 if lengthwise else 0)
+    m.box((4, 4, -12), (12, 12, -4), faces)
+    if UP in arms:
+        m.box((4, 12, -12), (12, 16, -4), {**{s: (side, [4, 0, 12, 4]) for s in ('front', 'back', 'left', 'right')}, 'up': (top, None)})
+    if DOWN in arms:
+        m.box((4, 0, -12), (12, 4, -4), {**{s: (side, [4, 12, 12, 16]) for s in ('front', 'back', 'left', 'right')}, 'down': (top, None)})
+    for d in lying:
+        mouth = d not in joints
+        near = 4 if mouth else 0  # where the wall of the pipe ends, counted from the side of the block
+        if near < 4:
+            brick_arm(m, d, near, 4, 4, run, None)
+        if mouth:
+            brick_arm(m, d, 1, 4, 5, None, top, inner=True)
+            brick_arm(m, d, 0, 1, 4, None, top)
+        else:
+            arm_box(m, d, 0, 0, 4, 4, {'end': (top, [4, 4, 12, 12])})
+    return m
+
+
+def arm_box(m, d, near, far, rx, ry, faces):
+    """A box lying along a horizontal direction d, from near to far counted from that side of the block; rx and ry are half
+    its width and height. faces: 'end' (outwards), 'inner', 'up', 'down' and the two flanks 'flank'."""
+    if d in 'NS':
+        z0, z1 = (-far, -near) if d == 'N' else (-16 + near, -16 + far)
+        a, b = (8 - rx, 8 - ry, z0), (8 + rx, 8 + ry, z1)
+        names = {'end': 'front' if d == 'N' else 'back', 'inner': 'back' if d == 'N' else 'front'}
+        flanks = ('left', 'right')
+    else:
+        x0, x1 = (near, far) if d == 'E' else (16 - far, 16 - near)
+        a, b = (x0, 8 - ry, -8 - rx), (x1, 8 + ry, -8 + rx)
+        names = {'end': 'left' if d == 'E' else 'right', 'inner': 'right' if d == 'E' else 'left'}
+        flanks = ('front', 'back')
+    out = {}
+    for key, f in faces.items():
+        if key == 'flank':
+            for side in flanks:
+                out[side] = f(side, a, b) if callable(f) else f
+        elif key in ('up', 'down'):
+            out[key] = f(key, a, b) if callable(f) else f
+        else:
+            out[names[key]] = f
+    m.box(a, b, out)
+    return m
+
+
+def brick_arm(m, d, near, far, r, texture, plain, inner=False):
+    """Bricks that lie along the arm; or, for the ring around its mouth, a plain strip of the crown."""
+    if texture:
+        def flat(side, a, b):  # the courses follow the arm
+            if d in 'EW':
+                return (texture, None)
+            z0, z1 = -b[2], -a[2]
+            return (texture, [z0, 4, z1, 12] if side == 'up' else [16 - z1, 4, 16 - z0, 12], 90)
+        return arm_box(m, d, near, far, r, r, {'flank': (texture, None), 'up': flat, 'down': flat})
+    w = far - near
+    strip = lambda side, a, b: (plain, [8 - r, 0, 8 + r, w], 0 if side in ('up', 'down') and d in 'NS' else 90)
+    faces = {'flank': strip, 'up': strip, 'down': strip, 'end': (plain, [8 - r, 8 - r, 8 + r, 8 + r])}
+    if inner:
+        faces['inner'] = (plain, [8 - r, 8 - r, 8 + r, 8 + r])
+    return arm_box(m, d, near, far, r, r, faces)
+
+
+PIPE = 3
+
+
+MOUTH, SHEET = tex('stove_pipe_end'), FITTINGS  # what the end of a pipe looks like: open, or a plain ring of steel
+
+
+def pipe_piece(m, axis, lo, hi, texture=None, r=PIPE, row=None, ends=(None, None), notch=1):
+    """A length of pipe along an axis ('y', 'z' or 'x' as the viewer sees them), round as far as pixels allow.
+    row: take the sides from that row of the fittings (clamps); ends: pictures for the lower and the upper end."""
+    pipe, fit = tex('stove_pipe'), tex('stove_pipe_end')
+    texture = texture or pipe
+    for rx, ry in ((r, r - notch), (r - notch, r)):
+        if axis == 'y':
+            a, b = (8 - rx, lo, -8 - ry), (8 + rx, hi, -8 + ry)
+            half = {'front': rx, 'back': rx, 'left': ry, 'right': ry}
+            lower, upper = 'down', 'up'
+        elif axis == 'z':
+            a, b = (8 - rx, 8 - ry, lo), (8 + rx, 8 + ry, hi)
+            half = {'up': rx, 'down': rx, 'left': ry, 'right': ry}
+            lower, upper = 'back', 'front'
+        else:
+            a, b = (lo, 8 - ry, -8 - rx), (hi, 8 + ry, -8 + rx)
+            half = {'up': rx, 'down': rx, 'front': ry, 'back': ry}
+            lower, upper = 'left', 'right'
+        faces = {}
+        for side, h in half.items():
+            if row is not None:
+                uv = [8 - h, row, 8 + h, row + 1]
+                faces[side] = (fit, uv, 0 if axis == 'y' or (axis == 'z' and side in ('up', 'down')) else 90)
+            elif axis == 'y':
+                faces[side] = (texture, [8 - h, 16 - hi, 8 + h, 16 - lo])
+            elif axis == 'z':
+                z0, z1 = -hi, -lo  # as the block counts them
+                faces[side] = {'up': (texture, [8 - h, z0, 8 + h, z1]), 'down': (texture, [8 - h, 16 - z1, 8 + h, 16 - z0]),
+                               'left': (texture, [8 - h, z0, 8 + h, z1], 90), 'right': (texture, [8 - h, 16 - z1, 8 + h, 16 - z0], 90)}[side]
+            else:
+                x0, x1 = 16 - hi, 16 - lo
+                faces[side] = {'up': (texture, [8 - h, x0, 8 + h, x1], 90), 'down': (texture, [8 - h, x0, 8 + h, x1], 90),
+                               'front': (texture, [8 - h, x0, 8 + h, x1], 90), 'back': (texture, [8 - h, 16 - x1, 8 + h, 16 - x0], 90)}[side]
+        for side, picture in ((lower, ends[0]), (upper, ends[1])):
+            if picture == SHEET:
+                faces[side] = (picture, [0, 0, 2 * rx, 2 * ry])
+            elif picture:
+                faces[side] = (picture, [8 - rx, 8 - ry, 8 + rx, 8 + ry])
+        m.box(a, b, faces)
+    return m
+
+
+def clamp_ring(m, axis, lo, hi, lit, r=PIPE + 0.5):
+    """A clamp around the pipe. Where it closes the block, the pipe ends there: the hole shows."""
+    edges = {'y': (0, 16), 'z': (-16, 0), 'x': (0, 16)}[axis]
+    return pipe_piece(m, axis, lo, hi, r=r, row=0 if lit else 1, ends=(MOUTH if lo == edges[0] else SHEET, MOUTH if hi == edges[1] else SHEET))
+
+
+def steel_flue(joints, arms):
+    knee, cap = tex('stove_pipe_knee'), tex('stove_pipe_cap')
+    m = Model(tex('stove_pipe'))
+    lying = [d for d in arms if d in COMPASS]
+    if not lying:
+        capped = UP not in joints
+        top = 11 if capped else 16
+        pipe_piece(m, 'y', 0, top, ends=(None, MOUTH if capped else None))
+        clamp_ring(m, 'y', 0, 1, False)
+        if not capped:
+            clamp_ring(m, 'y', 15, 16, True)
+        else:
+            for x, z in ((5.2, -10.8), (10, -10.8), (5.2, -6), (10, -6)):
+                m.swatch((x, 11, z), (x + 0.8, 13.5, z + 0.8), FITTINGS, *IRON, sides=('front', 'back', 'left', 'right'))
+            m.box((3, 13, -13), (13, 14, -3), {**{s: (cap, [3, 1, 13, 2]) for s in ('front', 'back', 'left', 'right')}, 'up': (cap, [3, 3, 13, 13]), 'down': (cap, [3, 3, 13, 13])})
+            m.box((5, 14, -11), (11, 15, -5), {**{s: (cap, [5, 1, 11, 2]) for s in ('front', 'back', 'left', 'right')}, 'up': (cap, [5, 5, 11, 11])})
+        return m
+    straight = set(arms) in ({'N', 'S'}, {'E', 'W'})
+    if straight:
+        axis = 'z' if 'N' in arms else 'x'
+        lo, hi = (-16, 0) if axis == 'z' else (0, 16)
+        pipe_piece(m, axis, lo, hi)
+        clamp_ring(m, axis, lo, lo + 1, True)
+        clamp_ring(m, axis, hi - 1, hi, True)
+        return m
+    k = PIPE + 0.4
+    m.box((8 - k, 8 - k, -8 - k), (8 + k, 8 + k, -8 + k), {f: (knee, [4, 4, 12, 12]) for f in ('front', 'back', 'left', 'right', 'up', 'down')})
+    for d in arms:
+        axis, lo, hi, out = {'U': ('y', 11, 16, 1), 'D': ('y', 0, 5, 0), 'N': ('z', -5, 0, 1), 'S': ('z', -16, -11, 0), 'E': ('x', 0, 5, 0), 'W': ('x', 11, 16, 1)}[d]
+        pipe_piece(m, axis, lo, hi)
+        clamp_ring(m, axis, *((hi - 1, hi) if out else (lo, lo + 1)), d != 'D')
+    return m
+
+
+def flue_states(name, build, collar):
+    """All ways a flue block can be joined; those that only differ by a turn share a model."""
+    written = {}
+
+    def pick(built_in, top, down, north, east, south, west):
+        if built_in == 'true':
+            return variant(collar)
+        joints = (UP if top == 'false' else '') + (DOWN if down == 'true' else '')
+        around = ''.join(c for c, v in zip(COMPASS, (north, east, south, west)) if v == 'true')
+        # turn it until it is written the shortest way
+        turns = [(''.join(c for c in COMPASS if COMPASS[(COMPASS.index(c) + k) % 4] in around), k) for k in range(4)]
+        around, k = min(turns, key=lambda t: ([COMPASS.index(c) for c in t[0]], t[1]))
+        joints += around
+        arms = joints or UP + DOWN
+        if len(joints) == 1:
+            arms += {'U': 'D', 'D': 'U', 'N': 'S', 'S': 'N', 'E': 'W', 'W': 'E'}[joints]
+        key = name + '_' + (joints.lower() or 'alone')
+        if key not in written:
+            written[key] = build(joints, arms)
+            model(key, written[key])
+        return variant(key, k * 90)
+    states(name, {'built_in': BOOL, 'top': BOOL, 'down': BOOL, 'north': BOOL, 'east': BOOL, 'south': BOOL, 'west': BOOL}, pick)
 
 
 def flues():
     top = tex('chimney_top')
-    m = flue(Model(tex('chimney')))
-    m.box((4, 16, -12), (12, 16, -4), {'up': (top, None)})
-    model('chimney', m)
-
-    m = flue(Model(tex('chimney')), 0, 12)  # the last block of a flue: a crown of bricks
-    m.box((3, 12, -13), (13, 15, -3), {'front': (top, [3, 0, 13, 3]), 'back': (top, [3, 0, 13, 3]), 'left': (top, [3, 0, 13, 3]), 'right': (top, [3, 0, 13, 3]),
-                                       'up': (top, None), 'down': (top, None)})
-    m.box((4, 15, -12), (12, 16, -4), {'front': (top, [4, 0, 12, 1]), 'back': (top, [4, 0, 12, 1]), 'left': (top, [4, 0, 12, 1]), 'right': (top, [4, 0, 12, 1]), 'up': (top, None)})
-    model('chimney_crown', m)
-
-    collar = tex('chimney_collar')
-    model('chimney_collar', {'parent': 'minecraft:block/cube_all', 'textures': {'all': collar}})
-    states('chimney', {'built_in': BOOL, 'top': BOOL}, lambda built_in, top: variant('chimney_collar' if built_in == 'true' else 'chimney_crown' if top == 'true' else 'chimney'))
-    item('chimney', 'chimney_crown')
+    model('chimney_collar', {'parent': 'minecraft:block/cube_all', 'textures': {'all': tex('chimney_collar')}})
+    flue_states('chimney', brick_flue, 'chimney_collar')
+    item('chimney', 'chimney_alone')
+    flue_states('stove_pipe', steel_flue, 'chimney_collar')
+    item('stove_pipe', 'stove_pipe_ud')
 
     for open_ in (False, True):
-        m = flue(Model(tex('chimney')))
-        m.box((4, 16, -12), (12, 16, -4), {'up': (top, None)})
+        m = Model(tex('chimney'))
+        m.box((4, 0, -12), (12, 16, -4), {**{s: (tex('chimney'), [4, 0, 12, 16]) for s in ('front', 'back', 'left', 'right')}, 'up': (top, None), 'down': (top, None)})
         band = tex('damper_band')
         m.box((3.4, 6, -12.6), (12.6, 10, -3.4), {**{s: (band, [3, 6, 13, 10]) for s in ('front', 'back', 'left', 'right')}, 'up': (band, [3, 0, 13, 10]), 'down': (band, [3, 0, 13, 10])})
         z = 2 if open_ else -2.4  # the slide, and the knob it is pulled by
         m.swatch((5, 7.6, -4), (11, 8.4, z), FITTINGS, *INOX)
         m.swatch((7, 7, z), (9, 9, z + 1.2), FITTINGS, *BRASS)
         model('damper' + ('_open' if open_ else ''), m)
-    states('damper', {'facing': FACINGS, 'active': BOOL}, lambda facing, active: variant('damper' + ('_open' if active == 'true' else ''), FACINGS[facing]))
+
+        m = Model(tex('stove_pipe'))  # in a steel pipe: a flap, and a lever that lies the way the flap does
+        pipe_piece(m, 'y', 0, 16)
+        clamp_ring(m, 'y', 0, 1, False)
+        clamp_ring(m, 'y', 15, 16, True)
+        clamp_ring(m, 'y', 6, 7, False, r=PIPE + 0.6)
+        clamp_ring(m, 'y', 9, 10, True, r=PIPE + 0.6)
+        m.swatch((7, 7, -5), (9, 9, -3), FITTINGS, *IRON)
+        if open_:
+            m.swatch((7.2, 4.5, -3), (8.8, 11.5, -2.2), FITTINGS, *BRASS)
+        else:
+            m.swatch((4.5, 7.2, -3), (11.5, 8.8, -2.2), FITTINGS, *BRASS)
+        model('damper_steel' + ('_open' if open_ else ''), m)
+    states('damper', {'facing': FACINGS, 'active': BOOL, 'piped': BOOL}, lambda facing, active, piped: variant(
+        'damper' + ('_steel' if piped == 'true' else '') + ('_open' if active == 'true' else ''), FACINGS[facing]))
     item('damper', 'damper_open')
 
 

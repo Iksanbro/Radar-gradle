@@ -2,14 +2,14 @@
  "parent": "minecraft:block/block",
  "textures": {
   "particle": "bathhouse:block/chimney",
-  "chimney": "bathhouse:block/chimney",
+  "chimney_run": "bathhouse:block/chimney_run",
   "chimney_top": "bathhouse:block/chimney_top"
  },
  "elements": [
   {
    "from": [
     4,
-    0,
+    4,
     4
    ],
    "to": [
@@ -18,161 +18,111 @@
     12
    ],
    "faces": {
-    "north": {
-     "texture": "#chimney",
-     "uv": [
-      4,
-      4,
-      12,
-      16
-     ]
-    },
-    "south": {
-     "texture": "#chimney",
-     "uv": [
-      4,
-      4,
-      12,
-      16
-     ]
-    },
     "east": {
-     "texture": "#chimney",
+     "texture": "#chimney_run",
      "uv": [
       4,
       4,
       12,
-      16
+      12
      ]
     },
     "west": {
-     "texture": "#chimney",
+     "texture": "#chimney_run",
      "uv": [
       4,
       4,
       12,
-      16
-     ]
-    }
-   }
-  },
-  {
-   "from": [
-    3,
-    12,
-    3
-   ],
-   "to": [
-    13,
-    15,
-    13
-   ],
-   "faces": {
-    "north": {
-     "texture": "#chimney_top",
-     "uv": [
-      3,
-      0,
-      13,
-      3
-     ]
-    },
-    "south": {
-     "texture": "#chimney_top",
-     "uv": [
-      3,
-      0,
-      13,
-      3
-     ]
-    },
-    "east": {
-     "texture": "#chimney_top",
-     "uv": [
-      3,
-      0,
-      13,
-      3
-     ]
-    },
-    "west": {
-     "texture": "#chimney_top",
-     "uv": [
-      3,
-      0,
-      13,
-      3
+      12
      ]
     },
     "up": {
-     "texture": "#chimney_top",
+     "texture": "#chimney_run",
      "uv": [
-      3,
-      3,
-      13,
-      13
-     ]
+      4,
+      4,
+      12,
+      12
+     ],
+     "rotation": 90
     },
     "down": {
-     "texture": "#chimney_top",
+     "texture": "#chimney_run",
      "uv": [
-      3,
-      3,
-      13,
-      13
-     ]
+      4,
+      4,
+      12,
+      12
+     ],
+     "rotation": 90
     }
    }
   },
   {
    "from": [
     4,
-    15,
-    4
+    4,
+    0
    ],
    "to": [
     12,
-    16,
-    12
+    12,
+    4
    ],
    "faces": {
-    "north": {
-     "texture": "#chimney_top",
-     "uv": [
-      4,
-      0,
-      12,
-      1
-     ]
-    },
-    "south": {
-     "texture": "#chimney_top",
-     "uv": [
-      4,
-      0,
-      12,
-      1
-     ]
-    },
     "east": {
-     "texture": "#chimney_top",
+     "texture": "#chimney_run",
      "uv": [
-      4,
-      0,
       12,
-      1
+      4,
+      16,
+      12
      ]
     },
     "west": {
-     "texture": "#chimney_top",
+     "texture": "#chimney_run",
      "uv": [
-      4,
       0,
-      12,
-      1
+      4,
+      4,
+      12
      ]
     },
     "up": {
+     "texture": "#chimney_run",
+     "uv": [
+      0,
+      4,
+      4,
+      12
+     ],
+     "rotation": 90
+    },
+    "down": {
+     "texture": "#chimney_run",
+     "uv": [
+      12,
+      4,
+      16,
+      12
+     ],
+     "rotation": 90
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    4,
+    0
+   ],
+   "to": [
+    12,
+    12,
+    0
+   ],
+   "faces": {
+    "north": {
      "texture": "#chimney_top",
      "uv": [
       4,
@@ -180,7 +130,139 @@
       12,
       12
      ],
-     "cullface": "up"
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    3,
+    12
+   ],
+   "to": [
+    13,
+    13,
+    15
+   ],
+   "faces": {
+    "east": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ],
+     "rotation": 90
+    },
+    "up": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      0,
+      13,
+      3
+     ]
+    },
+    "south": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ]
+    },
+    "north": {
+     "texture": "#chimney_top",
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    4,
+    15
+   ],
+   "to": [
+    12,
+    12,
+    16
+   ],
+   "faces": {
+    "east": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ],
+     "rotation": 90
+    },
+    "west": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ],
+     "rotation": 90
+    },
+    "up": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      0,
+      12,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "south"
     }
    }
   }

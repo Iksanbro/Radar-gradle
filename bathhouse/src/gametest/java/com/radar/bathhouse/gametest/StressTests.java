@@ -555,7 +555,7 @@ public class StressTests {
                 String how = rotation + " " + mirror;
                 expect(helper, found != null, how + ": no firebox");
                 StoveStructure.Assembly asm = StoveStructure.assemble(level, found);
-                expect(helper, asm.tunnel() != null && asm.cladding() == 1 && asm.ashPit() != null && asm.chimney(), how + ": " + asm);
+                expect(helper, asm.tunnel() != null && asm.cladding() == 1 && asm.ashPit() != null && asm.chimney(null), how + ": " + asm);
                 expect(helper, ((StovePartBlockEntity) level.getBlockEntity(asm.chamberPos())).stoneCount() == 5, how + ": keeps its stones");
             }
         }

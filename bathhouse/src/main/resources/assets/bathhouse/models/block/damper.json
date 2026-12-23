@@ -55,21 +55,7 @@
       12,
       16
      ]
-    }
-   }
-  },
-  {
-   "from": [
-    4,
-    16,
-    4
-   ],
-   "to": [
-    12,
-    16,
-    12
-   ],
-   "faces": {
+    },
     "up": {
      "texture": "#chimney_top",
      "uv": [
@@ -79,6 +65,16 @@
       12
      ],
      "cullface": "up"
+    },
+    "down": {
+     "texture": "#chimney_top",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ],
+     "cullface": "down"
     }
    }
   },

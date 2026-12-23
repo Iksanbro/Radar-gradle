@@ -15,6 +15,7 @@ import com.radar.bathhouse.plunge.PlungeWallBlock;
 import com.radar.bathhouse.plunge.SawdustBlock;
 import com.radar.bathhouse.stove.FireboxBlock;
 import com.radar.bathhouse.stove.FireboxType;
+import com.radar.bathhouse.stove.FlueMaterial;
 import com.radar.bathhouse.stove.StovePartBlock;
 import com.radar.bathhouse.stove.StovePartType;
 import net.minecraft.world.level.block.SoundType;
@@ -43,12 +44,8 @@ public final class ModBlocks {
     public static final DeferredBlock<StovePartBlock> FUEL_TUNNEL = part(StovePartType.FUEL_TUNNEL, MapColor.METAL, SoundType.METAL);
     public static final DeferredBlock<StovePartBlock> STOVE_CLADDING = part(StovePartType.CLADDING, MapColor.COLOR_LIGHT_GREEN, SoundType.STONE);
 
-    public static final DeferredBlock<ChimneyBlock> CHIMNEY = BLOCKS.register("chimney",
-            () -> new ChimneyBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_RED)
-                    .strength(2.0F, 6.0F)
-                    .sound(SoundType.STONE)
-                    .requiresCorrectToolForDrops()));
+    public static final DeferredBlock<ChimneyBlock> CHIMNEY = flue(FlueMaterial.BRICK, MapColor.COLOR_RED, SoundType.STONE);
+    public static final DeferredBlock<ChimneyBlock> STOVE_PIPE = flue(FlueMaterial.METAL, MapColor.METAL, SoundType.METAL);
 
     // --- single-block appliances
     public static final DeferredBlock<ApplianceBlock> STEAM_GENERATOR = appliance(ApplianceType.STEAM_GENERATOR, MapColor.SNOW, SoundType.METAL);
@@ -134,6 +131,14 @@ public final class ModBlocks {
         }
         BlockBehaviour.Properties finalProperties = properties;
         return BLOCKS.register(type.getSerializedName(), () -> new StovePartBlock(finalProperties, type));
+    }
+
+    private static DeferredBlock<ChimneyBlock> flue(FlueMaterial material, MapColor color, SoundType sound) {
+        return BLOCKS.register(material.getSerializedName(), () -> new ChimneyBlock(BlockBehaviour.Properties.of()
+                .mapColor(color)
+                .strength(2.0F, 6.0F)
+                .sound(sound)
+                .requiresCorrectToolForDrops(), material));
     }
 
     private static DeferredBlock<ApplianceBlock> appliance(ApplianceType type, MapColor color, SoundType sound) {

@@ -3,7 +3,6 @@ package com.radar.bathhouse.stove;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
@@ -64,6 +63,11 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
 
     public FireboxType type() {
         return type;
+    }
+
+    /** Whether wood is burning in this firebox. */
+    public static boolean smokes(BlockState state) {
+        return state.getBlock() instanceof FireboxBlock block && block.type.burnsFuel() && state.getValue(LIT);
     }
 
     @Override
@@ -182,26 +186,20 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
                     pos.getY() + 0.35 + random.nextDouble() * 0.15, z + front.getStepZ() * 0.42 + front.getStepX() * side, 0, 0.005, 0);
         }
 
-        // No chimney in the stack: smoke pours out of the top of the stove into the room.
-        BlockPos.MutableBlockPos cursor = pos.mutable();
-        StovePartType above = StoveStructure.partType(level.getBlockState(pos.above()));
-        if (above != null && above.slot() == StovePartType.Slot.CHAMBER) {
-            cursor.move(Direction.UP);
-        }
-        for (int i = 0; i < StoveStructure.MAX_FLUE; i++) {
-            BlockState next = level.getBlockState(cursor.above());
-            if (next.getBlock() instanceof ChimneyBlock) {
-                return;
-            }
-            if (!StoveStructure.isFlue(next)) {
-                break;
-            }
-            cursor.move(Direction.UP);
-        }
         if (random.nextInt(2) == 0) {
+            StoveStructure.Assembly asm = StoveStructure.assemble(level, pos);
+            for (Flue.Opening opening : asm.flue().openings()) {
+                if (opening.clear() && opening.open()) {
+                    return; // it comes out there
+                }
+            }
+            // Nowhere to go: the smoke pours out of the top of the stove, and out of the door if a flue is in the way.
+            BlockPos top = asm.chamberPos() != null && !asm.apart() ? asm.chamberPos() : pos;
+            boolean door = !asm.flue().isEmpty() && random.nextInt(3) != 0;
             level.addParticle(random.nextInt(3) == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE,
-                    cursor.getX() + 0.2 + random.nextDouble() * 0.6, cursor.getY() + 1.05, cursor.getZ() + 0.2 + random.nextDouble() * 0.6,
-                    0, 0.04, 0);
+                    door ? x + front.getStepX() * 0.56 : top.getX() + 0.2 + random.nextDouble() * 0.6,
+                    door ? pos.getY() + 0.7 : top.getY() + 1.05,
+                    door ? z + front.getStepZ() * 0.56 : top.getZ() + 0.2 + random.nextDouble() * 0.6, 0, 0.04, 0);
         }
     }
 

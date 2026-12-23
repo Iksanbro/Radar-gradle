@@ -1,7 +1,7 @@
 package com.radar.bathhouse.stove;
 
 import com.radar.bathhouse.block.ChimneyBlock;
-import java.util.ArrayList;
+import com.radar.bathhouse.climate.RoomScan;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,24 +12,37 @@ import org.jetbrains.annotations.Nullable;
 /**
  * A stove is a column built around its firebox (the core):
  * <pre>
- *   chimney / damper / water tank   ← flue, any order, up to 24 blocks
+ *   chimney / pipe / damper / water tank   ← flue, any order, with bends (see {@link Flue})
  *   closed heater | open heater | boiler   ← chamber (optional)
  *   FIREBOX (steel, cast iron, brick or heating element) → fuel tunnel in front of its door (optional)
  *   ash pit                         ← for wood fireboxes
  * </pre>
- * Soapstone cladding may stand beside the firebox and the chamber (up to 8 blocks).
+ * Soapstone cladding may stand beside the firebox and the chamber (up to 8 blocks). A firebox with nothing on it may heat
+ * an open heater that stands somewhere along its flue instead, even in the next room.
  */
 public final class StoveStructure {
-    public static final int MAX_FLUE = 24;
     public static final int MAX_CLADDING = 8;
 
     private StoveStructure() {
     }
 
+    /**
+     * @param chamberPos the chamber: on the firebox, or an open heater on the flue
+     * @param pipe       blocks of flue between the firebox and that heater; 0 for a chamber on the firebox
+     * @param dressed    every part looks the way it should next to its neighbours
+     */
     public record Assembly(BlockPos core, FireboxType firebox, Direction facing, @Nullable BlockPos ashPit,
-                           ChamberType chamber, @Nullable BlockPos chamberPos, List<BlockPos> flue, boolean chimney,
-                           @Nullable BlockPos damper, boolean damperOpen, List<BlockPos> tanks,
+                           ChamberType chamber, @Nullable BlockPos chamberPos, int pipe, Flue flue,
                            @Nullable BlockPos tunnel, int cladding, boolean dressed) {
+        /** Whether the smoke leaves the given room (null: goes out anywhere). */
+        public boolean chimney(@Nullable RoomScan room) {
+            return flue.exit(room) != null;
+        }
+
+        /** The heater stands away from the firebox. */
+        public boolean apart() {
+            return pipe > 0;
+        }
     }
 
     @Nullable
@@ -37,13 +50,15 @@ public final class StoveStructure {
         return state.getBlock() instanceof StovePartBlock part ? part.type() : null;
     }
 
-    public static boolean isFlue(BlockState state) {
-        StovePartType type = partType(state);
-        return state.getBlock() instanceof ChimneyBlock || (type != null && type.slot() == StovePartType.Slot.FLUE);
-    }
-
     public static boolean isFirebox(BlockState state) {
         return state.getBlock() instanceof FireboxBlock;
+    }
+
+    /** Whether the flue of a stove can stand on this block: a firebox, or the chamber on one. */
+    public static boolean isTop(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        StovePartType type = partType(state);
+        return isFirebox(state) || type != null && type.slot() == StovePartType.Slot.CHAMBER && isFirebox(level.getBlockState(pos.below()));
     }
 
     public static StoveLook look(BlockState firebox) {
@@ -67,7 +82,7 @@ public final class StoveStructure {
             return pos;
         }
         if (state.getBlock() instanceof ChimneyBlock) {
-            return coreBelowFlue(level, pos);
+            return coreOnFlue(level, pos);
         }
         StovePartType type = partType(state);
         if (type == null) {
@@ -75,8 +90,9 @@ public final class StoveStructure {
         }
         return switch (type.slot()) {
             case BELOW -> isFirebox(level.getBlockState(pos.above())) ? pos.above() : null;
-            case CHAMBER -> isFirebox(level.getBlockState(pos.below())) ? pos.below() : null;
-            case FLUE -> coreBelowFlue(level, pos);
+            case CHAMBER -> isFirebox(level.getBlockState(pos.below())) ? pos.below()
+                    : type == StovePartType.OPEN_HEATER ? coreOfHeaterOnPipe(level, pos) : null;
+            case FLUE -> coreOnFlue(level, pos);
             case FRONT -> {
                 for (Direction dir : Direction.Plane.HORIZONTAL) {
                     BlockPos neighbour = pos.relative(dir);
@@ -105,22 +121,18 @@ public final class StoveStructure {
     }
 
     @Nullable
-    private static BlockPos coreBelowFlue(BlockGetter level, BlockPos flue) {
-        BlockPos.MutableBlockPos cursor = flue.mutable();
-        for (int i = 0; i < MAX_FLUE; i++) {
-            cursor.move(Direction.DOWN);
-            BlockState below = level.getBlockState(cursor);
-            if (isFlue(below)) {
-                continue;
+    private static BlockPos coreOnFlue(BlockGetter level, BlockPos pos) {
+        List<BlockPos> cores = Flue.through(level, pos).cores();
+        return cores.isEmpty() ? null : cores.getFirst();
+    }
+
+    /** The firebox that heats an open heater through the pipe, if it does not heat something else already. */
+    @Nullable
+    private static BlockPos coreOfHeaterOnPipe(BlockGetter level, BlockPos pos) {
+        for (BlockPos core : Flue.through(level, pos).cores()) {
+            if (pos.equals(assemble(level, core).chamberPos())) {
+                return core;
             }
-            if (isFirebox(below)) {
-                return cursor.immutable();
-            }
-            StovePartType type = partType(below);
-            if (type != null && type.slot() == StovePartType.Slot.CHAMBER && isFirebox(level.getBlockState(cursor.below()))) {
-                return cursor.below().immutable();
-            }
-            return null;
         }
         return null;
     }
@@ -147,32 +159,7 @@ public final class StoveStructure {
         if (aboveType != null && aboveType.slot() == StovePartType.Slot.CHAMBER) {
             chamber = aboveType.chamber();
             chamberPos = core.above();
-            dressed &= wears(above, look);
-        }
-
-        List<BlockPos> flue = new ArrayList<>();
-        List<BlockPos> tanks = new ArrayList<>();
-        boolean chimney = false;
-        BlockPos damper = null;
-        boolean damperOpen = true;
-        BlockPos.MutableBlockPos cursor = (chamberPos != null ? chamberPos : core).mutable();
-        for (int i = 0; i < MAX_FLUE; i++) {
-            cursor.move(Direction.UP);
-            BlockState state = level.getBlockState(cursor);
-            if (!isFlue(state)) {
-                break;
-            }
-            BlockPos pos = cursor.immutable();
-            flue.add(pos);
-            StovePartType type = partType(state);
-            if (state.getBlock() instanceof ChimneyBlock) {
-                chimney = true;
-            } else if (type == StovePartType.DAMPER && damper == null) {
-                damper = pos;
-                damperOpen = state.getValue(StovePartBlock.ACTIVE);
-            } else if (type == StovePartType.WATER_TANK) {
-                tanks.add(pos);
-            }
+            dressed &= wears(above, look) && StovePartBlock.fits(above, level, chamberPos);
         }
 
         BlockState front = level.getBlockState(core.relative(facing));
@@ -183,14 +170,26 @@ public final class StoveStructure {
         }
 
         int cladding = 0;
-        for (BlockPos base : chamberPos != null ? List.of(core, chamberPos) : List.of(core)) {
+        for (int i = 0; i < (chamberPos == null ? 1 : 2); i++) {
+            BlockPos base = i == 0 ? core : chamberPos;
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 if (partType(level.getBlockState(base.relative(dir))) == StovePartType.CLADDING) {
                     cladding++;
                 }
             }
         }
-        return new Assembly(core, firebox, facing, ashPit, chamber, chamberPos, List.copyOf(flue), chimney, damper,
-                damperOpen, List.copyOf(tanks), tunnel, Math.min(cladding, MAX_CLADDING), dressed);
+
+        Flue flue = Flue.of(level, core, chamberPos);
+        int pipe = 0;
+        if (chamberPos == null && flue.heater() != null) {
+            chamber = ChamberType.OPEN;
+            chamberPos = flue.heater();
+            pipe = flue.heaterDistance();
+            dressed &= StovePartBlock.fits(level.getBlockState(chamberPos), level, chamberPos);
+        }
+        if (flue.damper() != null) {
+            dressed &= StovePartBlock.fits(level.getBlockState(flue.damper()), level, flue.damper());
+        }
+        return new Assembly(core, firebox, facing, ashPit, chamber, chamberPos, pipe, flue, tunnel, Math.min(cladding, MAX_CLADDING), dressed);
     }
 }

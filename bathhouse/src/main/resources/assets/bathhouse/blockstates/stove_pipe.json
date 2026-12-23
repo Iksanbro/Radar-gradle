@@ -1,0 +1,428 @@
+{
+ "variants": {
+  "built_in=false,down=false,east=false,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_u"
+  },
+  "built_in=false,down=false,east=false,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_un",
+   "y": 270
+  },
+  "built_in=false,down=false,east=false,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_un",
+   "y": 180
+  },
+  "built_in=false,down=false,east=false,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_une",
+   "y": 180
+  },
+  "built_in=false,down=false,east=true,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_un",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_uns",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_une",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_unes",
+   "y": 90
+  },
+  "built_in=false,down=false,east=false,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_un"
+  },
+  "built_in=false,down=false,east=false,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_une",
+   "y": 270
+  },
+  "built_in=false,down=false,east=false,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_uns"
+  },
+  "built_in=false,down=false,east=false,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_unes",
+   "y": 180
+  },
+  "built_in=false,down=false,east=true,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_une"
+  },
+  "built_in=false,down=false,east=true,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_unes",
+   "y": 270
+  },
+  "built_in=false,down=false,east=true,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_unes"
+  },
+  "built_in=false,down=false,east=true,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_unesw"
+  },
+  "built_in=false,down=true,east=false,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_ud"
+  },
+  "built_in=false,down=true,east=false,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udn",
+   "y": 270
+  },
+  "built_in=false,down=true,east=false,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udn",
+   "y": 180
+  },
+  "built_in=false,down=true,east=false,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udne",
+   "y": 180
+  },
+  "built_in=false,down=true,east=true,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udn",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udns",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udne",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udnes",
+   "y": 90
+  },
+  "built_in=false,down=true,east=false,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udn"
+  },
+  "built_in=false,down=true,east=false,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udne",
+   "y": 270
+  },
+  "built_in=false,down=true,east=false,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udns"
+  },
+  "built_in=false,down=true,east=false,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udnes",
+   "y": 180
+  },
+  "built_in=false,down=true,east=true,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udne"
+  },
+  "built_in=false,down=true,east=true,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udnes",
+   "y": 270
+  },
+  "built_in=false,down=true,east=true,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/stove_pipe_udnes"
+  },
+  "built_in=false,down=true,east=true,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/stove_pipe_udnesw"
+  },
+  "built_in=false,down=false,east=false,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_alone"
+  },
+  "built_in=false,down=false,east=false,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_n",
+   "y": 270
+  },
+  "built_in=false,down=false,east=false,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_n",
+   "y": 180
+  },
+  "built_in=false,down=false,east=false,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_ne",
+   "y": 180
+  },
+  "built_in=false,down=false,east=true,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_n",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_ns",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_ne",
+   "y": 90
+  },
+  "built_in=false,down=false,east=true,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_nes",
+   "y": 90
+  },
+  "built_in=false,down=false,east=false,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_n"
+  },
+  "built_in=false,down=false,east=false,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_ne",
+   "y": 270
+  },
+  "built_in=false,down=false,east=false,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_ns"
+  },
+  "built_in=false,down=false,east=false,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_nes",
+   "y": 180
+  },
+  "built_in=false,down=false,east=true,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_ne"
+  },
+  "built_in=false,down=false,east=true,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_nes",
+   "y": 270
+  },
+  "built_in=false,down=false,east=true,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_nes"
+  },
+  "built_in=false,down=false,east=true,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_nesw"
+  },
+  "built_in=false,down=true,east=false,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_d"
+  },
+  "built_in=false,down=true,east=false,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dn",
+   "y": 270
+  },
+  "built_in=false,down=true,east=false,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dn",
+   "y": 180
+  },
+  "built_in=false,down=true,east=false,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dne",
+   "y": 180
+  },
+  "built_in=false,down=true,east=true,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dn",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dns",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dne",
+   "y": 90
+  },
+  "built_in=false,down=true,east=true,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dnes",
+   "y": 90
+  },
+  "built_in=false,down=true,east=false,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dn"
+  },
+  "built_in=false,down=true,east=false,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dne",
+   "y": 270
+  },
+  "built_in=false,down=true,east=false,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dns"
+  },
+  "built_in=false,down=true,east=false,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dnes",
+   "y": 180
+  },
+  "built_in=false,down=true,east=true,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dne"
+  },
+  "built_in=false,down=true,east=true,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dnes",
+   "y": 270
+  },
+  "built_in=false,down=true,east=true,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/stove_pipe_dnes"
+  },
+  "built_in=false,down=true,east=true,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/stove_pipe_dnesw"
+  },
+  "built_in=true,down=false,east=false,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=false,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=false,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=true,top=false,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=true,top=false,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=false,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=false,east=true,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=false,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=false,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=false,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=false,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=true,top=true,west=false": {
+   "model": "bathhouse:block/chimney_collar"
+  },
+  "built_in=true,down=true,east=true,north=true,south=true,top=true,west=true": {
+   "model": "bathhouse:block/chimney_collar"
+  }
+ }
+}
