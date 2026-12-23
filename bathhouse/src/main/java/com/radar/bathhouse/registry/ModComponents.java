@@ -22,6 +22,11 @@ public final class ModComponents {
             COMPONENTS.register("ladle_hot",
                     () -> DataComponentType.<Boolean>builder().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
 
+    /** Strokes a soaked broom is still good for. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> BROOM_SOAKED =
+            COMPONENTS.register("broom_soaked",
+                    () -> DataComponentType.<Integer>builder().persistent(Codec.intRange(0, 64)).networkSynchronized(ByteBufCodecs.VAR_INT).build());
+
     private ModComponents() {
     }
 }

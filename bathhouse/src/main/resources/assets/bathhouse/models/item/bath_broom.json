@@ -2,5 +2,13 @@
  "parent": "minecraft:item/handheld",
  "textures": {
   "layer0": "bathhouse:item/bath_broom"
- }
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "bathhouse:soaked": 1.0
+   },
+   "model": "bathhouse:item/bath_broom_soaked"
+  }
+ ]
 }

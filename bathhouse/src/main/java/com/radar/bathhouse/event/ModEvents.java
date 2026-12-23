@@ -30,6 +30,8 @@ public final class ModEvents {
                 (part, side) -> part.water());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.APPLIANCE.get(),
                 (appliance, side) -> appliance.waterHandler());
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.WATER_VESSEL.get(),
+                (vessel, side) -> vessel.tank());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.PLUNGE_STOVE.get(),
                 (stove, side) -> stove.fuelHandler());
     }

@@ -1,0 +1,412 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "ambientocclusion": false,
+ "textures": {
+  "particle": "bathhouse:block/broom_leaves",
+  "broom_leaves": "bathhouse:block/broom_leaves",
+  "broom_stick": "bathhouse:block/broom_stick"
+ },
+ "elements": [
+  {
+   "from": [
+    3,
+    5,
+    10.5
+   ],
+   "to": [
+    11,
+    13,
+    10.5
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2.4,
+      0,
+      13.6,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2.4,
+      0,
+      13.6,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    2,
+    5,
+    8
+   ],
+   "to": [
+    12,
+    13,
+    8
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "texture": "#broom_leaves",
+     "uv": [
+      1,
+      0,
+      15,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#broom_leaves",
+     "uv": [
+      1,
+      0,
+      15,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    5,
+    5.5
+   ],
+   "to": [
+    11,
+    13,
+    5.5
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2.4,
+      0,
+      13.6,
+      14
+     ]
+    },
+    "south": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2.4,
+      0,
+      13.6,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    9.5,
+    5,
+    4
+   ],
+   "to": [
+    9.5,
+    13,
+    12
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "east": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    5,
+    4
+   ],
+   "to": [
+    7,
+    13,
+    12
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "east": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    5,
+    4
+   ],
+   "to": [
+    4.5,
+    13,
+    12
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "east": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#broom_leaves",
+     "uv": [
+      2,
+      0,
+      14,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5.5,
+    12,
+    6.5
+   ],
+   "to": [
+    8.5,
+    14,
+    9.5
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      2
+     ]
+    },
+    "up": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      3
+     ]
+    },
+    "down": {
+     "texture": "#broom_stick",
+     "uv": [
+      8,
+      0,
+      11,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    6.2,
+    14,
+    7.2
+   ],
+   "to": [
+    7.8,
+    22,
+    8.8
+   ],
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     8,
+     8,
+     8
+    ]
+   },
+   "faces": {
+    "north": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      8
+     ]
+    },
+    "south": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      8
+     ]
+    },
+    "east": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      8
+     ]
+    },
+    "west": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      8
+     ]
+    },
+    "up": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      1.6
+     ]
+    },
+    "down": {
+     "texture": "#broom_stick",
+     "uv": [
+      0,
+      0,
+      1.6,
+      1.6
+     ]
+    }
+   }
+  }
+ ]
+}

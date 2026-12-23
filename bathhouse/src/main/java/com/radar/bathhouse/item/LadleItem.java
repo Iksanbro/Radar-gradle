@@ -26,9 +26,9 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-/** Wooden ladle. Scoop water from any water source or cauldron, then throw it on hot stones for steam. */
+/** Wooden ladle for one portion of water: scoop it from a barrel, basin, tank, cauldron or any water, and throw it on the stones. */
 public class LadleItem extends Item {
-    public static final int CAPACITY = 8;
+    public static final int CAPACITY = 1;
     /** Water drawn from a tank per ladle portion. */
     public static final int MB_PER_PORTION = 125;
 
@@ -36,8 +36,9 @@ public class LadleItem extends Item {
         super(properties);
     }
 
+    /** Portions of water in it. Ladles from before they became smaller may hold more: only what fits counts. */
     public static int water(ItemStack stack) {
-        return stack.getOrDefault(ModComponents.LADLE_WATER.get(), 0);
+        return Mth.clamp(stack.getOrDefault(ModComponents.LADLE_WATER.get(), 0), 0, CAPACITY);
     }
 
     public static void setWater(ItemStack stack, int portions) {
@@ -98,7 +99,7 @@ public class LadleItem extends Item {
         if (state.is(Blocks.WATER_CAULDRON) && water(stack) < CAPACITY) {
             if (!level.isClientSide) {
                 LayeredCauldronBlock.lowerFillLevel(state, level, pos);
-                setWater(stack, water(stack) + 3);
+                setWater(stack, CAPACITY);
                 setHot(stack, false);
                 level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.PLAYERS, 0.8F, 1.3F);
             }
@@ -108,26 +109,10 @@ public class LadleItem extends Item {
     }
 
     @Override
-    public boolean isBarVisible(ItemStack stack) {
-        return water(stack) > 0;
-    }
-
-    @Override
-    public int getBarWidth(ItemStack stack) {
-        return Math.round(13.0F * water(stack) / CAPACITY);
-    }
-
-    @Override
-    public int getBarColor(ItemStack stack) {
-        return isHot(stack) ? 0xE0663A : 0x3F76E4;
-    }
-
-    @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.bathhouse.ladle.water", water(stack), CAPACITY).withStyle(ChatFormatting.BLUE));
-        if (isHot(stack)) {
-            tooltip.add(Component.translatable("item.bathhouse.ladle.hot").withStyle(ChatFormatting.GOLD));
-        }
+        tooltip.add(water(stack) == 0 ? Component.translatable("item.bathhouse.ladle.empty").withStyle(ChatFormatting.DARK_GRAY)
+                : isHot(stack) ? Component.translatable("item.bathhouse.ladle.hot").withStyle(ChatFormatting.GOLD)
+                : Component.translatable("item.bathhouse.ladle.cold").withStyle(ChatFormatting.BLUE));
         Tooltips.add(tooltip, ChatFormatting.GRAY, "item.bathhouse.ladle.tooltip");
     }
 }

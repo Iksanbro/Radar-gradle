@@ -1265,6 +1265,95 @@ def effect_icons():
 
 # ================================================================================================ items
 
+def vessels():
+    """Water barrel and basins: staves outside, wet wood inside, hammered copper; hoops; the leaves of a broom."""
+    # staves run over the whole width of 16, the barrel shows the middle 14 and the basin as well
+    p = Paint(OAK)
+    boards(p, FULL, OAK, 411, size=3, tone=4.6, vertical=True, spread=0.9, seam=-2.4)
+    p.hline(0, 15, 0, 1.0).hline(0, 15, 15, -1.2).push((0, 12, 15, 15), -0.5)
+    out.save(p, 'block/water_barrel_side')
+    p = Paint(BIRCH)
+    boards(p, FULL, BIRCH, 412, size=3, tone=4.6, vertical=True, spread=0.8, seam=-2.2)
+    p.hline(0, 15, 15, -1.3).hline(0, 15, 14, -0.5)
+    out.save(p, 'block/wooden_basin_side')
+    for name, wood, seed, t in (('water_barrel_inside', OAK, 413, 2.6), ('wooden_basin_inside', BIRCH, 414, 3.0)):
+        p = Paint(wood)
+        boards(p, FULL, wood, seed, size=3, tone=t, vertical=True, spread=0.5, seam=-1.2, amp=0.5)
+        for y in range(16):  # darker towards the bottom
+            p.hline(0, 15, y, 0.9 - 0.12 * y)
+        out.save(p, 'block/' + name)
+    for name, wood, seed in (('water_barrel_rim', OAK, 415), ('wooden_basin_rim', BIRCH, 416)):
+        p = Paint(wood, 6.0).clouds(FULL, 0.9, 2, 2, seed)
+        rnd = random.Random(seed)
+        for x in range(0, 16, 3):  # joints of the staves, seen from above
+            p.vline(x + 2, 0, 2, -1.7).vline(x + 2, 13, 15, -1.7)
+            p.hline(0, 2, x + 2, -1.7).hline(13, 15, x + 2, -1.7)
+        for _ in range(14):
+            p.add(rnd.randrange(16), rnd.randrange(16), -0.8)
+        p.light(FULL, 0.5)
+        out.save(p, 'block/' + name)
+
+    # hoops, two rows each: iron with rivets, brass; below them the flat of the hoop
+    p = Paint(IRON, 5.0)
+    for y, metal, t in ((0, IRON, 6.0), (4, BRASS, 5.0), (8, COPPER, 5.0)):
+        p.fill((0, y, 15, y + 3), metal, t).clouds((0, y, 15, y + 3), 0.6, 4, 2, 417 + y)
+        p.hline(0, 15, y, 1.0).hline(0, 15, y + 1, -0.9)
+        for x in (3, 12):
+            p.add(x, y, 1.6).add(x + 1, y + 1, -1.0)
+    out.save(p, 'block/vessel_hoops')
+
+    # hammered copper: round dents, each with a light and a dark side
+    for name, t, seed in (('copper_basin_side', 4.6, 421), ('copper_basin_inside', 5.0, 422)):
+        p = Paint(COPPER, t).clouds(FULL, 0.8, 5, 4, seed)
+        for row in range(4):
+            for col in range(4):
+                x, y = col * 4 + (2 if row % 2 else 0), row * 4
+                for dx, dy, d in ((1, 0, -0.7), (2, 0, -0.7), (0, 1, -0.7), (0, 2, -0.3), (1, 1, -0.2), (2, 2, 0.9), (1, 2, 0.6), (2, 1, 0.5), (3, 2, 0.5)):
+                    p.add((x + dx) % 16, y + dy, d)
+        if name.endswith('side'):
+            p.light(FULL, 0.5)
+        else:
+            p.light(FULL, -0.6)
+        out.save(p, 'block/' + name)
+
+    # the stick of a broom (left half) and the red cord around it (right half)
+    p = Paint(OAK, 5.4).clouds(FULL, 0.7, 1.5, 6, 425)
+    p.vline(0, 0, 15, 1.4).vline(2, 0, 15, -1.0)
+    p.fill((8, 0, 15, 15), RED, 4.6)
+    for y in range(16):
+        p.hline(8, 15, y, 1.2 if y % 2 == 0 else -1.0)
+    out.save(p, 'block/broom_stick')
+
+    # a bunch of birch leaves, seen from the side: tied at the top, wide and ragged below
+    p = Paint()
+    bunch = """
+......####......
+.....######.....
+....########....
+...##########...
+..############..
+.##############.
+.##############.
+################
+.##############.
+################
+.#############..
+..############..
+.####.#####.##..
+..##..####...#..
+...#...##.......
+.......#........""".split()
+    p.part(bunch, LEAF, 4.0, 0, 0, edge=1.4)
+    rnd = random.Random(431)
+    for _ in range(34):
+        x, y = rnd.randrange(1, 14), rnd.randrange(1, 13)
+        if p.mat[y][x] is LEAF and p.mat[y + 1][x + 1] is LEAF:
+            p.add(x, y, 1.9).add(x + 1, y, 0.9).add(x + 1, y + 1, -1.7).add(x, y + 1, -0.8)
+    for x, y in ((6, 6), (9, 8), (4, 9), (11, 5), (7, 11)):  # holes between the leaves
+        p.put(x, y, LEAF, 0.6)
+    out.save(p, 'block/broom_leaves')
+
+
 def items():
     # ---- ladle: a wooden scoop on a long handle; cold water, hot water
     scoop = """
@@ -1327,7 +1416,17 @@ def items():
     for x, y in ((8, 0), (13, 0), (15, 3), (15, 6), (3, 4), (12, 9), (3, 7)):  # and some that stick out
         p.put(x, y, LEAF, 3.0)
     p.sprite(["r..", "Rr.", ".Rr"], {'r': (RED, 6), 'R': (RED, 4)}, 5, 8)
-    out.save(p, 'item/bath_broom')
+    dry = p.copy()
+    for x, y in ((6, 3), (10, 1), (13, 4), (8, 6), (11, 7)):  # drops of water on a soaked one
+        p.put(x, y, WATER, 7.4).put(x, y + 1, WATER, 4.6)
+    out.save(p, 'item/bath_broom_soaked')
+    for y in range(16):
+        for x in range(16):
+            if dry.mat[y][x] is LEAF:
+                dry.put(x, y, DRY_LEAF, dry.tone[y][x])
+    for x, y in ((8, 0), (15, 6), (12, 9)):  # some have fallen off
+        dry.put(x, y, None, 0)
+    out.save(dry, 'item/bath_broom')
 
     # ---- mitt: coarse weave, a bright cuff
     p = Paint()
@@ -1374,6 +1473,7 @@ def items():
     out.save(im, 'item/bath_gauge')
 
 
+DRY_LEAF = ramp('#3a3516', '#57501f', '#7a6f2e', '#9c8f45', '#c4b76c')
 THERMO = ramp('#4a2e1d', '#6b4329', '#8c5b38', '#a9744a', '#c69263')  # heat-treated ash
 POOL = ramp('#1f5068', '#2b6d86', '#3c8ca3', '#5caabb', '#9dcfd4')  # glazed mosaic
 TILE_WHITE = ramp('#8c9396', '#aeb5b6', '#cdd2d1', '#e3e6e3', '#f8f8f4')
@@ -1404,6 +1504,7 @@ if __name__ == '__main__':
     plunge_machines()
     plunge_thermometer()
     sawdust()
+    vessels()
     items()
     effect_icons()
     print(len(out.names), 'textures written to', os.path.normpath(ROOT))

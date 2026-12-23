@@ -27,6 +27,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public class BathToolItem extends Item {
     public static final double PROGRESS_PER_USE = 4.0;
+    /** What a tool that is not fit for use still does. */
+    public static final double POOR_PROGRESS = 1.0;
     private static final int COOLDOWN = 20;
 
     private final BathType bath;
@@ -45,6 +47,15 @@ public class BathToolItem extends Item {
         this.forbidden = forbidden;
         this.sound = sound;
         this.particle = particle;
+    }
+
+    /** Whether the tool is ready to be used: a broom must be soaked. */
+    protected boolean isFit(ItemStack stack) {
+        return true;
+    }
+
+    /** After every proper use. */
+    protected void used(ItemStack stack) {
     }
 
     @Override
@@ -69,10 +80,18 @@ public class BathToolItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
 
-        BathSessionTracker.recordTool(serverPlayer, PROGRESS_PER_USE);
-        player.heal(1.0F);
+        boolean fit = isFit(stack);
+        BathSessionTracker.recordTool(serverPlayer, fit ? PROGRESS_PER_USE : POOR_PROGRESS, fit);
+        if (fit) {
+            player.heal(1.0F);
+            if (!player.getAbilities().instabuild) {
+                used(stack);
+            }
+        } else {
+            player.displayClientMessage(Component.translatable(getDescriptionId() + ".unfit").withStyle(ChatFormatting.YELLOW), true);
+        }
         player.getCooldowns().addCooldown(this, COOLDOWN);
-        stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+        stack.hurtAndBreak(fit ? 1 : 2, player, LivingEntity.getSlotForHand(hand));
         serverLevel.playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, 1.0F, 0.8F + level.random.nextFloat() * 0.4F);
         serverLevel.sendParticles(particle, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.3, 0.4, 0.3, 0.05);
         return InteractionResultHolder.consume(stack);

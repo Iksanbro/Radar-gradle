@@ -8,6 +8,7 @@ import com.radar.bathhouse.stove.Flue;
 import com.radar.bathhouse.stove.StovePartBlock;
 import com.radar.bathhouse.stove.StovePartType;
 import com.radar.bathhouse.stove.StoveStructure;
+import com.radar.bathhouse.water.WaterVesselBlock;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,6 +113,8 @@ public final class RoomScanner {
                     if (!sources.contains(core) && heats(level, next, state, core)) {
                         sources.add(core.immutable());
                     }
+                } else if (block instanceof WaterVesselBlock) {
+                    continue; // a barrel is furniture and no part of the walls
                 } else if (block instanceof SmokeVentBlock) {
                     remember(state.getValue(SmokeVentBlock.OPEN) ? openVents : closedVents, next);
                 } else {
@@ -187,7 +190,7 @@ public final class RoomScanner {
         if (block instanceof FenceGateBlock) {
             return state.getValue(FenceGateBlock.OPEN);
         }
-        if (block instanceof BathGaugeBlock) {
+        if (block instanceof BathGaugeBlock || block instanceof WaterVesselBlock vessel && vessel.type().low()) {
             return true;
         }
         return state.getCollisionShape(level, pos).isEmpty();

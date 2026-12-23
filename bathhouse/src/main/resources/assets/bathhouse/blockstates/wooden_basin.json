@@ -1,0 +1,104 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "axis": "x"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin"
+   }
+  },
+  {
+   "when": {
+    "axis": "z"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "broom": "true",
+    "axis": "x"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_broom"
+   }
+  },
+  {
+   "when": {
+    "broom": "true",
+    "axis": "z"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_broom",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "water": "1"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_1"
+   }
+  },
+  {
+   "when": {
+    "water": "2"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_2"
+   }
+  },
+  {
+   "when": {
+    "water": "3"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_3"
+   }
+  },
+  {
+   "when": {
+    "water": "4"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_4"
+   }
+  },
+  {
+   "when": {
+    "water": "5"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_5"
+   }
+  },
+  {
+   "when": {
+    "water": "6"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_6"
+   }
+  },
+  {
+   "when": {
+    "water": "7"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_7"
+   }
+  },
+  {
+   "when": {
+    "water": "8"
+   },
+   "apply": {
+    "model": "bathhouse:block/wooden_basin_water_8"
+   }
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeStoveBlockEntity;
 import com.radar.bathhouse.stove.StoveBlockEntity;
 import com.radar.bathhouse.stove.StovePartBlockEntity;
+import com.radar.bathhouse.water.WaterVesselBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -30,6 +31,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ApplianceBlockEntity>> APPLIANCE =
             BLOCK_ENTITIES.register("appliance", () -> BlockEntityType.Builder.of(ApplianceBlockEntity::new,
                     ModBlocks.STEAM_GENERATOR.get(), ModBlocks.WARM_LOUNGER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WaterVesselBlockEntity>> WATER_VESSEL =
+            BLOCK_ENTITIES.register("water_vessel", () -> BlockEntityType.Builder.of(WaterVesselBlockEntity::new,
+                    ModBlocks.WATER_BARREL.get(), ModBlocks.WOODEN_BASIN.get(), ModBlocks.COPPER_BASIN.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BathGaugeBlockEntity>> BATH_GAUGE =
             BLOCK_ENTITIES.register("bath_gauge", () -> BlockEntityType.Builder.of(BathGaugeBlockEntity::new,

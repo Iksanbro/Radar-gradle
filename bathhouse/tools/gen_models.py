@@ -785,12 +785,175 @@ def sawdust():
     item('sawdust', 'sawdust_0')
 
 
+# ================================================================================================ water vessels
+IRON_HOOP, BRASS_HOOP, COPPER_HOOP = 0, 4, 8  # rows of the hoop texture
+
+
+def octagon(m, y0, y1, r, texture, cut=2, v=None):
+    """The outer skin of a round vessel, r = half its width, eight-sided. v: take the sides from this row on."""
+    for a, b in ((r, r - cut), (r - cut / 2, r - cut / 2), (r - cut, r)):
+        rows = (16 - y1, 16 - y0) if v is None else (v, v + y1 - y0)
+        m.box((8 - a, y0, -8 - b), (8 + a, y1, -8 + b), {
+            'front': (texture, [8 - a, rows[0], 8 + a, rows[1]]), 'back': (texture, [8 - a, rows[0], 8 + a, rows[1]]),
+            'left': (texture, [8 - b, rows[0], 8 + b, rows[1]]), 'right': (texture, [8 - b, rows[0], 8 + b, rows[1]])})
+    return m
+
+
+def annulus(m, y, r, hole, side, texture, cut=2, v=None):
+    """A flat ring at height y, from the eight-sided outside to a square hole; side: 'up' or 'down'."""
+    h, c = hole, r - cut
+    strips = [((-c, -r), (c, -h)), ((-c, h), (c, r)), ((-r, -min(h, c)), (-h, min(h, c))), ((h, -min(h, c)), (r, min(h, c)))]
+    if h < r - cut / 2:
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                e = r - cut / 2
+                strips.append((tuple(sorted((sx * c, sx * e))), tuple(sorted((sz * h, sz * e)))))
+        strips[-4:] = [((a[0], b[0]), (a[1], b[1])) for a, b in strips[-4:]]
+    for (x0, z0), (x1, z1) in strips:
+        if x1 - x0 > 0.01 and z1 - z0 > 0.01:
+            a, b = (8 + x0, y, -8 + z0), (8 + x1, y, -8 + z1)
+            long = max(x1 - x0, z1 - z0)
+            uv = None if v is None else ([0, v, long, v + 1] if x1 - x0 >= z1 - z0 else [0, v, z1 - z0, v + 1])
+            turn = 0 if v is None or x1 - x0 >= z1 - z0 else 90
+            m.box(a, b, {side: (texture, uv, turn)})
+    return m
+
+
+def disc(m, y, r, side, texture, cut=2):
+    """The eight-sided bottom of a round vessel."""
+    c, e = r - cut, r - cut / 2
+    for x0, x1, z in ((-c, c, r), (-e, -c, e), (c, e, e), (-r, -e, c), (e, r, c)):
+        m.box((8 + x0, y, -8 - z), (8 + x1, y, -8 + z), {side: (texture, None)})
+    return m
+
+
+def hollow(m, y0, y1, h, walls, floor=None):
+    """The inside: four walls that look inwards, and the bottom."""
+    lo, hi = 8 - h, 8 + h
+    uv = [lo, 16 - y1, hi, 16 - y0]
+    m.box((lo, y0, -8 + h), (hi, y1, -8 + h), {'back': (walls, uv)})
+    m.box((lo, y0, -8 - h), (hi, y1, -8 - h), {'front': (walls, uv)})
+    m.box((lo, y0, -8 - h), (lo, y1, -8 + h), {'right': (walls, uv)})
+    m.box((hi, y0, -8 - h), (hi, y1, -8 + h), {'left': (walls, uv)})
+    if floor:
+        m.box((lo, y0, -8 - h), (hi, y0, -8 + h), {'up': (floor, None)})
+    return m
+
+
+def band(m, y0, y1, r, v, inner):
+    """A hoop around the vessel, with its upper and lower edge."""
+    hoops = tex('vessel_hoops')
+    octagon(m, y0, y1, r, hoops, v=v)
+    annulus(m, y1, r, inner, 'up', hoops, v=v + 2)
+    annulus(m, y0, r, inner, 'down', hoops, v=v + 3)
+    return m
+
+
+def water(name, y, h):
+    """A sheet of water, coloured by the biome; one can look down into it."""
+    lo, hi = 8 - h, 8 + h
+    model(name, {'parent': 'minecraft:block/block', 'render_type': 'minecraft:translucent',
+                 'textures': {'water': 'minecraft:block/water_still', 'particle': 'minecraft:block/water_still'},
+                 'elements': [{'from': [lo, round(y, 2), lo], 'to': [hi, round(y, 2), hi], 'shade': False,
+                               'faces': {'up': {'texture': '#water', 'uv': [lo, lo, hi, hi], 'tintindex': 0}}}]})
+
+
+def standing_broom(name, at, y):
+    """A broom in a barrel: the leaves in the water, the handle leaning against the rim."""
+    leaves, stick = tex('broom_leaves'), tex('broom_stick')
+    m = Model(leaves, cutout=True, ao=False)
+    turn = ('z', 22.5, (8, 8, -8))
+    x = 8 + at
+    for z in (-10.5, -8, -5.5):
+        w = 5 if z == -8 else 4
+        m.box((x - w, y, z), (x + w, y + 8, z), {f: (leaves, [8 - w * 1.4, 0, 8 + w * 1.4, 14]) for f in ('front', 'back')}, rot=turn)
+    for off in (-2.5, 0, 2.5):
+        m.box((x + off, y, -12), (x + off, y + 8, -4), {f: (leaves, [2, 0, 14, 14]) for f in ('left', 'right')}, rot=turn)
+    m.swatch((x - 1.5, y + 7, -9.5), (x + 1.5, y + 9, -6.5), stick, 8, 0, rot=turn)
+    m.swatch((x - 0.8, y + 9, -8.8), (x + 0.8, y + 17, -7.2), stick, 0, 0, rot=turn)
+    model(name, m)
+
+
+def lying_broom(name, x, y):
+    """A broom in a basin: the leaves lie in the water, the handle rests on the rim."""
+    leaves, stick = tex('broom_leaves'), tex('broom_stick')
+    m = Model(leaves, cutout=True, ao=False)
+    turn = ('z', 22.5, (x, y, -8))
+    for off in (-1.2, 0, 1.2):  # the bunch from above and below
+        w = 4.5 if off == 0 else 3.8
+        m.box((x - 5, y + off, -8 - w), (x + 4, y + off, -8 + w), {'up': (leaves, [1, 0, 15, 14], 90), 'down': (leaves, [1, 0, 15, 14], 90)}, rot=turn)
+    for off in (-2, 0, 2):  # and from the side
+        m.box((x - 4.5, y - 2, -8 + off), (x + 4, y + 2, -8 + off), {'front': (leaves, [3, 0, 13, 14], 90), 'back': (leaves, [3, 0, 13, 14], 270)}, rot=turn)
+    m.swatch((x + 3, y - 1.4, -9.4), (x + 5, y + 1.4, -6.6), stick, 8, 0, rot=turn)
+    m.box((x + 5, y - 0.8, -8.8), (x + 13, y + 0.8, -7.2), {**{f: (stick, [0, 0, 1.6, 8], 90) for f in ('front', 'back', 'up', 'down')}, 'left': (stick, [0, 0, 1.6, 1.6]), 'right': (stick, [0, 0, 1.6, 1.6])}, rot=turn)
+    model(name, m)
+
+
+def vessels():
+    # ---- the barrel: narrower at both ends, two hoops
+    side, inside, rim = tex('water_barrel_side'), tex('water_barrel_inside'), tex('water_barrel_rim')
+    m = Model(side)
+    octagon(m, 0, 3, 6.5, side)
+    octagon(m, 3, 13, 7, side)
+    octagon(m, 13, 16, 6.5, side)
+    disc(m, 0, 6.5, 'down', rim)
+    annulus(m, 16, 6.5, 5, 'up', rim)
+    hollow(m, 2, 16, 5, inside, inside)
+    band(m, 2.5, 4.5, 7.3, IRON_HOOP, 6.4)
+    band(m, 11.5, 13.5, 7.3, IRON_HOOP, 6.4)
+    model('water_barrel', m)
+    # ---- the wooden basin: a low tub with two long staves for handles
+    side, inside, rim = tex('wooden_basin_side'), tex('wooden_basin_inside'), tex('wooden_basin_rim')
+    m = Model(side)
+    octagon(m, 0, 7, 7, side)
+    disc(m, 0, 7, 'down', rim)
+    annulus(m, 7, 7, 5.5, 'up', rim)
+    hollow(m, 1, 7, 5.5, inside, inside)
+    band(m, 1.5, 3.5, 7.3, IRON_HOOP, 6.9)
+    for x0, x1 in ((1, 2.5), (13.5, 15)):  # a stave that goes on above the rim, with a hole to grip
+        for a, b in (((x0, 7, -11), (x1, 10, -9.5)), ((x0, 7, -6.5), (x1, 10, -5)), ((x0, 10, -11), (x1, 11.5, -5))):
+            m.swatch(a, b, rim, 4, 4)
+    model('wooden_basin', m)
+    # ---- the copper basin: hammered, flaring out, with two rings
+    side, inside = tex('copper_basin_side'), tex('copper_basin_inside')
+    m = Model(side)
+    octagon(m, 0, 1, 5, side)
+    octagon(m, 1, 3, 6, side)
+    octagon(m, 3, 5.2, 7, side)
+    disc(m, 0, 5, 'down', side)
+    annulus(m, 1, 6, 4.9, 'down', side)
+    annulus(m, 3, 7, 5.9, 'down', side)
+    band(m, 5.2, 6.2, 7.5, COPPER_HOOP, 6)
+    hollow(m, 1, 3, 5, inside, inside)
+    hollow(m, 3, 6.2, 6, inside)
+    annulus(m, 3, 6, 5, 'up', inside, cut=0.01)
+    for x0, x1 in ((-0.4, 0.4), (15.6, 16.4)):
+        m.swatch((x0, 1.6, -10.2), (x1, 2.4, -5.8), FITTINGS, *BRASS)
+        m.swatch((x0, 2.4, -10.2), (x1, 5, -9.4), FITTINGS, *BRASS).swatch((x0, 2.4, -6.6), (x1, 5, -5.8), FITTINGS, *BRASS)
+    model('copper_basin', m)
+
+    for level in range(1, 9):
+        water(f'water_barrel_water_{level}', 2 + level * 1.6, 5)
+        water(f'wooden_basin_water_{level}', 1 + level * 0.6, 5.5)
+        y = 1 + level * 0.55
+        water(f'copper_basin_water_{level}', y, 5 if y < 3 else 6)
+    standing_broom('water_barrel_broom', 1, 5)
+    lying_broom('wooden_basin_broom', 6.6, 4.8)
+    lying_broom('copper_basin_broom', 6.6, 4.6)
+    for name in ('water_barrel', 'wooden_basin', 'copper_basin'):
+        turns = (('x', 0), ('z', 90))
+        parts(name, *[({'axis': a}, variant(name, y)) for a, y in turns], *[({'broom': 'true', 'axis': a}, variant(name + '_broom', y)) for a, y in turns],
+              *[({'water': str(level)}, variant(f'{name}_water_{level}')) for level in range(1, 9)])
+        item(name)
+
+
 # ================================================================================================ items
 
 def items():
     flat_item('ladle', handheld=True, overrides=[{'predicate': {f'{NS}:filled': 0.5}, 'model': f'{NS}:item/ladle_filled'},
                                                  {'predicate': {f'{NS}:filled': 1.0}, 'model': f'{NS}:item/ladle_hot'}])
-    for name in ('ladle_filled', 'ladle_hot', 'bath_broom'):
+    flat_item('bath_broom', handheld=True, overrides=[{'predicate': {f'{NS}:soaked': 1.0}, 'model': f'{NS}:item/bath_broom_soaked'}])
+    for name in ('ladle_filled', 'ladle_hot', 'bath_broom_soaked'):
         flat_item(name, handheld=True)
     flat_item('scrub_mitt')
 
@@ -817,5 +980,6 @@ if __name__ == '__main__':
     plunge_chiller()
     plunge_thermometer()
     sawdust()
+    vessels()
     items()
     print('models written to', os.path.normpath(ROOT))

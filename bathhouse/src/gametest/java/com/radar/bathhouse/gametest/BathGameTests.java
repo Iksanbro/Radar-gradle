@@ -232,7 +232,7 @@ public class BathGameTests {
         for (int i = 0; i < BathConfig.SESSION_SECONDS.get() && !player.hasEffect(gauge.assessment().type().effects().getFirst()); i++) {
             BathSessionTracker.visit(player, gauge);
             if (i >= 2 && i < 2 + toolUses) {
-                BathSessionTracker.recordTool(player, 0.0);
+                BathSessionTracker.recordTool(player, 0.0, true);
             }
         }
     }

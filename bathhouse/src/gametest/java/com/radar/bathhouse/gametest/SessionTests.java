@@ -18,6 +18,7 @@ import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.SmokeVariant;
+import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeStoveBlockEntity;
@@ -122,7 +123,7 @@ public class SessionTests {
                 bot.click(helper, FIREBOX.above(), Direction.NORTH);
                 throwsDone++;
             } else if (goal == BathType.STEAM && gauge.assessment().ready()) {
-                bot.hold(new ItemStack(ModItems.BATH_BROOM.get()));
+                bot.hold(BathBroomItem.soaked(ModItems.BATH_BROOM.get()));
                 bot.use();
             }
         }
@@ -308,7 +309,7 @@ public class SessionTests {
     public static void broomIsNoShortcut(GameTestHelper helper) {
         BathGaugeBlockEntity gauge = readyLodge(helper);
         Bot bot = Bot.join(helper, STAND);
-        bot.hold(new ItemStack(ModItems.BATH_BROOM.get()));
+        bot.hold(BathBroomItem.soaked(ModItems.BATH_BROOM.get()));
         everyTick(helper, tick -> {
             bot.tick();
             gauge.setClimate(70, 55, 0);

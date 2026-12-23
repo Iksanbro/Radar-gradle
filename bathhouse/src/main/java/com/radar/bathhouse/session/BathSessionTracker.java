@@ -105,6 +105,11 @@ public final class BathSessionTracker {
             return variant;
         }
 
+        /** Proper strokes with the broom or the mitt so far. */
+        public int toolUses() {
+            return toolUses;
+        }
+
         public double progress() {
             return progress;
         }
@@ -329,11 +334,17 @@ public final class BathSessionTracker {
         return session;
     }
 
-    /** Broom or mitt: counts towards the ritual and speeds up the session, by at most {@link #TOOL_SHARE} of it. */
-    public static void recordTool(ServerPlayer player, double seconds) {
+    /**
+     * Broom or mitt: speeds up the session, by at most {@link #TOOL_SHARE} of it.
+     *
+     * @param ritual whether it was done properly and counts towards the ritual
+     */
+    public static void recordTool(ServerPlayer player, double seconds, boolean ritual) {
         Session session = active(player);
         if (session != null && session.ready) {
-            session.toolUses++;
+            if (ritual) {
+                session.toolUses++;
+            }
             int required = BathConfig.SESSION_SECONDS.get();
             double saved = Mth.clamp(required * TOOL_SHARE - session.toolProgress, 0.0, seconds);
             session.toolProgress += saved;

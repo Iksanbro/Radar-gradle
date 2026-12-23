@@ -11,6 +11,7 @@ import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
+import com.radar.bathhouse.climate.Rooms;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.climate.WallMaterial;
@@ -86,6 +87,30 @@ public class BathGaugeBlockEntity extends BlockEntity {
     public BathGaugeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BATH_GAUGE.get(), pos, state);
         this.phase = Math.floorMod(pos.hashCode(), 20);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) {
+            Rooms.add(level, this);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null) {
+            Rooms.remove(level, this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        if (level != null) {
+            Rooms.remove(level, this);
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BathGaugeBlockEntity gauge) {

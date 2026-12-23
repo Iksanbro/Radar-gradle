@@ -1,6 +1,7 @@
 package com.radar.bathhouse.registry;
 
 import com.radar.bathhouse.Bathhouse;
+import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,8 @@ public final class ModCreativeTabs {
                             output.accept(item.get());
                             if (item.get() instanceof LadleItem ladle) {
                                 output.accept(LadleItem.filled(ladle));
+                            } else if (item.get() instanceof BathBroomItem broom) {
+                                output.accept(BathBroomItem.soaked(broom));
                             }
                         });
                     })

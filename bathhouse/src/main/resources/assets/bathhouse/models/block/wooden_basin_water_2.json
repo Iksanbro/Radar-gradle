@@ -1,0 +1,35 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:translucent",
+ "textures": {
+  "water": "minecraft:block/water_still",
+  "particle": "minecraft:block/water_still"
+ },
+ "elements": [
+  {
+   "from": [
+    2.5,
+    2.2,
+    2.5
+   ],
+   "to": [
+    13.5,
+    2.2,
+    13.5
+   ],
+   "shade": false,
+   "faces": {
+    "up": {
+     "texture": "#water",
+     "uv": [
+      2.5,
+      2.5,
+      13.5,
+      13.5
+     ],
+     "tintindex": 0
+    }
+   }
+  }
+ ]
+}

@@ -13,6 +13,7 @@ FIREBOXES = ['steel_firebox', 'cast_iron_firebox', 'brick_firebox', 'heating_ele
 APPLIANCES = ['steam_generator', 'warm_lounger']
 FLUES = ['chimney', 'stove_pipe']
 STOVE_PARTS = ['ash_pit', 'closed_heater', 'open_heater', 'boiler', 'water_tank', 'damper', 'fuel_tunnel', 'stove_cladding']
+VESSELS = ['water_barrel', 'wooden_basin', 'copper_basin']
 PLUNGE_PARTS = ['plunge_wall_wood', 'plunge_wall_composite', 'plunge_wall_tile', 'plunge_bench', 'plunge_stove',
                 'plunge_chiller', 'plunge_thermometer', 'sawdust']
 
@@ -46,7 +47,7 @@ def shapeless(name, ingredients, count=1):
 
 
 def data():
-    blocks = FIREBOXES + STOVE_PARTS + FLUES + APPLIANCES + ['bath_gauge', 'smoke_vent'] + PLUNGE_PARTS
+    blocks = FIREBOXES + STOVE_PARTS + FLUES + APPLIANCES + ['bath_gauge', 'smoke_vent'] + VESSELS + PLUNGE_PARTS
     for name in blocks:
         write(f'data/{NS}/loot_table/blocks/{name}.json', {
             'type': 'minecraft:block',
@@ -59,9 +60,9 @@ def data():
         })
 
     write('data/minecraft/tags/block/mineable/pickaxe.json', {'values': [f'{NS}:{n}' for n in
-          FIREBOXES + STOVE_PARTS + FLUES + APPLIANCES + ['plunge_stove', 'plunge_chiller', 'plunge_wall_tile']]})
+          FIREBOXES + STOVE_PARTS + FLUES + APPLIANCES + ['copper_basin', 'plunge_stove', 'plunge_chiller', 'plunge_wall_tile']]})
     write('data/minecraft/tags/block/mineable/axe.json', {'values': [f'{NS}:{n}' for n in
-          ['bath_gauge', 'smoke_vent', 'plunge_wall_wood', 'plunge_wall_composite', 'plunge_bench', 'plunge_thermometer']]})
+          ['bath_gauge', 'smoke_vent', 'water_barrel', 'wooden_basin', 'plunge_wall_wood', 'plunge_wall_composite', 'plunge_bench', 'plunge_thermometer']]})
     write('data/minecraft/tags/block/mineable/shovel.json', {'values': [f'{NS}:sawdust']})
 
     def opt(values):
@@ -142,6 +143,10 @@ def data():
     shaped('stove_cladding', ['SC', 'CS'], {'S': 'minecraft:smooth_stone', 'C': 'minecraft:clay_ball'}, count=4)
     shaped('chimney', ['B B', 'B B', 'B B'], {'B': 'minecraft:brick'}, count=4)
     shaped('stove_pipe', ['I I', 'I I', 'I I'], {'I': 'minecraft:iron_ingot'}, count=8)
+    # water
+    shaped('water_barrel', ['P P', 'I I', 'PPP'], {'P': '#minecraft:planks', 'I': 'minecraft:iron_ingot'})
+    shaped('wooden_basin', ['P P', 'SPS'], {'P': '#minecraft:planks', 'S': 'minecraft:stick'})
+    shaped('copper_basin', ['C C', 'CCC'], {'C': 'minecraft:copper_ingot'})
     # plunge
     shaped('plunge_wall_wood', ['PIP', 'PIP'], {'P': '#minecraft:planks', 'I': 'minecraft:iron_ingot'}, count=4)
     shaped('plunge_wall_composite', ['PSP', 'PSP'], {'P': '#minecraft:planks', 'S': 'minecraft:slime_ball'}, count=4)

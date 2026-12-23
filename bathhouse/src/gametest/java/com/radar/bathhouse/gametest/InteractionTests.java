@@ -17,10 +17,12 @@ import com.radar.bathhouse.block.ApplianceBlockEntity;
 import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeStoveBlockEntity;
 import com.radar.bathhouse.registry.ModBlocks;
+import com.radar.bathhouse.registry.ModComponents;
 import com.radar.bathhouse.registry.ModItems;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.stove.StoveBlockEntity;
@@ -220,7 +222,7 @@ public class InteractionTests {
         ItemStack ladle = LadleItem.filled(ModItems.LADLE.get());
         bot.hold(ladle);
         bot.click(helper, heater, Direction.NORTH);
-        expect(helper, LadleItem.water(bot.held()) == 7, "one portion per throw, left " + LadleItem.water(bot.held()));
+        expect(helper, LadleItem.water(bot.held()) == 0, "a ladle holds one portion, left " + LadleItem.water(bot.held()));
 
         bot.hold(waterBottle());
         bot.click(helper, heater, Direction.NORTH);
@@ -269,7 +271,7 @@ public class InteractionTests {
         bot.teleport(helper, cauldron.north(), 0);
         bot.hold(ladle);
         bot.click(helper, cauldron, Direction.NORTH);
-        expect(helper, LadleItem.water(bot.held()) == 3, "a third of a cauldron is three portions, got " + LadleItem.water(bot.held()));
+        expect(helper, LadleItem.water(bot.held()) == 1, "the cauldron fills the ladle, got " + LadleItem.water(bot.held()));
         expect(helper, helper.getBlockState(cauldron).getValue(LayeredCauldronBlock.LEVEL) == 2, "the cauldron goes down a level");
 
         stove(helper, ModBlocks.STEEL_FIREBOX.get(), true, ModBlocks.CLOSED_HEATER.get(), false);
@@ -277,8 +279,9 @@ public class InteractionTests {
         helper.setBlock(tankPos, ModBlocks.WATER_TANK.get());
         StovePartBlockEntity tank = helper.getBlockEntity(tankPos);
         bot.teleport(helper, FIREBOX.north(), 0);
+        LadleItem.setWater(ladle, 0);
         bot.click(helper, tankPos, Direction.NORTH);
-        expect(helper, LadleItem.water(bot.held()) == 3 && bot.actionBar.contains("empty"), "an empty tank says so: " + bot.actionBar);
+        expect(helper, LadleItem.water(bot.held()) == 0 && bot.actionBar.contains("empty"), "an empty tank says so: " + bot.actionBar);
         bot.hold(new ItemStack(Items.WATER_BUCKET));
         bot.click(helper, tankPos, Direction.NORTH);
         expect(helper, tank.waterAmount() == 1000 && bot.held().is(Items.BUCKET), "a bucket fills the tank: " + tank.waterAmount());
@@ -286,11 +289,16 @@ public class InteractionTests {
             tank.heatWater(true, 14, 1.0);
         }
         expect(helper, tank.hotWater(), "the flue heats the tank");
-        LadleItem.setWater(ladle, 0);
-        bot.hold(ladle);
-        bot.click(helper, tankPos, Direction.NORTH);
-        expect(helper, LadleItem.water(ladle) == 8 && LadleItem.isHot(ladle) && tank.waterAmount() == 0, "eight hot portions from one bucket: "
-                + LadleItem.water(ladle) + ", hot " + LadleItem.isHot(ladle) + ", left " + tank.waterAmount());
+        for (int i = 1; i <= 8; i++) {
+            LadleItem.setWater(ladle, 0);
+            bot.hold(ladle);
+            bot.click(helper, tankPos, Direction.NORTH);
+            expect(helper, LadleItem.water(ladle) == 1 && LadleItem.isHot(ladle) && tank.waterAmount() == 1000 - 125 * i, "eight hot portions from one bucket: "
+                    + i + ". " + LadleItem.water(ladle) + ", hot " + LadleItem.isHot(ladle) + ", left " + tank.waterAmount());
+        }
+        // A ladle from an old world, when it held eight portions, holds one now.
+        ladle.set(ModComponents.LADLE_WATER.get(), 8);
+        expect(helper, LadleItem.water(ladle) == 1, "an old ladle: " + LadleItem.water(ladle));
         bot.leave();
         helper.succeed();
     }
@@ -466,7 +474,7 @@ public class InteractionTests {
         BathGaugeBlockEntity gauge = gauge(helper);
         Bot bot = atStove(helper);
 
-        bot.hold(new ItemStack(ModItems.BATH_BROOM.get()));
+        bot.hold(BathBroomItem.soaked(ModItems.BATH_BROOM.get()));
         bot.use();
         expect(helper, bot.held().getDamageValue() == 0, "a broom does nothing in the street");
         checkText(helper, bot);
@@ -477,6 +485,7 @@ public class InteractionTests {
         bot.use();
         expect(helper, bot.held().getDamageValue() == 1 && bot.player.getHealth() == 11, "the broom works in a lodge: damage "
                 + bot.held().getDamageValue() + ", health " + bot.player.getHealth());
+        expect(helper, BathBroomItem.soaked(bot.held()) == BathBroomItem.SOAKED_USES - 1, "and dries a little: " + BathBroomItem.soaked(bot.held()));
         expect(helper, bot.player.getCooldowns().isOnCooldown(ModItems.BATH_BROOM.get()), "and needs a breath");
         bot.use();
         expect(helper, bot.held().getDamageValue() == 1, "no use during the cooldown");
@@ -533,7 +542,7 @@ public class InteractionTests {
         ItemStack ladle = LadleItem.filled(ModItems.LADLE.get());
         bot.hold(ladle);
         bot.click(helper, FIREBOX.above(), Direction.NORTH);
-        expect(helper, LadleItem.water(bot.held()) == 8, "and the ladle never runs dry");
+        expect(helper, LadleItem.water(bot.held()) == 1, "and the ladle never runs dry");
         bot.leave();
         helper.succeed();
     }
@@ -550,7 +559,7 @@ public class InteractionTests {
         bot.player.setItemInHand(InteractionHand.OFF_HAND, LadleItem.filled(ModItems.LADLE.get()));
         bot.click(helper, FIREBOX.above(), Direction.NORTH);
         int left = LadleItem.water(bot.player.getOffhandItem());
-        expect(helper, left == 7, "broom in the main hand, ladle in the other: the ladle should throw, left " + left);
+        expect(helper, left == 0, "broom in the main hand, ladle in the other: the ladle should throw, left " + left);
         bot.leave();
         helper.succeed();
     }

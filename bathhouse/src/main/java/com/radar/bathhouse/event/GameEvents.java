@@ -2,6 +2,7 @@ package com.radar.bathhouse.event;
 
 import com.radar.bathhouse.Bathhouse;
 import com.radar.bathhouse.block.TakesItems;
+import com.radar.bathhouse.climate.Rooms;
 import com.radar.bathhouse.plunge.PlungeRegistry;
 import com.radar.bathhouse.registry.ModEffects;
 import com.radar.bathhouse.registry.ModTags;
@@ -19,6 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -107,9 +109,15 @@ public final class GameEvents {
     }
 
     @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        Rooms.forget(event.getLevel());
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         BathSessionTracker.clear();
         PlungeTracker.clear();
         PlungeRegistry.clear();
+        Rooms.clear();
     }
 }

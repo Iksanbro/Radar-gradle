@@ -18,6 +18,8 @@ import com.radar.bathhouse.stove.FireboxType;
 import com.radar.bathhouse.stove.FlueMaterial;
 import com.radar.bathhouse.stove.StovePartBlock;
 import com.radar.bathhouse.stove.StovePartType;
+import com.radar.bathhouse.water.VesselType;
+import com.radar.bathhouse.water.WaterVesselBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -66,6 +68,11 @@ public final class ModBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()
                     .ignitedByLava()));
+
+    // --- water
+    public static final DeferredBlock<WaterVesselBlock> WATER_BARREL = vessel(VesselType.BARREL, MapColor.WOOD, SoundType.WOOD);
+    public static final DeferredBlock<WaterVesselBlock> WOODEN_BASIN = vessel(VesselType.WOODEN_BASIN, MapColor.WOOD, SoundType.WOOD);
+    public static final DeferredBlock<WaterVesselBlock> COPPER_BASIN = vessel(VesselType.COPPER_BASIN, MapColor.COLOR_ORANGE, SoundType.COPPER);
 
     // --- plunge parts
     public static final DeferredBlock<PlungeWallBlock> PLUNGE_WALL_WOOD = plungeWall(PlungeMaterial.WOOD, MapColor.WOOD, SoundType.WOOD);
@@ -153,6 +160,14 @@ public final class ModBlocks {
         }
         BlockBehaviour.Properties finalProperties = properties;
         return BLOCKS.register(type.getSerializedName(), () -> new ApplianceBlock(finalProperties, type));
+    }
+
+    private static DeferredBlock<WaterVesselBlock> vessel(VesselType type, MapColor color, SoundType sound) {
+        return BLOCKS.register(type.getSerializedName(), () -> new WaterVesselBlock(BlockBehaviour.Properties.of()
+                .mapColor(color)
+                .strength(1.5F)
+                .sound(sound)
+                .noOcclusion(), type));
     }
 
     private static DeferredBlock<PlungeWallBlock> plungeWall(PlungeMaterial material, MapColor color, SoundType sound) {
