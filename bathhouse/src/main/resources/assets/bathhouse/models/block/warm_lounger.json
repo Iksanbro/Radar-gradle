@@ -189,6 +189,26 @@
       16,
       5
      ]
+    },
+    "east": {
+     "texture": "#warm_lounger_side",
+     "uv": [
+      0,
+      3,
+      1,
+      5
+     ],
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#warm_lounger_side",
+     "uv": [
+      15,
+      3,
+      16,
+      5
+     ],
+     "cullface": "west"
     }
    }
   },
@@ -240,6 +260,26 @@
       16,
       5
      ]
+    },
+    "east": {
+     "texture": "#warm_lounger_side",
+     "uv": [
+      0,
+      3,
+      1,
+      5
+     ],
+     "cullface": "east"
+    },
+    "west": {
+     "texture": "#warm_lounger_side",
+     "uv": [
+      15,
+      3,
+      16,
+      5
+     ],
+     "cullface": "west"
     }
    }
   }

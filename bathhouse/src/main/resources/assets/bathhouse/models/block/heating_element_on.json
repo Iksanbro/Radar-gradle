@@ -85,7 +85,7 @@
    "to": [
     13.1,
     13.1,
-    1.5
+    2
    ],
    "faces": {
     "west": {
@@ -93,7 +93,7 @@
      "uv": [
       3,
       3,
-      4.5,
+      5,
       6
      ],
      "cullface": "north"
@@ -109,13 +109,13 @@
    "to": [
     2.9,
     13.1,
-    1.5
+    2
    ],
    "faces": {
     "east": {
      "texture": "#firebox_inside",
      "uv": [
-      11.5,
+      11,
       3,
       13,
       6
@@ -133,14 +133,14 @@
    "to": [
     13.1,
     9.9,
-    1.5
+    2
    ],
    "faces": {
     "up": {
      "texture": "#firebox_inside",
      "uv": [
       3,
-      4.5,
+      4,
       13,
       6
      ],
@@ -157,7 +157,7 @@
    "to": [
     13.1,
     13.1,
-    1.5
+    2
    ],
    "faces": {
     "down": {
@@ -166,7 +166,7 @@
       3,
       3,
       13,
-      4.5
+      5
      ],
      "cullface": "north"
     }
@@ -176,12 +176,36 @@
    "from": [
     2.9,
     9.9,
-    1.5
+    2
    ],
    "to": [
     13.1,
     13.1,
-    1.5
+    2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#firebox_inside",
+     "uv": [
+      3,
+      3,
+      13,
+      6
+     ],
+     "cullface": "north"
+    }
+   }
+  },
+  {
+   "from": [
+    3.6,
+    10.5,
+    0.4
+   ],
+   "to": [
+    12.4,
+    12.5,
+    1.6
    ],
    "neoforge_data": {
     "block_light": 15,
@@ -193,12 +217,47 @@
     "north": {
      "texture": "#heating_coils_on",
      "uv": [
-      0,
       1,
-      10,
-      4
-     ],
-     "cullface": "north"
+      1,
+      9.8,
+      3
+     ]
+    },
+    "up": {
+     "texture": "#heating_coils_on",
+     "uv": [
+      1,
+      1,
+      9.8,
+      2.2
+     ]
+    },
+    "down": {
+     "texture": "#heating_coils_on",
+     "uv": [
+      1,
+      2,
+      9.8,
+      3.2
+     ]
+    },
+    "east": {
+     "texture": "#heating_coils_on",
+     "uv": [
+      1,
+      1,
+      2.2,
+      3
+     ]
+    },
+    "west": {
+     "texture": "#heating_coils_on",
+     "uv": [
+      1,
+      1,
+      2.2,
+      3
+     ]
     }
    }
   },
@@ -629,16 +688,6 @@
      ],
      "cullface": "up"
     },
-    "east": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      16,
-      2
-     ],
-     "cullface": "east"
-    },
     "west": {
      "texture": "#heating_element_top",
      "uv": [
@@ -647,26 +696,6 @@
       16,
       2
      ]
-    },
-    "north": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ],
-     "cullface": "north"
-    },
-    "south": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ],
-     "cullface": "south"
     }
    }
   },
@@ -700,36 +729,6 @@
       16,
       2
      ]
-    },
-    "west": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      16,
-      2
-     ],
-     "cullface": "west"
-    },
-    "north": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ],
-     "cullface": "north"
-    },
-    "south": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ],
-     "cullface": "south"
     }
    }
   },
@@ -755,40 +754,12 @@
      ],
      "cullface": "up"
     },
-    "east": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ]
-    },
-    "west": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ]
-    },
-    "north": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      12,
-      2
-     ],
-     "cullface": "north"
-    },
     "south": {
      "texture": "#heating_element_top",
      "uv": [
+      2,
       0,
-      0,
-      12,
+      14,
       2
      ]
     }
@@ -816,42 +787,14 @@
      ],
      "cullface": "up"
     },
-    "east": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ]
-    },
-    "west": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      2,
-      2
-     ]
-    },
     "north": {
      "texture": "#heating_element_top",
      "uv": [
+      2,
       0,
-      0,
-      12,
+      14,
       2
      ]
-    },
-    "south": {
-     "texture": "#heating_element_top",
-     "uv": [
-      0,
-      0,
-      12,
-      2
-     ],
-     "cullface": "south"
     }
    }
   }

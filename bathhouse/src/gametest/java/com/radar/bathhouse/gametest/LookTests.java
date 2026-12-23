@@ -423,8 +423,17 @@ public class LookTests {
             }
         }
         if (json.has("elements")) {
+            List<Side> sides = new ArrayList<>();
             for (JsonElement element : json.getAsJsonArray("elements")) {
                 checkElement(id, element.getAsJsonObject(), names, missing);
+                Side.collect(element.getAsJsonObject(), sides);
+            }
+            for (int i = 0; i < sides.size(); i++) {
+                for (int j = 0; j < i; j++) {
+                    if (sides.get(i).flickersWith(sides.get(j))) {
+                        missing.add("one side in the same place as another: " + sides.get(i) + " and " + sides.get(j) + " of " + id);
+                    }
+                }
             }
         }
         if (json.has("overrides")) {
@@ -465,6 +474,93 @@ public class LookTests {
             if (angle != 0.0F && angle != 22.5F && angle != 45.0F) {
                 missing.add("turn of a part by " + angle + " of " + id);
             }
+        }
+    }
+
+    /** One side of a straight part of a model: a rectangle in a plane. a and b are the two axes along the plane. */
+    private record Side(Direction direction, String texture, float plane, float a0, float b0, float a1, float b1, float[] uv, int rotation) {
+        /** Overlaps smaller than this, in pixels, nobody sees. */
+        private static final float SEEN = 0.3F;
+
+        static void collect(JsonObject element, List<Side> out) {
+            if (element.has("rotation")) {
+                return;
+            }
+            float[] from = floats(element.getAsJsonArray("from"));
+            float[] to = floats(element.getAsJsonArray("to"));
+            for (Map.Entry<String, JsonElement> face : element.getAsJsonObject("faces").entrySet()) {
+                Direction direction = Direction.byName(face.getKey());
+                JsonObject side = face.getValue().getAsJsonObject();
+                int across = direction.getAxis().ordinal();
+                int a = across == 0 ? 2 : 0;
+                int b = across == 1 ? 2 : 1;
+                out.add(new Side(direction, side.get("texture").getAsString(), (direction.getAxisDirection() == Direction.AxisDirection.POSITIVE ? to : from)[across],
+                        from[a], from[b], to[a], to[b], floats(side.getAsJsonArray("uv")), side.has("rotation") ? side.get("rotation").getAsInt() / 90 : 0));
+            }
+        }
+
+        private static float[] floats(com.google.gson.JsonArray array) {
+            float[] out = new float[array.size()];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = array.get(i).getAsFloat();
+            }
+            return out;
+        }
+
+        /** The place in the texture that is shown at (a, b), the way the game lays it out. */
+        private float[] at(float a, float b) {
+            float s = (a - a0) / (a1 - a0);
+            float t = (b - b0) / (b1 - b0);
+            switch (direction) { // s along the picture, t down it
+                case NORTH, EAST -> {
+                    s = 1 - s;
+                    t = 1 - t;
+                }
+                case SOUTH, WEST, DOWN -> t = 1 - t;
+                default -> {
+                }
+            }
+            float u = 0;
+            float v = 0;
+            float[] weight = {(1 - s) * (1 - t), (1 - s) * t, s * t, s * (1 - t)};
+            for (int corner = 0; corner < 4; corner++) {
+                int turned = (corner + rotation) % 4;
+                u += weight[corner] * uv[turned < 2 ? 0 : 2];
+                v += weight[corner] * uv[turned == 0 || turned == 3 ? 1 : 3];
+            }
+            return new float[]{u, v};
+        }
+
+        /** Two sides in one plane that show different pixels: the game cannot decide which one is in front. */
+        boolean flickersWith(Side other) {
+            if (direction != other.direction || Math.abs(plane - other.plane) > 0.01F) {
+                return false;
+            }
+            float left = Math.max(a0, other.a0);
+            float right = Math.min(a1, other.a1);
+            float low = Math.max(b0, other.b0);
+            float high = Math.min(b1, other.b1);
+            if (right - left < SEEN || high - low < SEEN) {
+                return false;
+            }
+            if (!texture.equals(other.texture)) {
+                return true;
+            }
+            for (float a : new float[]{left, right}) {
+                for (float b : new float[]{low, high}) {
+                    float[] mine = at(a, b);
+                    float[] theirs = other.at(a, b);
+                    if (Math.abs(mine[0] - theirs[0]) > 0.05F || Math.abs(mine[1] - theirs[1]) > 0.05F) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public String toString() {
+            return direction + " " + texture + " at " + plane + ", " + a0 + ".." + a1 + " x " + b0 + ".." + b1;
         }
     }
 

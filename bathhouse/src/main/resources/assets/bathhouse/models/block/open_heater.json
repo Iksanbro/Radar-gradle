@@ -6,7 +6,8 @@
   "boiler_plate": "bathhouse:block/boiler_plate",
   "fittings": "bathhouse:block/fittings",
   "open_heater_mesh": "bathhouse:block/open_heater_mesh",
-  "stove_cast_iron_side": "bathhouse:block/stove_cast_iron_side"
+  "stove_cast_iron_side": "bathhouse:block/stove_cast_iron_side",
+  "stove_pipe_end": "bathhouse:block/stove_pipe_end"
  },
  "elements": [
   {
@@ -745,6 +746,16 @@
       11,
       15
      ]
+    },
+    "up": {
+     "texture": "#stove_pipe_end",
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "cullface": "up"
     }
    }
   }

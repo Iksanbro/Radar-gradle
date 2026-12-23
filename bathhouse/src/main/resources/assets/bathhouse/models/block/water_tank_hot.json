@@ -713,50 +713,50 @@
     "north": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      12.6,
+      9.7
      ],
      "cullface": "north"
     },
     "south": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      12.6,
+      9.7
      ],
      "cullface": "north"
     },
     "east": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      9.8,
+      9.7
      ],
      "cullface": "north"
     },
     "west": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      9.8,
+      9.7
      ],
      "cullface": "north"
     },
     "up": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      12.6,
+      9.7
      ],
      "neoforge_data": {
       "color": "FFF5F5F5"
@@ -766,10 +766,10 @@
     "down": {
      "texture": "#boiler_fittings",
      "uv": [
-      0,
-      11,
-      3,
-      12
+      9,
+      9,
+      12.6,
+      9.7
      ],
      "cullface": "north"
     }

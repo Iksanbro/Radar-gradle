@@ -30,8 +30,11 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -52,6 +55,20 @@ public class VesselTests {
 
     private static int shown(GameTestHelper helper, BlockPos pos) {
         return helper.getBlockState(pos).getValue(WaterVesselBlock.WATER);
+    }
+
+    /** One can grab the basin by its long staves, but does not stumble over them. */
+    @GameTest(template = EMPTY)
+    public static void outlinesFollowTheVessel(GameTestHelper helper) {
+        for (Direction.Axis axis : new Direction.Axis[]{Direction.Axis.X, Direction.Axis.Z}) {
+            BlockState basin = ModBlocks.WOODEN_BASIN.get().defaultBlockState().setValue(WaterVesselBlock.AXIS, axis);
+            var outline = basin.getShape(helper.getLevel(), helper.absolutePos(AT));
+            expect(helper, outline.bounds().maxY == 11.5 / 16, "up to the grips: " + outline.bounds());
+            expect(helper, basin.getCollisionShape(helper.getLevel(), helper.absolutePos(AT)).bounds().maxY == 7.0 / 16, "low enough to step over");
+            boolean grip = !Shapes.joinIsNotEmpty(outline, axis == Direction.Axis.X ? Block.box(1, 7, 5, 2.5, 11.5, 11) : Block.box(5, 7, 1, 11, 11.5, 2.5), BooleanOp.ONLY_SECOND);
+            expect(helper, grip, "the grips are at the ends of its axis " + axis);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY)

@@ -189,8 +189,10 @@ public class FlueTests {
         BlockPos pos = new BlockPos(3, 2, 3);
         for (Block pipe : new Block[]{ModBlocks.CHIMNEY.get(), ModBlocks.STOVE_PIPE.get()}) {
             double r = pipe == ModBlocks.CHIMNEY.get() ? 0.25 : 0.1875;
-            var upright = flue(pipe).getShape(helper.getLevel(), helper.absolutePos(pos)).bounds();
+            var upright = flue(pipe).setValue(ChimneyBlock.TOP, false).setValue(ChimneyBlock.DOWN, true).getShape(helper.getLevel(), helper.absolutePos(pos)).bounds();
             expect(helper, upright.minY == 0 && upright.maxY == 1 && upright.minX == 0.5 - r && upright.maxZ == 0.5 + r, "a pillar: " + upright);
+            var end = flue(pipe).getShape(helper.getLevel(), helper.absolutePos(pos)).bounds();
+            expect(helper, end.minY == 0 && end.minX == 0.1875 && end.maxZ == 0.8125, "a crown or a cap at its end: " + end);
             var lying = flue(pipe, Direction.EAST).getShape(helper.getLevel(), helper.absolutePos(pos)).bounds();
             expect(helper, lying.minX == 0 && lying.maxX == 1 && lying.minY == 0.5 - r && lying.maxY == 0.5 + r, "open at the other end, so it goes all the way: " + lying);
             var knee = flue(pipe, Direction.EAST).setValue(ChimneyBlock.TOP, false).getShape(helper.getLevel(), helper.absolutePos(pos)).bounds();

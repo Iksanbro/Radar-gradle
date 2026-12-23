@@ -344,8 +344,8 @@ def open_heater():
     out.save(p.clouds(FULL, 1.0, 5, 5, 141).light(FULL, 0.6), 'block/open_heater_mesh')
 
 
-def pressure_gauge(rim, up):
-    """A dial of 8x8 with a needle, resting on the left or up in the red."""
+def pressure_gauge(rim):
+    """A dial of 8x8; the needle is a part of the model."""
     p = Paint(w=8, h=8)
     p.sprite([".rrrrrr.", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", "rwwwwwwr", ".rrrrrr."],
              {'r': (rim, 4.6), 'w': (TILE_WHITE, 6.8)})
@@ -356,9 +356,7 @@ def pressure_gauge(rim, up):
         p.add(x, y, -1.8)
     for x, y, r, t in ((1, 4, GREEN, 4), (1, 3, GREEN, 5), (2, 2, GREEN, 5), (3, 1, AMBER, 5), (4, 1, AMBER, 5), (5, 2, RED, 4.6), (6, 3, RED, 4.4), (6, 4, RED, 4)):
         p.put(x, y, r, t)
-    for x, y in (((4, 3), (5, 3)) if up else ((3, 5), (2, 5))):
-        p.put(x, y, INK, 1.5)
-    return p.put(3, 4, INK, 1).put(4, 4, INK, 3)
+    return p
 
 
 def boiler():
@@ -378,9 +376,9 @@ def boiler():
     p.push((3, 3, 12, 12), -0.6)
     out.save(bolts(p, ((1, 1), (13, 1), (1, 13), (13, 13)), 1.6), 'block/boiler_plate')
 
-    # 8x8 at (0, 0): pressure gauge, resting; at (8, 0): under steam. 5x5 at (0, 8): valve wheel
+    # 8x8 at (0, 0): pressure gauge. 5x5 at (0, 8): valve wheel. 8x4 at (8, 8): red paint
     p = Paint()
-    p.over(pressure_gauge(BRASS, False)).over(pressure_gauge(BRASS, True), 8, 0)
+    p.over(pressure_gauge(BRASS))
     p.sprite([".rrr.", "r.r.r", "rrhrr", "r.r.r", ".rrr."], {'r': (RED, 4.4), 'h': (BRASS, 6)}, 0, 8)
     p.light((0, 8, 4, 12), 1.8)
     p.fill((8, 8, 15, 11), RED, 4.6).bevel((8, 8, 15, 11), 1.2, -1.4)
@@ -518,7 +516,7 @@ def steam_generator():
     for on in (False, True):
         p = shell(205)
         p.push((2, 2, 11, 11), -0.6)
-        p.over(pressure_gauge(INOX, on), 2, 2)
+        p.over(pressure_gauge(INOX), 2, 2)
         p.hline(3, 10, 10, -1.6).vline(10, 3, 9, -1.4)
         # a switch and two lamps
         p.fill((12, 8, 13, 10), INK, 3).put(12, 8 if on else 10, INOX, 7).put(13, 8 if on else 10, INOX, 5)
@@ -1403,6 +1401,13 @@ def items():
             for x, y in ((2, 1), (6, 2)):
                 p.sprite(curl, {'#': (IVORY, 7.6)}, x, y).sprite(curl, {'#': (IVORY, 4.4)}, x + 1, y)
         out.save(p, 'item/' + name)
+    # what one sees in it when it is in the hand: cold water above, hot below
+    p = Paint(WATER, 5.0)
+    for y, r, t in ((0, WATER, 5.2), (8, SKY, 6.0)):
+        p.fill((0, y, 15, y + 7), r, t).clouds((0, y, 15, y + 7), 1.2, 3, 2, 611 + y)
+        for x, dy, n in ((1, 2, 3), (4, 5, 2), (5, 1, 1), (2, 6, 1)):
+            p.hline(x, x + n - 1, y + dy, 1.8)
+    out.save(p, 'item/ladle_water')
 
     # ---- broom: a bundle of birch twigs, leaves pointing up
     p = Paint()

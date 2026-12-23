@@ -58,6 +58,8 @@ public class ChimneyBlock extends Block {
     private final FlueMaterial material;
     /** Outlines by the {@link #arms} of the state. */
     private final VoxelShape[] shapes = new VoxelShape[1 << 6];
+    /** The upper end of an upright flue. */
+    private final VoxelShape crowned;
 
     public ChimneyBlock(Properties properties, FlueMaterial material) {
         super(properties);
@@ -78,6 +80,10 @@ public class ChimneyBlock extends Block {
             }
             shapes[arms] = shape;
         }
+        crowned = switch (material) {
+            case BRICK -> Shapes.or(box(4, 0, 4, 12, 16, 12), box(3, 12, 3, 13, 15, 13));
+            case METAL -> Shapes.or(box(5, 0, 5, 11, 15, 11), box(3, 13, 3, 13, 14, 13));
+        };
     }
 
     private static VoxelShape arm(Direction side, int lo, int hi) {
@@ -248,7 +254,11 @@ public class ChimneyBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(BUILT_IN) ? Shapes.block() : shapes[arms(state)];
+        if (state.getValue(BUILT_IN)) {
+            return Shapes.block();
+        }
+        int arms = arms(state);
+        return state.getValue(TOP) && arms == (bit(Direction.UP) | bit(Direction.DOWN)) ? crowned : shapes[arms];
     }
 
     // ------------------------------------------------------------------------------------------- smoke

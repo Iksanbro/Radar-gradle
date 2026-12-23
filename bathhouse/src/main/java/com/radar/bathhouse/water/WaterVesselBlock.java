@@ -76,8 +76,12 @@ public class WaterVesselBlock extends BaseEntityBlock implements TakesItems {
             TYPE_CODEC.fieldOf("vessel").forGetter(WaterVesselBlock::type)
     ).apply(instance, WaterVesselBlock::new));
     private static final VoxelShape BARREL = hollow(Block.box(1, 0, 1, 15, 16, 15), Block.box(3, 2, 3, 13, 16, 13));
-    private static final VoxelShape WOODEN = hollow(Block.box(2, 0, 2, 14, 7, 14), Block.box(4, 1, 4, 12, 7, 12));
-    private static final VoxelShape COPPER = hollow(Shapes.or(Block.box(3, 0, 3, 13, 3, 13), Block.box(1, 3, 1, 15, 6, 15)), Block.box(3, 1, 3, 13, 6, 13));
+    private static final VoxelShape WOODEN = hollow(Block.box(1, 0, 1, 15, 7, 15), Block.box(2.5, 1, 2.5, 13.5, 7, 13.5));
+    /** With the long staves one carries it by; nobody stumbles over those. */
+    private static final VoxelShape WOODEN_X = Shapes.or(WOODEN, Block.box(1, 7, 5, 2.5, 11.5, 11), Block.box(13.5, 7, 5, 15, 11.5, 11));
+    private static final VoxelShape WOODEN_Z = Shapes.or(WOODEN, Block.box(5, 7, 1, 11, 11.5, 2.5), Block.box(5, 7, 13.5, 11, 11.5, 15));
+    private static final VoxelShape COPPER = hollow(Shapes.or(Block.box(3, 0, 3, 13, 1, 13), Block.box(2, 1, 2, 14, 3, 14), Block.box(1, 3, 1, 15, 6, 15)),
+            Shapes.or(Block.box(3, 1, 3, 13, 3, 13), Block.box(2, 3, 2, 14, 6, 14)));
     /** Water taken by a glass bottle, mB. */
     private static final int BOTTLE = 250;
     private static final float RAIN_CHANCE = 0.1F;
@@ -124,9 +128,14 @@ public class WaterVesselBlock extends BaseEntityBlock implements TakesItems {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (type) {
             case BARREL -> BARREL;
-            case WOODEN_BASIN -> WOODEN;
+            case WOODEN_BASIN -> state.getValue(AXIS) == Direction.Axis.X ? WOODEN_X : WOODEN_Z;
             case COPPER_BASIN -> COPPER;
         };
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return type == VesselType.WOODEN_BASIN ? WOODEN : super.getCollisionShape(state, level, pos, context);
     }
 
     @Override

@@ -67,7 +67,7 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
     ).apply(instance, StovePartBlock::new));
     private static final VoxelShape PILLAR = Block.box(4, 0, 4, 12, 16, 12);
     private static final VoxelShape PIPE = Block.box(5, 0, 5, 11, 16, 11);
-    private static final VoxelShape TANK = Block.box(1, 0, 1, 15, 16, 15);
+    private static final VoxelShape TANK = Shapes.or(Block.box(1, 0, 1, 15, 13, 15), Block.box(0.5, 13, 0.5, 15.5, 14.5, 15.5), Block.box(3, 14.5, 3, 13, 16, 13));
 
     private final StovePartType type;
 

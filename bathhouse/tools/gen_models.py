@@ -37,8 +37,13 @@ def model(name, m):
     write(f'models/block/{name}.json', m.json() if isinstance(m, Model) else m)
 
 
-def item(name, block=None):
-    write(f'models/item/{name}.json', {'parent': f'{NS}:block/{block or name}'})
+def item(name, block=None, front=False, lift=0):
+    """front: the hand shows the front of the block, as with a furnace. lift: for something flat, that is held higher."""
+    out = {'parent': f'{NS}:block/{block or name}'}
+    if front or lift:
+        right = {'rotation': [0, 135 if front else 45, 0], 'translation': [0, lift, 0], 'scale': [0.4] * 3}
+        out['display'] = {'firstperson_righthand': right, 'firstperson_lefthand': {**right, 'rotation': [0, 135 if front else 225, 0]}}
+    write(f'models/item/{name}.json', out)
 
 
 def variant(name, y=0, x=0):
@@ -69,6 +74,21 @@ def parts(name, *pieces):
 def flat_item(name, texture=None, handheld=False, **extra):
     write(f'models/item/{name}.json', {'parent': 'minecraft:item/' + ('handheld' if handheld else 'generated'),
                                        'textures': {'layer0': f'{NS}:item/{texture or name}'}, **extra})
+
+
+def pointer(m, cx, cy, degrees, r0, r1, half, z0, z1, material):
+    """Something small that points outwards from the centre of a dial, so many degrees clockwise from the top (a multiple of 22.5)."""
+    side = round(degrees / 90)
+    turn = 90 * side - degrees
+    x0, y0, x1, y1 = ((-half, r0, half, r1), (r0, -half, r1, half), (-half, -r1, half, -r0), (-r1, -half, -r0, half))[side % 4]
+    return m.swatch((cx + x0, cy + y0, z0), (cx + x1, cy + y1, z1), tex('bath_gauge_marks'), *material, sides=('front', 'left', 'right', 'up', 'down'),
+                    rot=('z', turn, (cx, cy, z0)) if turn else None)
+
+
+def needle(m, cx, cy, degrees, length, z):
+    """The black needle of a pressure gauge with its hub."""
+    pointer(m, cx, cy, degrees, -0.8, length, 0.3, z, z + 0.2, (12, 0))
+    return m.swatch((cx - 0.5, cy - 0.5, z), (cx + 0.5, cy + 0.5, z + 0.4), FITTINGS, *IRON, sides=('front', 'left', 'right', 'up', 'down'))
 
 
 def body_of(look, front, plain=False, cutout=True):
@@ -150,19 +170,20 @@ def fireboxes():
         m.body(front=front, side=tex('heating_element_side'), bottom=tex('stove_steel_top'))
         coils = tex(f'heating_coils{on}')
         hole = (3, 10, 13, 13)
-        m.recess(hole, 1.5, tex('firebox_inside'), coils, glow=lit, back_uv=[0, 1, 10, 4])
+        m.recess(hole, 2, tex('firebox_inside'), tex('firebox_inside'))
+        m.box((3.6, 10.5, -1.6), (12.4, 12.5, -0.4), {'front': (coils, [1, 1, 9.8, 3]), 'up': (coils, [1, 1, 9.8, 2.2]), 'down': (coils, [1, 2, 9.8, 3.2]),
+                                                      'left': (coils, [1, 1, 2.2, 3]), 'right': (coils, [1, 1, 2.2, 3])}, glow=lit)
         m.ring((1, 8, 15, 15), hole, 0, 0.6, front)
         m.swatch((11, 3, 0), (14, 6, 1), FITTINGS, *INOX).swatch((12, 4, 1), (13, 6, 1.6), FITTINGS, *IRON)
         # the top: a rim, and the coils a little below it
         m.box((0, 14, -16), (16, 14, 0), {'up': (coils, None)}, glow=lit)
         top = tex('heating_element_top')
-        for a, b in (((0, 14, -16), (2, 16, 0)), ((14, 14, -16), (16, 16, 0)), ((2, 14, -2), (14, 16, 0)), ((2, 14, -16), (14, 16, -14))):
-            m.box(a, b, {'up': (top, None), 'left': (top, [0, 0, b[2] - a[2], 2]), 'right': (top, [0, 0, b[2] - a[2], 2]),
-                         'front': (top, [0, 0, b[0] - a[0], 2]), 'back': (top, [0, 0, b[0] - a[0], 2])})
+        for a, b, inner in (((0, 14, -16), (2, 16, 0), 'right'), ((14, 14, -16), (16, 16, 0), 'left'), ((2, 14, -2), (14, 16, 0), 'back'), ((2, 14, -16), (14, 16, -14), 'front')):
+            m.box(a, b, {'up': (top, None), inner: (top, [2, 0, 14, 2] if inner in ('front', 'back') else [0, 0, 16, 2])})
         model(f'heating_element{on}', m)
     for name in ('steel_firebox', 'cast_iron_firebox', 'brick_firebox', 'heating_element'):
         states(name, {'facing': FACINGS, 'lit': BOOL}, lambda facing, lit, n=name: variant(n + ('_on' if lit == 'true' else ''), FACINGS[facing]))
-        item(name)
+        item(name, front=True)
 
 
 def ash_pits():
@@ -186,7 +207,7 @@ def ash_pits():
             model(f'ash_pit_{look}' + ('_full' if full else ''), m)
     states('ash_pit', {'facing': FACINGS, 'active': BOOL, 'look': LOOKS},
            lambda facing, active, look: variant(f'ash_pit_{look}' + ('_full' if active == 'true' else ''), FACINGS[facing]))
-    item('ash_pit', 'ash_pit_steel')
+    item('ash_pit', 'ash_pit_steel', front=True)
 
 
 def closed_heaters():
@@ -216,7 +237,7 @@ def closed_heaters():
             model(f'closed_heater_{look}' + ('_filled' if filled else ''), m)
     states('closed_heater', {'facing': FACINGS, 'active': BOOL, 'look': LOOKS},
            lambda facing, active, look: variant(f'closed_heater_{look}' + ('_filled' if active == 'true' else ''), FACINGS[facing]))
-    item('closed_heater', 'closed_heater_steel_filled')
+    item('closed_heater', 'closed_heater_steel_filled', front=True)
 
 
 def open_heater():
@@ -240,14 +261,14 @@ def open_heater():
             for kind, a, b, rot in ((0, (1.6, 11.5, -5.6), (6, 14.6, -1.6), None), (2, (6.4, 11.5, -5), (10.4, 14, -1.7), None), (1, (10.6, 11.5, -6), (14.4, 15, -1.8), None),
                                     (3, (1.7, 11.5, -10.4), (5.6, 15.4, -6), ('y', 22.5, (3.6, 13, -8))), (1, (5.4, 12, -10.6), (10.6, 16, -5.6), None),
                                     (2, (10.6, 11.5, -10.6), (14.4, 14.8, -6.4), ('y', -22.5, (12.5, 13, -8.5))), (1, (1.8, 11.5, -14.4), (6, 14.4, -10.6), None),
-                                    (0, (6.2, 11.5, -14.3), (10, 15, -10.6), None), (2, (10.2, 11.5, -14.4), (14.3, 14.6, -10.8), None)):
+                                    (0, (6.2, 11.5, -14.3), (9.8, 15, -10.6), None), (2, (10.2, 11.5, -14.4), (14.3, 14.6, -10.8), None)):
                 if not (piped and a == (5.4, 12, -10.6)):  # the stone in the middle makes way for the pipe
                     rock(m, kind, a, b, rot, sides=('front', 'back', 'left', 'right', 'up'))
         if piped:
             pipe_piece(m, 'y', 12 if filled else 1, 16)
             clamp_ring(m, 'y', 15, 16, True)
         elif not filled:
-            m.box((5, 1, -11), (11, 16, -5), {s: (tex('stove_cast_iron_side'), [5, 0, 11, 15]) for s in ('front', 'back', 'left', 'right')})
+            m.box((5, 1, -11), (11, 16, -5), {**{s: (tex('stove_cast_iron_side'), [5, 0, 11, 15]) for s in ('front', 'back', 'left', 'right')}, 'up': (MOUTH, [5, 5, 11, 11])})
         model('open_heater' + ('_piped' if piped else '') + ('_filled' if filled else ''), m)
     states('open_heater', {'facing': FACINGS, 'active': BOOL, 'piped': BOOL}, lambda facing, active, piped: variant(
         'open_heater' + ('_piped' if piped == 'true' else '') + ('_filled' if active == 'true' else ''), FACINGS[facing]))
@@ -263,17 +284,6 @@ def barrel(m, y0, y1, texture, grow=0.0):
     return m
 
 
-def hoop(m, y0, y1, metal, grow):
-    for a, b in ((3, 1), (2, 2), (1, 3)):
-        lo, hi = (a - grow, y0, -16 + b - grow), (16 - a + grow, y1, -b + grow)
-        w = min(8, hi[0] - lo[0]), min(8, hi[2] - lo[2])
-        u, v = metal
-        m.box(lo, hi, {'front': (FITTINGS, [u, v, u + 8, v + y1 - y0]), 'back': (FITTINGS, [u, v, u + 8, v + y1 - y0]),
-                       'left': (FITTINGS, [u, v, u + 8, v + y1 - y0]), 'right': (FITTINGS, [u, v, u + 8, v + y1 - y0]),
-                       'up': (FITTINGS, [u, v, u + w[0], v + w[1]])})
-    return m
-
-
 def boiler():
     plate, fit = tex('boiler_plate'), tex('boiler_fittings')
     for steam in (False, True):
@@ -281,23 +291,26 @@ def boiler():
         for y0, y1 in ((0, 1), (15, 16)):
             m.box((0, y0, -16), (16, y1, 0), {s: (plate, None if s in ('up', 'down') else [0, 0, 16, 1]) for s in ('front', 'back', 'left', 'right', 'up', 'down')})
         for x, z in ((0, -16), (15, -16), (0, -1), (15, -1)):
-            m.swatch((x, 1, z), (x + 1, 15, z + 1), FITTINGS, *IRON, sides=('front', 'back', 'left', 'right'))
+            for y in (1, 8):
+                m.swatch((x, y, z), (x + 1, y + 7, z + 1), FITTINGS, *IRON, sides=('front', 'back', 'left', 'right'))
         barrel(m, 1, 15, tex('boiler_side'))
-        hoop(m, 2.5, 4, BRASS, 0.4)
-        hoop(m, 12, 13.5, BRASS, 0.4)
+        band(m, 2.5, 4, 7.4, BRASS_HOOP, 6.9)
+        band(m, 12, 13.5, 7.4, BRASS_HOOP, 6.9)
         # pressure gauge
-        g = 8 if steam else 0
-        m.box((5, 5.5, -1), (11, 11.5, 0.2), {'front': (fit, [g, 0, g + 8, 8])})
-        m.swatch((6, 5.5, -1), (10, 6.5, 0.1), FITTINGS, *BRASS, sides=('down',)).swatch((6, 10.5, -1), (10, 11.5, 0.1), FITTINGS, *BRASS, sides=('up',))
-        m.swatch((5, 6.5, -1), (6, 10.5, 0.1), FITTINGS, *BRASS, sides=('left',)).swatch((10, 6.5, -1), (11, 10.5, 0.1), FITTINGS, *BRASS, sides=('right',))
+        x = 3.4
+        m.box((x, 5.5, -1), (x + 6, 11.5, 0.2), {'front': (fit, [0, 0, 8, 8])})
+        needle(m, x + 3, 8.1, 22.5 if steam else -112.5, 2, 0.2)
+        m.swatch((x + 1, 5.5, -1), (x + 5, 6.5, 0.1), FITTINGS, *BRASS, sides=('down',)).swatch((x + 1, 10.5, -1), (x + 5, 11.5, 0.1), FITTINGS, *BRASS, sides=('up',))
+        m.swatch((x, 6.5, -1), (x + 1, 10.5, 0.1), FITTINGS, *BRASS, sides=('left',)).swatch((x + 5, 6.5, -1), (x + 6, 10.5, 0.1), FITTINGS, *BRASS, sides=('right',))
         # steam pipe with a red valve
-        m.swatch((12, 1, -1.8), (13.6, 15, -0.2), FITTINGS, *COPPER, sides=('front', 'left', 'right'))
+        for y in (1, 8):
+            m.swatch((12, y, -1.8), (13.6, y + 7, -0.2), FITTINGS, *COPPER, sides=('front', 'left', 'right'))
         m.swatch((11.7, 7.5, -2), (13.9, 9.5, 0), FITTINGS, *BRASS, sides=('front', 'left', 'right', 'up', 'down'))
-        m.swatch((12.5, 8.2, 0), (13.1, 8.8, 0.8), FITTINGS, *IRON)
-        m.box((10.8, 6.5, 0.8), (14.8, 10.5, 0.8), {'front': (fit, [0, 8, 7, 15]), 'back': (fit, [0, 8, 7, 15])})
+        m.swatch((12.5, 8.2, 0), (13.1, 8.8, 1.1), FITTINGS, *IRON)
+        m.box((10.3, 6, 0.8), (15.3, 11, 0.8), {'front': (fit, [0, 8, 5, 13]), 'back': (fit, [0, 8, 5, 13])})
         model('boiler' + ('_on' if steam else ''), m)
     states('boiler', {'facing': FACINGS, 'active': BOOL}, lambda facing, active: variant('boiler' + ('_on' if active == 'true' else ''), FACINGS[facing]))
-    item('boiler')
+    item('boiler', front=True)
 
 
 def water_tank():
@@ -318,10 +331,10 @@ def water_tank():
         # tap
         m.swatch((4, 4, -1), (6.4, 6.2, 1.6), FITTINGS, *BRASS).swatch((4.4, 2.6, 0.2), (6, 4, 1.4), FITTINGS, *BRASS, sides=('front', 'back', 'left', 'right', 'down'))
         m.swatch((4.8, 6.2, 0), (5.6, 7.2, 0.8), FITTINGS, *IRON)
-        m.box((3.4, 7.2, 0), (7, 7.9, 0.8), {s: (tex('boiler_fittings'), [0, 11, 3, 12]) for s in ('front', 'back', 'left', 'right', 'up', 'down')})
+        m.box((3.4, 7.2, 0), (7, 7.9, 0.8), {s: (tex('boiler_fittings'), [9, 9, 9.8 if s in ('left', 'right') else 12.6, 9.7]) for s in ('front', 'back', 'left', 'right', 'up', 'down')})
         model('water_tank' + ('_hot' if hot else ''), m)
     states('water_tank', {'facing': FACINGS, 'active': BOOL}, lambda facing, active: variant('water_tank' + ('_hot' if active == 'true' else ''), FACINGS[facing]))
-    item('water_tank')
+    item('water_tank', front=True)
 
 
 # Flues. Every state is one model: the arms go where the block is joined to something, or out into the open.
@@ -455,7 +468,7 @@ def pipe_piece(m, axis, lo, hi, texture=None, r=PIPE, row=None, ends=(None, None
                                'front': (texture, [8 - h, x0, 8 + h, x1], 90), 'back': (texture, [8 - h, 16 - x1, 8 + h, 16 - x0], 90)}[side]
         for side, picture in ((lower, ends[0]), (upper, ends[1])):
             if picture == SHEET:
-                faces[side] = (picture, [0, 0, 2 * rx, 2 * ry])
+                faces[side] = (picture, [4 - rx, 4 - ry, 4 + rx, 4 + ry])
             elif picture:
                 faces[side] = (picture, [8 - rx, 8 - ry, 8 + rx, 8 + ry])
         m.box(a, b, faces)
@@ -558,7 +571,7 @@ def flues():
         model('damper_steel' + ('_open' if open_ else ''), m)
     states('damper', {'facing': FACINGS, 'active': BOOL, 'piped': BOOL}, lambda facing, active, piped: variant(
         'damper' + ('_steel' if piped == 'true' else '') + ('_open' if active == 'true' else ''), FACINGS[facing]))
-    item('damper', 'damper_open')
+    item('damper', 'damper_open', front=True)
 
 
 def fuel_tunnels():
@@ -570,7 +583,7 @@ def fuel_tunnels():
         m.swatch((2.5, 10, 0), (3.1, 12, 1.5), FITTINGS, *IRON).swatch((2.5, 4, 0), (3.1, 6, 1.5), FITTINGS, *IRON)
         model(f'fuel_tunnel_{look}', m)
     states('fuel_tunnel', {'facing': FACINGS, 'look': LOOKS}, lambda facing, look: variant(f'fuel_tunnel_{look}', FACINGS[facing]))
-    item('fuel_tunnel', 'fuel_tunnel_steel')
+    item('fuel_tunnel', 'fuel_tunnel_steel', front=True)
 
 
 def cladding():
@@ -589,14 +602,16 @@ def steam_generator():
         m = Model(side)
         m.body(front=front, side=side, top=tex('steam_generator_top'), bottom=side)
         m.pull(2, 6, 10, 14, 0, 1, front)
+        needle(m, 6, 9.5, 22.5 if lit else -112.5, 2.6, 1)
         m.pull(12, 5, 14, 8, 0, 0.7, front)
-        m.swatch((5.5, 16, -10.5), (10.5, 16.6, -5.5), FITTINGS, *INOX, sides=('front', 'back', 'left', 'right', 'up'))
-        m.swatch((6.5, 16.6, -9.5), (9.5, 18, -6.5), FITTINGS, *BRASS, sides=('front', 'back', 'left', 'right', 'up'))
+        # the safety valve; lower than the bottom of a basin that somebody may put on top
+        m.swatch((5.5, 16, -10.5), (10.5, 16.4, -5.5), FITTINGS, *INOX, sides=('front', 'back', 'left', 'right', 'up'))
+        m.swatch((6.5, 16.4, -9.5), (9.5, 16.9, -6.5), FITTINGS, *BRASS, sides=('front', 'back', 'left', 'right', 'up'))
         if lit:  # the pilot lamp glows
             m.box((12, 1, 0.02), (13, 2, 0.02), {'front': (front, None)}, glow=True)
         model('steam_generator' + ('_on' if lit else ''), m)
     states('steam_generator', {'facing': FACINGS, 'lit': BOOL}, lambda facing, lit: variant('steam_generator' + ('_on' if lit == 'true' else ''), FACINGS[facing]))
-    item('steam_generator')
+    item('steam_generator', front=True)
 
 
 def warm_lounger():
@@ -609,11 +624,11 @@ def warm_lounger():
         m.box((0, 0, -15), (16, 13, -1), {'front': (side, [0, 3, 16, 16]), 'back': (side, [0, 3, 16, 16]), 'left': (side, [1, 3, 15, 16]),
                                          'right': (side, [1, 3, 15, 16]), 'down': (top, [0, 1, 16, 15])})
         for z in (-0.9, -16.0 + 0.0):
-            m.box((0, 11, z), (16, 12.6, z + 0.9), {'front': (side, [0, 3, 16, 5]), 'back': (side, [0, 3, 16, 5]), 'up': (side, [0, 3, 16, 4]), 'down': (side, [0, 4, 16, 5])},
-                  glow=lit)
+            m.box((0, 11, z), (16, 12.6, z + 0.9), {'front': (side, [0, 3, 16, 5]), 'back': (side, [0, 3, 16, 5]), 'up': (side, [0, 3, 16, 4]), 'down': (side, [0, 4, 16, 5]),
+                                                   'left': (side, [0, 3, 1, 5]), 'right': (side, [15, 3, 16, 5])}, glow=lit)
         model('warm_lounger' + ('_on' if lit else ''), m)
     states('warm_lounger', {'facing': FACINGS, 'lit': BOOL}, lambda facing, lit: variant('warm_lounger' + ('_on' if lit == 'true' else ''), FACINGS[facing]))
-    item('warm_lounger')
+    item('warm_lounger', front=True)
 
 
 # the outline of the dial, as boxes of whole pixels: (x0, y0, x1, y1)
@@ -645,13 +660,8 @@ def gauge_board():
 
 
 def on_dial(m, dial, degrees, r0, r1, half, z0, z1, material):
-    """Something small that points outwards from the centre of a dial, so many degrees clockwise from the top (a multiple of 22.5)."""
-    cx, cy = GAUGE_DIALS[dial]
-    side = round(degrees / 90)
-    turn = 90 * side - degrees
-    x0, y0, x1, y1 = ((-half, r0, half, r1), (r0, -half, r1, half), (-half, -r1, half, -r0), (-r1, -half, -r0, half))[side % 4]
-    m.swatch((cx + x0, cy + y0, z0), (cx + x1, cy + y1, z1), tex('bath_gauge_marks'), *material, sides=('front', 'left', 'right', 'up', 'down'),
-             rot=('z', turn, (cx, cy, z0)) if turn else None)
+    """Something small on one of the gauge's two dials."""
+    return pointer(m, *GAUGE_DIALS[dial], degrees, r0, r1, half, z0, z1, material)
 
 
 def gauge_item():
@@ -669,7 +679,7 @@ def gauge_item():
         for x0, x1 in ((-2.2, -0.7), (-0.2, 1.3), (1.8, 2.4)):  # something is written on the plates
             m.swatch((cx + x0, 3.4, -14.7), (cx + x1, 5, -14.65), marks, *(red, blue)[dial], sides=('front',))
     m.swatch((7.2, 13, -15), (8.8, 14.6, -14.2), tex('bath_gauge_lamp_on'), 1, 1, sides=('front', 'left', 'right', 'up', 'down'))
-    hand = {'rotation': [0, 172, -4], 'translation': [0, 3.4, 5.5], 'scale': [0.6] * 3}
+    hand = {'rotation': [0, 172, -4], 'translation': [-1.6, 3.6, 4.4], 'scale': [0.5] * 3}
     held = {'rotation': [68, 180, 0], 'translation': [0, 3.4, 5], 'scale': [0.5] * 3}
     write('models/item/bath_gauge.json', {'gui_light': 'front', **m.json(display={
         'gui': {'rotation': [0, 180, 0], 'translation': [0, -0.5, 0]}, 'fixed': {'translation': [0, -0.5, -7.5]},
@@ -708,10 +718,7 @@ def hand_thermometer(i):
     first = {'rotation': [0, 172, -4], 'translation': [-0.6, 4.4, 0.8], 'scale': [0.45] * 3}
     third = {'rotation': [68, 180, 0], 'translation': [0, 3.6, 1.6], 'scale': [0.62] * 3}
     solid = m.json(display={'firstperson_righthand': first, 'firstperson_lefthand': first, 'thirdperson_righthand': third, 'thirdperson_lefthand': third})
-    flat = {'parent': 'minecraft:item/generated', 'textures': {'layer0': t}}
-    write(f'models/item/hand_thermometer_{i}.json', {
-        'loader': 'neoforge:separate_transforms', 'gui_light': 'front', 'base': solid,
-        'perspectives': {name: flat for name in ('gui', 'ground', 'fixed', 'head')}})
+    flat_or_solid(f'hand_thermometer_{i}', t, solid)
 
 
 def ring_piece(m, cx, cy, side, angle, texture):
@@ -743,7 +750,7 @@ def smoke_vent():
         model('smoke_vent' + ('_open' if open_ else ''), m)
     turn = {**{f: (0, y) for f, y in FACINGS.items()}, 'down': (90, 0), 'up': (270, 0)}
     states('smoke_vent', {'facing': turn, 'open': BOOL}, lambda facing, open: variant('smoke_vent' + ('_open' if open == 'true' else ''), turn[facing][1], turn[facing][0]))
-    item('smoke_vent')
+    item('smoke_vent', front=True)
 
 
 # ================================================================================================ plunge
@@ -791,11 +798,11 @@ def plunge_bench():
                                          'back': (wood, [0, i * 4, 16, i * 4 + 1.5]), 'left': (wood, [0, i * 4, 3, i * 4 + 1.5]), 'right': (wood, [13, i * 4, 16, i * 4 + 1.5])})
     for x in (1, 13):
         m.box((x, 0, -15), (x + 2, 6.5, -1), {'left': (wood, [1, 0, 15, 6.5]), 'right': (wood, [1, 8, 15, 14.5]), 'front': (wood, [x, 0, x + 2, 6.5]), 'back': (wood, [x, 0, x + 2, 6.5]),
-                                           'down': (wood, [x, 1, x + 2, 15])})
+                                           'down': (wood, [x, 1, x + 2, 15]), 'up': (wood, [x, 1, x + 2, 15])})
     m.box((3, 3.5, -8.7), (13, 5, -7.3), {s: (wood, [3, 4, 13, 5.5]) for s in ('front', 'back', 'up', 'down')})
     model('plunge_bench', m)
     write('blockstates/plunge_bench.json', {'variants': {'': variant('plunge_bench')}})
-    item('plunge_bench')
+    item('plunge_bench', lift=2.5)
 
 
 def plunge_stove():
@@ -813,7 +820,7 @@ def plunge_stove():
         m.swatch((5, 21, -11), (11, 22, -5), FITTINGS, *IRON)
         model('plunge_stove' + ('_on' if lit else ''), m)
     states('plunge_stove', {'facing': FACINGS, 'lit': BOOL}, lambda facing, lit: variant('plunge_stove' + ('_on' if lit == 'true' else ''), FACINGS[facing]))
-    item('plunge_stove')
+    item('plunge_stove', front=True)
 
 
 def plunge_chiller():
@@ -825,10 +832,10 @@ def plunge_chiller():
         m.recess(hole, 2, tex('firebox_inside'), None)
         m.box((2, 4, -2), (14, 15, -2), {'front': (fan, None)})
         # the guard: a cross of thin bars
-        m.swatch((2.5, 9, 0), (13.5, 10, 0.6), FITTINGS, *INOX, sides=('front', 'up', 'down')).swatch((7.5, 4.5, 0), (8.5, 14.5, 0.6), FITTINGS, *INOX, sides=('front', 'left', 'right'))
+        m.swatch((2.5, 9, 0), (13.5, 10, 0.6), FITTINGS, *INOX, sides=('front', 'up', 'down')).swatch((7.5, 4.5, 0), (8.5, 14.5, 0.5), FITTINGS, *INOX, sides=('front', 'left', 'right'))
         model('plunge_chiller' + ('_on' if on else ''), m)
     states('plunge_chiller', {'facing': FACINGS, 'powered': BOOL}, lambda facing, powered: variant('plunge_chiller' + ('_on' if powered == 'true' else ''), FACINGS[facing]))
-    item('plunge_chiller')
+    item('plunge_chiller', front=True)
 
 
 def plunge_thermometer():
@@ -846,7 +853,7 @@ def plunge_thermometer():
     t = tex('plunge_thermometer_4')
     m.box((5, 1, 0), (11, 15, 1), {'front': (t, [5, 1, 11, 15]), 'left': (t, [5, 1, 6, 15]), 'right': (t, [10, 1, 11, 15]), 'up': (t, [5, 1, 11, 2]), 'down': (t, [5, 14, 11, 15])})
     model('plunge_thermometer_item', m)
-    item('plunge_thermometer', 'plunge_thermometer_item')
+    item('plunge_thermometer', 'plunge_thermometer_item', front=True)
 
 
 def sawdust():
@@ -866,12 +873,15 @@ IRON_HOOP, BRASS_HOOP, COPPER_HOOP = 0, 4, 8  # rows of the hoop texture
 
 
 def octagon(m, y0, y1, r, texture, cut=2, v=None):
-    """The outer skin of a round vessel, r = half its width, eight-sided. v: take the sides from this row on."""
-    for a, b in ((r, r - cut), (r - cut / 2, r - cut / 2), (r - cut, r)):
-        rows = (16 - y1, 16 - y0) if v is None else (v, v + y1 - y0)
-        m.box((8 - a, y0, -8 - b), (8 + a, y1, -8 + b), {
-            'front': (texture, [8 - a, rows[0], 8 + a, rows[1]]), 'back': (texture, [8 - a, rows[0], 8 + a, rows[1]]),
-            'left': (texture, [8 - b, rows[0], 8 + b, rows[1]]), 'right': (texture, [8 - b, rows[0], 8 + b, rows[1]])})
+    """The outer skin of a round vessel, r = half its width, eight-sided, and nothing that would run through its inside.
+    v: take the sides from this row on."""
+    c, e = r - cut, r - cut / 2
+    top, bottom = (16 - y1, 16 - y0) if v is None else (v, v + y1 - y0)
+    for lo, hi, d in ((-c, c, r), (-e, -c, e), (c, e, e), (-r, -e, c), (e, r, c)):  # five steps on each side: from, to, how far out
+        m.box((8 + lo, y0, -8 + d), (8 + hi, y1, -8 + d), {'front': (texture, [8 + lo, top, 8 + hi, bottom])})
+        m.box((8 + lo, y0, -8 - d), (8 + hi, y1, -8 - d), {'back': (texture, [8 - hi, top, 8 - lo, bottom])})
+        m.box((8 - d, y0, -8 + lo), (8 - d, y1, -8 + hi), {'left': (texture, [8 + lo, top, 8 + hi, bottom])})
+        m.box((8 + d, y0, -8 + lo), (8 + d, y1, -8 + hi), {'right': (texture, [8 - hi, top, 8 - lo, bottom])})
     return m
 
 
@@ -916,12 +926,12 @@ def hollow(m, y0, y1, h, walls, floor=None):
     return m
 
 
-def band(m, y0, y1, r, v, inner):
+def band(m, y0, y1, r, v, inner, cut=2):
     """A hoop around the vessel, with its upper and lower edge."""
     hoops = tex('vessel_hoops')
-    octagon(m, y0, y1, r, hoops, v=v)
-    annulus(m, y1, r, inner, 'up', hoops, v=v + 2)
-    annulus(m, y0, r, inner, 'down', hoops, v=v + 3)
+    octagon(m, y0, y1, r, hoops, cut, v)
+    annulus(m, y1, r, inner, 'up', hoops, cut, v + 2)
+    annulus(m, y0, r, inner, 'down', hoops, cut, v + 3)
     return m
 
 
@@ -997,8 +1007,8 @@ def vessels():
     octagon(m, 1, 3, 6, side)
     octagon(m, 3, 5.2, 7, side)
     disc(m, 0, 5, 'down', side)
-    annulus(m, 1, 6, 4.9, 'down', side)
-    annulus(m, 3, 7, 5.9, 'down', side)
+    disc(m, 1, 6, 'down', side)
+    annulus(m, 3, 7, 5, 'down', side)
     band(m, 5.2, 6.2, 7.5, COPPER_HOOP, 6)
     hollow(m, 1, 3, 5, inside, inside)
     hollow(m, 3, 6.2, 6, inside)
@@ -1020,17 +1030,48 @@ def vessels():
         turns = (('x', 0), ('z', 90))
         parts(name, *[({'axis': a}, variant(name, y)) for a, y in turns], *[({'broom': 'true', 'axis': a}, variant(name + '_broom', y)) for a, y in turns],
               *[({'water': str(level)}, variant(f'{name}_water_{level}')) for level in range(1, 9)])
-        item(name)
+        item(name, lift={'water_barrel': 0, 'wooden_basin': 2, 'copper_basin': 3.5}[name])
 
 
 # ================================================================================================ items
 
+def flat_or_solid(name, picture, solid):
+    """A picture in the inventory, on the floor and in a frame; a solid thing in the hand."""
+    flat = {'parent': 'minecraft:item/generated', 'textures': {'layer0': picture}}
+    write(f'models/item/{name}.json', {'loader': 'neoforge:separate_transforms', 'gui_light': 'front', 'base': solid,
+                                       'perspectives': {view: flat for view in ('gui', 'ground', 'fixed', 'head')}})
+
+
+def ladle(name, picture, water):
+    """A little wooden bucket on a long handle, held by the handle. water: None or the row of its picture."""
+    side, inside, rim, stick = tex('water_barrel_side'), tex('water_barrel_inside'), tex('water_barrel_rim'), tex('broom_stick')
+    m = Model(side, cutout=True)
+    octagon(m, 5, 10, 3.5, side, cut=1)
+    disc(m, 5, 3.5, 'down', rim, cut=1)
+    annulus(m, 10, 3.5, 2.7, 'up', rim, cut=1)
+    hollow(m, 5.8, 10, 2.7, inside, inside)
+    band(m, 6.4, 7.6, 3.8, IRON_HOOP, 3.4, cut=1)
+    along = [0, 0, 1.6, 11]
+    m.box((7.2, 8.2, -22), (8.8, 9.8, -11), {'left': (stick, along, 90), 'right': (stick, along, 90), 'up': (stick, along), 'down': (stick, along), 'back': (stick, [0, 0, 1.6, 1.6])},
+          rot=('x', -22.5, (8, 9, -11)))
+    if water is not None:
+        m.box((5.3, 9, -10.7), (10.7, 9, -5.3), {'up': (f'{NS}:item/ladle_water', [1, water + 1, 6.4, water + 6.4])})
+    if water:  # it steams
+        curls = f'{NS}:item/ladle_hot'
+        for turned in (False, True):
+            a, b = ((4.5, 9.5, -8), (11.5, 15.5, -8)) if not turned else ((8, 9.5, -11.5), (8, 15.5, -4.5))
+            m.box(a, b, {s: (curls, [2, 1, 9, 7]) for s in (('left', 'right') if turned else ('front', 'back'))}, shade=False)
+    first = {'rotation': [0, 38, 0], 'translation': [-3.5, 3.4, -3], 'scale': [0.62] * 3}
+    third = {'rotation': [84, 0, 0], 'translation': [0, 9, 1.5], 'scale': [0.7] * 3}
+    flat_or_solid(name, picture, m.json(display={'firstperson_righthand': first, 'firstperson_lefthand': first, 'thirdperson_righthand': third, 'thirdperson_lefthand': third}))
+
+
 def items():
-    flat_item('ladle', handheld=True, overrides=[{'predicate': {f'{NS}:filled': 0.5}, 'model': f'{NS}:item/ladle_filled'},
-                                                 {'predicate': {f'{NS}:filled': 1.0}, 'model': f'{NS}:item/ladle_hot'}])
+    flat_item('ladle', handheld=True, overrides=[{'predicate': {f'{NS}:filled': n}, 'model': f'{NS}:item/{m}'} for n, m in ((0, 'ladle_empty'), (0.5, 'ladle_filled'), (1, 'ladle_hot'))])
+    for name, picture, water in (('ladle_empty', 'ladle', None), ('ladle_filled', 'ladle_filled', 0), ('ladle_hot', 'ladle_hot', 8)):
+        ladle(name, f'{NS}:item/{picture}', water)
     flat_item('bath_broom', handheld=True, overrides=[{'predicate': {f'{NS}:soaked': 1.0}, 'model': f'{NS}:item/bath_broom_soaked'}])
-    for name in ('ladle_filled', 'ladle_hot', 'bath_broom_soaked'):
-        flat_item(name, handheld=True)
+    flat_item('bath_broom_soaked', handheld=True)
     flat_item('scrub_mitt')
 
 
