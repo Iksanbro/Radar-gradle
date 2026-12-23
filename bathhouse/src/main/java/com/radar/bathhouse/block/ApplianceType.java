@@ -6,10 +6,10 @@ import net.minecraft.util.StringRepresentable;
 
 /** Single-block, redstone-powered bath appliances. Stoves are multiblocks (see the stove package). */
 public enum ApplianceType implements StringRepresentable {
-    //               id                  power mass transfer maxCore steam light kind
-    STEAM_GENERATOR("steam_generator", 14, 4, 0.30, 110, 10, 3, SourceInfo.Kind.STEAM_GENERATOR),
+    //               id                  power mass transfer maxCore holds steam light kind
+    STEAM_GENERATOR("steam_generator", 14, 4, 0.30, 110, 45, 10, 3, SourceInfo.Kind.STEAM_GENERATOR),
     /** Heated marble lounger: gentle floor heating for mist halls; resting on it doubles the session speed. */
-    WARM_LOUNGER("warm_lounger", 5, 30, 0.15, 60, 0, 0, SourceInfo.Kind.WARM_LOUNGER);
+    WARM_LOUNGER("warm_lounger", 5, 30, 0.15, 60, 45, 0, 0, SourceInfo.Kind.WARM_LOUNGER);
 
     public static final Codec<ApplianceType> CODEC = StringRepresentable.fromEnum(ApplianceType::values);
 
@@ -18,17 +18,19 @@ public enum ApplianceType implements StringRepresentable {
     private final double mass;
     private final double transfer;
     private final double maxCore;
+    private final double holds;
     private final double steamRate;
     private final int lightLevel;
     private final SourceInfo.Kind kind;
 
-    ApplianceType(String id, double power, double mass, double transfer, double maxCore, double steamRate, int lightLevel,
+    ApplianceType(String id, double power, double mass, double transfer, double maxCore, double holds, double steamRate, int lightLevel,
                   SourceInfo.Kind kind) {
         this.id = id;
         this.power = power;
         this.mass = mass;
         this.transfer = transfer;
         this.maxCore = maxCore;
+        this.holds = holds;
         this.steamRate = steamRate;
         this.lightLevel = lightLevel;
         this.kind = kind;
@@ -57,6 +59,11 @@ public enum ApplianceType implements StringRepresentable {
 
     public double maxCore() {
         return maxCore;
+    }
+
+    /** Room temperature it keeps up by itself, °C. */
+    public double holds() {
+        return holds;
     }
 
     /** Grams of vapour per second at full power. */

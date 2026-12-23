@@ -33,8 +33,13 @@ import org.jetbrains.annotations.Nullable;
 public class PlungeControllerBlockEntity extends BlockEntity {
     /** Plunge stove output, kW, scaled by how many faces touch the basin. */
     public static final double STOVE_POWER = 16.0;
-    public static final double CHILLER_POWER = 4.0;
-    public static final double MIN_WATER_TEMPERATURE = 0.5;
+    public static final double CHILLER_POWER = 8.0;
+    /** Colder than this, water rises to the top and freezes there; below the ice it is always 4 °C. */
+    public static final double MIN_WATER_TEMPERATURE = 4.0;
+    /** A chiller switches itself off here. */
+    public static final double CHILLED = 5.0;
+    /** The damper shuts at the upper end of the ideal range and opens again when the water has cooled by this much. */
+    private static final double DAMPER_SPAN = 1.0;
     /** Above this the basin visibly steams. */
     private static final double STEAM_THRESHOLD = 30.0;
 
@@ -59,6 +64,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
     private PlungeKind kind;
     @Nullable
     private Component problem;
+    private boolean damperShut;
     private int seconds;
 
     public PlungeControllerBlockEntity(BlockPos pos, BlockState state) {
@@ -175,28 +181,66 @@ public class PlungeControllerBlockEntity extends BlockEntity {
             return;
         }
         double heat = 0.0;
-        boolean wantsHeat = kind != null && kind.heated() && temperature < kind.throttle();
-        for (Map.Entry<BlockPos, Integer> entry : scan.stoves().entrySet()) {
-            if (level.getBlockEntity(entry.getKey()) instanceof PlungeStoveBlockEntity stove) {
-                if (!wantsHeat) {
-                    continue; // the damper is shut: no heat reaches the water
-                }
-                stove.demand(level.getGameTime());
-                if (stove.isBurning()) {
-                    heat += STOVE_POWER * Math.min(1.0, 0.25 + 0.25 * entry.getValue());
+        if (wantsHeat()) {
+            for (Map.Entry<BlockPos, Integer> entry : scan.stoves().entrySet()) {
+                if (level.getBlockEntity(entry.getKey()) instanceof PlungeStoveBlockEntity stove) {
+                    stove.demand(level.getGameTime());
+                    if (stove.isBurning()) {
+                        heat += stovePower(entry.getValue());
+                    }
                 }
             }
         }
-        if (temperature > 2.0) {
+        double cold = temperature > CHILLED ? chillerPower() : 0.0;
+        double next = scan.advance(temperature, outside, heat - cold, dt);
+        if (heat > 0.0 && kind != null) {
+            next = Math.min(next, Math.max(temperature, kind.idealMax())); // the damper shuts in time
+        }
+        if (cold > 0.0) {
+            next = Math.max(next, CHILLED);
+        }
+        temperature = scan.sawdust() == 0 ? Math.max(MIN_WATER_TEMPERATURE, next) : next;
+    }
+
+    private boolean wantsHeat() {
+        if (kind == null || !kind.heated()) {
+            return false;
+        }
+        if (temperature >= kind.idealMax()) {
+            damperShut = true;
+        } else if (temperature <= kind.idealMax() - DAMPER_SPAN) {
+            damperShut = false;
+        }
+        return !damperShut;
+    }
+
+    /** Heat of one stove, kW: a stove in the wall touches the water with one side, one inside the basin with most of them. */
+    private static double stovePower(int sides) {
+        return STOVE_POWER * Math.min(1.0, 0.25 + 0.25 * sides);
+    }
+
+    private double chillerPower() {
+        double power = 0.0;
+        if (scan != null && level != null) {
             for (BlockPos chiller : scan.chillers()) {
-                heat -= CHILLER_POWER * level.getBestNeighborSignal(chiller) / 15.0;
+                power += CHILLER_POWER * level.getBestNeighborSignal(chiller) / 15.0;
             }
         }
-        double capacity = scan.capacity();
-        temperature += heat * dt / capacity - Math.min(1.0, scan.conductance() * dt / capacity) * (temperature - outside);
-        if (scan.sawdust() == 0) {
-            temperature = Math.max(MIN_WATER_TEMPERATURE, temperature);
+        return power;
+    }
+
+    /** Where the temperature is heading, °C: with every stove burning, or with the chillers that have power. */
+    public double settles() {
+        if (scan == null || level == null) {
+            return temperature();
         }
+        double heat = 0.0;
+        if (kind != null && kind.heated()) {
+            for (int sides : scan.stoves().values()) {
+                heat += stovePower(sides);
+            }
+        }
+        return scan.settles(ambient.temperature(level, worldPosition), heat - chillerPower());
     }
 
     // ------------------------------------------------------------------------------------------- players
@@ -300,6 +344,12 @@ public class PlungeControllerBlockEntity extends BlockEntity {
             return;
         }
         player.sendSystemMessage(statusLine());
+        double settles = settles();
+        if (kind.heated() && settles < kind.minTemperature()) {
+            player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.weak_stove", BathClassifier.fmt(settles)).withStyle(ChatFormatting.YELLOW));
+        } else if (!kind.heated() && settles > kind.maxTemperature()) {
+            player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.too_warm", BathClassifier.fmt(settles)).withStyle(ChatFormatting.YELLOW));
+        }
         player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.rules." + kind.id(),
                 kind.idealMin(), kind.idealMax(), BathConfig.COLD_DIP_MIN_SECONDS.get(), BathConfig.COLD_DIP_MAX_SECONDS.get(),
                 BathConfig.HOT_SOAK_SECONDS.get()).withStyle(ChatFormatting.DARK_GREEN));

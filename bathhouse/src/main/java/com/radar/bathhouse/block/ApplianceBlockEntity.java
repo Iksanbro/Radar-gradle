@@ -62,6 +62,7 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
         if (Double.isNaN(core)) {
             core = environment;
         }
+        core += link.takeBack() / type.mass();
         double fraction = level.getBestNeighborSignal(worldPosition) / 15.0;
         double steam = 0.0;
         if (type == ApplianceType.STEAM_GENERATOR && fraction > 0) {
@@ -93,6 +94,16 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
     @Override
     public RoomLink link() {
         return link;
+    }
+
+    @Override
+    public double holds() {
+        return type().holds();
+    }
+
+    @Override
+    public double output(double roomTemperature) {
+        return Math.min(type().power(), type().transfer() * (type().maxCore() - roomTemperature));
     }
 
     public boolean isLinked() {

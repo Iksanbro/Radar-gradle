@@ -13,14 +13,14 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class RoomScan {
     /** Extra heat loss through an open smoke vent, kW/°C. */
-    private static final double OPEN_VENT_CONDUCTANCE = 0.05;
-    private static final double CLOSED_VENT_CONDUCTANCE = 0.006;
+    private static final double OPEN_VENT_CONDUCTANCE = 0.03;
+    private static final double CLOSED_VENT_CONDUCTANCE = 0.003;
     /** Air exchange through an open vent, fraction of vapour per second. */
     private static final double OPEN_VENT_AIR_EXCHANGE = 0.01;
     /** Smoke removal through an open vent, fraction per second. */
     private static final double OPEN_VENT_SMOKE_EXCHANGE = 0.08;
     /** A flue opening in the ceiling draws smoke (and a little air and heat) out of the room. */
-    private static final double FLUE_CONDUCTANCE = 0.01;
+    private static final double FLUE_CONDUCTANCE = 0.005;
     private static final double FLUE_AIR_EXCHANGE = 0.005;
     private static final double FLUE_SMOKE_EXCHANGE = 0.08;
     /** Heat capacity of the air and furnishings per block of volume, kJ/°C. */

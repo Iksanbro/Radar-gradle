@@ -14,8 +14,10 @@ public final class PlungeScan {
     public static final double WATER_CAPACITY = 4.0;
     public static final double SAWDUST_CAPACITY = 1.5;
     /** Heat lost through the open surface per block, kW/°C. */
-    public static final double WATER_SURFACE_LOSS = 0.02;
-    public static final double SAWDUST_SURFACE_LOSS = 0.008;
+    public static final double WATER_SURFACE_LOSS = 0.005;
+    public static final double SAWDUST_SURFACE_LOSS = 0.002;
+    /** Masonry gives its heat to the ground, which is this warm all year round, °C. */
+    public static final double GROUND_TEMPERATURE = 8.0;
 
     private final boolean valid;
     @Nullable
@@ -30,7 +32,8 @@ public final class PlungeScan {
     private final AABB bounds;
     private final int wallFaces;
     private final double insulatedFraction;
-    private final double conductance;
+    private final double lossToAir;
+    private final double lossToGround;
 
     /**
      * @param surface number of water or shavings blocks open to the air above
@@ -50,16 +53,22 @@ public final class PlungeScan {
 
         int total = 0;
         int insulated = 0;
-        double ua = surface * (sawdust > 0 ? SAWDUST_SURFACE_LOSS : WATER_SURFACE_LOSS);
+        double toAir = Math.max(1, surface) * (sawdust > 0 ? SAWDUST_SURFACE_LOSS : WATER_SURFACE_LOSS);
+        double toGround = 0.0;
         for (PlungeMaterial material : PlungeMaterial.values()) {
             int count = faces[material.ordinal()];
             total += count;
             insulated += material.insulated() ? count : 0;
-            ua += material.conductance() * count;
+            if (material.masonry()) {
+                toGround += material.conductance() * count;
+            } else {
+                toAir += material.conductance() * count;
+            }
         }
         this.wallFaces = total;
         this.insulatedFraction = total == 0 ? 0.0 : (double) insulated / total;
-        this.conductance = ua;
+        this.lossToAir = toAir;
+        this.lossToGround = toGround;
     }
 
     static PlungeScan invalid(Component problem) {
@@ -118,9 +127,15 @@ public final class PlungeScan {
         return insulatedFraction;
     }
 
-    /** Heat loss to the outside, kW/°C. */
-    public double conductance() {
-        return conductance;
+    /** The temperature the basin comes to in the end, °C, with this much heat going in all the time (kW, negative: cooling). */
+    public double settles(double outside, double heat) {
+        return (lossToAir * outside + lossToGround * GROUND_TEMPERATURE + heat) / (lossToAir + lossToGround);
+    }
+
+    /** The temperature {@code dt} seconds later. */
+    public double advance(double temperature, double outside, double heat, double dt) {
+        double share = Math.min(1.0, (lossToAir + lossToGround) * dt / capacity());
+        return temperature + heat * dt / capacity() - share * (temperature - settles(outside, 0.0));
     }
 
     /** Heat capacity of what is in the basin, kJ/°C. */

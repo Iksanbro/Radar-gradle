@@ -163,6 +163,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (Double.isNaN(core)) {
             core = environment;
         }
+        core += link.takeBack() / mass();
 
         boolean burning = burning();
         double draft = draft();
@@ -202,6 +203,25 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             level.setBlock(worldPosition, state.setValue(FireboxBlock.LIT, running), Block.UPDATE_ALL);
         }
         saveIfChanged();
+    }
+
+    @Override
+    public double holds() {
+        return assembly().chamber().holds();
+    }
+
+    @Override
+    public double output(double roomTemperature) {
+        double power = firebox().power() * draft();
+        double transfer = transfer();
+        double hottest = roomTemperature + power / transfer;
+        if (assembly().chamber() == ChamberType.BOILER && hottest > BOILING) {
+            // The water takes its share, up to what it can boil away.
+            double perDegree = BOILER_STEAM_PER_DEGREE * BOILER_LATENT_HEAT;
+            hottest = Math.max(roomTemperature + (power - BOILER_MAX_STEAM * BOILER_LATENT_HEAT) / transfer,
+                    (power + transfer * roomTemperature + perDegree * BOILING) / (transfer + perDegree));
+        }
+        return transfer * (Math.min(hottest, firebox().maxCore()) - roomTemperature);
     }
 
     /** Turns boiler water into steam; returns grams. */
@@ -393,9 +413,11 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
             line.append(Component.translatable("bathhouse.stove.cladding", asm.cladding()).withStyle(ChatFormatting.GRAY));
         }
         sep(line);
-        line.append(isLinked()
-                ? Component.translatable("bathhouse.appliance.linked").withStyle(ChatFormatting.GREEN)
-                : Component.translatable("bathhouse.appliance.unlinked").withStyle(ChatFormatting.DARK_GRAY));
+        line.append(!isLinked()
+                ? Component.translatable("bathhouse.appliance.unlinked").withStyle(ChatFormatting.DARK_GRAY)
+                : link.roomTemperature() >= holds() - 1.0
+                ? Component.translatable("bathhouse.stove.holds", Math.round(holds())).withStyle(ChatFormatting.GREEN)
+                : Component.translatable("bathhouse.appliance.linked").withStyle(ChatFormatting.GREEN));
         return line;
     }
 

@@ -24,13 +24,14 @@ import net.neoforged.neoforge.items.IItemHandler;
 public class PlungeStoveBlockEntity extends BlockEntity {
     public static final int MAX_FUEL = 12000;
     private static final int DEMAND_WINDOW = 40;
+    private static final long NEVER = Long.MIN_VALUE / 2;
     /** The fuel is written to disk again after this much has burnt, not every second. */
     private static final int SAVED_FUEL_TOLERANCE = 600;
 
     private final int phase;
     private final FuelBin fuel = new FuelBin(MAX_FUEL, this::setChanged);
     private int savedFuel;
-    private long lastDemand = Long.MIN_VALUE / 2;
+    private long lastDemand = NEVER;
 
     public PlungeStoveBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PLUNGE_STOVE.get(), pos, state);
@@ -38,6 +39,9 @@ public class PlungeStoveBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PlungeStoveBlockEntity stove) {
+        if (stove.lastDemand == NEVER && state.getValue(PlungeStoveBlock.LIT)) {
+            stove.lastDemand = level.getGameTime(); // it was burning when the world was saved
+        }
         if ((level.getGameTime() + stove.phase) % 20 == 0) {
             stove.burnSecond();
         }

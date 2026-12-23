@@ -1,6 +1,7 @@
 package com.radar.bathhouse.climate;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,6 +20,7 @@ public final class RoomLink {
     private double heat;
     private double vapour;
     private double smoke;
+    private double heldBack;
 
     /**
      * A gauge reports for the source. First come, first served — but a closed room takes the source over from a gauge
@@ -55,7 +57,21 @@ public final class RoomLink {
         this.smoke += smoke;
     }
 
-    public double heat() {
+    /**
+     * The gauge collects the heat, kJ, but no more than the room still wants. The source keeps the rest behind its
+     * casing and gets it with {@link #takeBack()}. A cold source draws heat out of the room: that is collected in full.
+     */
+    public double collect(double wanted) {
+        double taken = heat <= 0.0 ? heat : Mth.clamp(wanted, 0.0, heat);
+        heldBack += heat - taken;
+        heat = 0.0;
+        return taken;
+    }
+
+    /** Heat that the room did not want, kJ. */
+    public double takeBack() {
+        double heat = heldBack;
+        heldBack = 0.0;
         return heat;
     }
 

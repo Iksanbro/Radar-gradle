@@ -8,6 +8,12 @@ public interface HeatSource {
     /** Where the output goes and how warm it is there. */
     RoomLink link();
 
+    /** Room temperature the source keeps up by itself, °C: a warmer room gets no more heat from it. */
+    double holds();
+
+    /** The most heat it can give a room of this temperature for hours on end, kW. */
+    double output(double roomTemperature);
+
     /** Extra air exchange while running: a burning firebox draws moist air out of the room. */
     default double drying() {
         return 0.0;

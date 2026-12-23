@@ -11,9 +11,9 @@ import net.minecraft.util.StringRepresentable;
  * </ul>
  */
 public enum PlungeMaterial implements StringRepresentable {
-    WOOD("wood", 0.008, true),
-    COMPOSITE("composite", 0.005, true),
-    TILE("tile", 0.016, false);
+    WOOD("wood", 0.002, true),
+    COMPOSITE("composite", 0.00125, true),
+    TILE("tile", 0.004, false);
 
     private final String id;
     private final double conductance;
@@ -41,5 +41,10 @@ public enum PlungeMaterial implements StringRepresentable {
 
     public boolean insulated() {
         return insulated;
+    }
+
+    /** Stands in the ground and exchanges heat with it, not with the air: cool in the heat, never icy in the frost. */
+    public boolean masonry() {
+        return this == TILE;
     }
 }

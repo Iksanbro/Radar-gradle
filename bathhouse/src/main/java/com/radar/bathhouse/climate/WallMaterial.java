@@ -8,11 +8,11 @@ import net.minecraft.world.level.block.state.BlockState;
 /** What the room's surfaces are made of. Affects heat loss, thermal mass and which bath types are possible. */
 public enum WallMaterial {
     //          U (kW/°C per face), heat capacity per face (kJ/°C)
-    WOOD("wood", 0.006, 0.3),
-    STONE("stone", 0.008, 0.5),
-    GLASS("glass", 0.025, 0.2),
-    INSULATION("insulation", 0.003, 0.2),
-    OTHER("other", 0.010, 0.4);
+    WOOD("wood", 0.003, 0.3),
+    STONE("stone", 0.004, 0.5),
+    GLASS("glass", 0.0125, 0.2),
+    INSULATION("insulation", 0.0015, 0.2),
+    OTHER("other", 0.005, 0.4);
 
     private static final WallMaterial[] VALUES = values();
     private static final int MARBLE = 0x10;

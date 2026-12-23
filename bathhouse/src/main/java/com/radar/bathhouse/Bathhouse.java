@@ -1,5 +1,6 @@
 package com.radar.bathhouse;
 
+import com.radar.bathhouse.event.ModEvents;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModBlocks;
 import com.radar.bathhouse.registry.ModComponents;
@@ -27,6 +28,7 @@ public final class Bathhouse {
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
+        ModEvents.register(modBus);
 
         container.registerConfig(ModConfig.Type.SERVER, BathConfig.SPEC);
     }

@@ -14,26 +14,23 @@ import net.minecraft.world.effect.MobEffect;
  * </ul>
  */
 public enum PlungeKind {
-    COLD("cold", 4, 12, 4, 8, 0, ModEffects.COLD_PARTS),
-    HOT("hot", 38, 42, 39, 41, 42, ModEffects.HOT_PARTS),
-    SAWDUST("sawdust", 45, 50, 46, 49, 50, ModEffects.HOT_PARTS);
+    COLD("cold", 4, 12, 4, 8, ModEffects.COLD_PARTS),
+    HOT("hot", 38, 42, 39, 41, ModEffects.HOT_PARTS),
+    SAWDUST("sawdust", 45, 50, 46, 49, ModEffects.HOT_PARTS);
 
     private final String id;
     private final int minTemperature;
     private final int maxTemperature;
     private final int idealMin;
     private final int idealMax;
-    private final int throttle;
     private final List<Holder<MobEffect>> effects;
 
-    PlungeKind(String id, int minTemperature, int maxTemperature, int idealMin, int idealMax, int throttle,
-               List<Holder<MobEffect>> effects) {
+    PlungeKind(String id, int minTemperature, int maxTemperature, int idealMin, int idealMax, List<Holder<MobEffect>> effects) {
         this.id = id;
         this.minTemperature = minTemperature;
         this.maxTemperature = maxTemperature;
         this.idealMin = idealMin;
         this.idealMax = idealMax;
-        this.throttle = throttle;
         this.effects = effects;
     }
 
@@ -71,11 +68,6 @@ public enum PlungeKind {
 
     public boolean heated() {
         return this != COLD;
-    }
-
-    /** The stove's damper closes at this temperature. */
-    public int throttle() {
-        return throttle;
     }
 
     public List<Holder<MobEffect>> effects() {

@@ -196,10 +196,20 @@ public class BathGaugeBlockEntity extends BlockEntity {
             vapour = outsideVapour;
         }
 
-        double heat = 0.0;
+        double volume = scan == null ? Climate.REFERENCE_VOLUME : Math.max(1, scan.volume());
+        double conductance = scan == null ? 0.5 : scan.conductance();
+        double capacity = scan == null ? 20.0 : scan.heatCapacity();
+        double airExchange = BASE_AIR_EXCHANGE + (scan == null ? 0.0 : scan.vapourVentilation());
+        double smokeExchange = BASE_SMOKE_EXCHANGE + (scan == null ? 0.0 : scan.smokeVentilation());
+        if (leaky || scan == null) {
+            conductance = conductance * 3.0 + 0.3;
+            airExchange += LEAK_AIR_EXCHANGE;
+            smokeExchange += LEAK_SMOKE_EXCHANGE;
+        }
+
         double steam = 0.0;
         double smokeIn = 0.0;
-        double drying = 0.0;
+        double warmed = temperature - Math.min(1.0, conductance * dt / capacity) * (temperature - outside);
         for (BlockPos pos : sourcePositions()) {
             HeatSource source = source(pos);
             if (source == null) {
@@ -208,26 +218,15 @@ public class BathGaugeBlockEntity extends BlockEntity {
             RoomLink link = source.link();
             link.accept(worldPosition, temperature, !leaky, level.getGameTime());
             if (link.serves(worldPosition)) {
-                heat += link.heat();
+                warmed += link.collect((source.holds() - warmed) * capacity) / capacity;
                 steam += link.vapour();
                 smokeIn += link.smoke();
-                drying += source.drying();
+                airExchange += source.drying();
                 link.clear();
             }
         }
 
-        double volume = scan == null ? Climate.REFERENCE_VOLUME : Math.max(1, scan.volume());
-        double conductance = scan == null ? 0.5 : scan.conductance();
-        double capacity = scan == null ? 20.0 : scan.heatCapacity();
-        double airExchange = BASE_AIR_EXCHANGE + drying + (scan == null ? 0.0 : scan.vapourVentilation());
-        double smokeExchange = BASE_SMOKE_EXCHANGE + (scan == null ? 0.0 : scan.smokeVentilation());
-        if (leaky || scan == null) {
-            conductance = conductance * 3.0 + 0.3;
-            airExchange += LEAK_AIR_EXCHANGE;
-            smokeExchange += LEAK_SMOKE_EXCHANGE;
-        }
-
-        temperature += heat / capacity - Math.min(1.0, conductance * dt / capacity) * (temperature - outside);
+        temperature = warmed;
         vapour += steam / volume - Math.min(1.0, airExchange * dt) * (vapour - outsideVapour);
         vapour = Mth.clamp(vapour, 0.0, Climate.saturation(temperature)); // the rest condenses on the walls
         smoke += smokeIn * Climate.REFERENCE_VOLUME / volume - Math.min(1.0, smokeExchange * dt) * smoke;
@@ -329,6 +328,32 @@ public class BathGaugeBlockEntity extends BlockEntity {
     // ----------------------------------------------------------------------------------------------------------
     // Report
 
+    /** The temperature the closed room comes to with all its stoves and appliances at full power, °C. */
+    public double settles() {
+        if (scan == null || level == null) {
+            return temperature();
+        }
+        double outside = ambient.temperature(level, worldPosition);
+        double low = outside;
+        double high = Math.max(outside, 500.0);
+        while (high - low > 0.1) {
+            double middle = (low + high) / 2.0;
+            double balance = -scan.conductance() * (middle - outside);
+            for (BlockPos pos : sourcePositions()) {
+                HeatSource source = source(pos);
+                if (source != null && middle < source.holds()) {
+                    balance += source.output(middle);
+                }
+            }
+            if (balance > 0.0) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        return low;
+    }
+
     public void sendReport(ServerPlayer player) {
         if (scan == null || seconds == 0) {
             rescan();
@@ -374,6 +399,19 @@ public class BathGaugeBlockEntity extends BlockEntity {
             HeatSource source = source(pos);
             if (source != null) {
                 player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(source)));
+            }
+        }
+
+        BathType aim = assessment.type() != null ? assessment.type() : assessment.closest();
+        if (!sources.isEmpty() && aim != null) {
+            double settles = settles();
+            if (settles < aim.minTemperature()) {
+                boolean choked = sources.stream().anyMatch(info -> info.woodFired() && !info.ashPit());
+                player.sendSystemMessage(Component.translatable(choked ? "bathhouse.report.weak_draft" : "bathhouse.report.weak_stove",
+                        BathClassifier.fmt(settles), aim.minTemperature()).withStyle(ChatFormatting.YELLOW));
+            } else if (temperature() < aim.minTemperature()) {
+                player.sendSystemMessage(Component.translatable("bathhouse.report.settles", BathClassifier.fmt(settles))
+                        .withStyle(ChatFormatting.GRAY));
             }
         }
 
