@@ -4,11 +4,11 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.registry.ModParticles;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -147,8 +147,8 @@ public class ApplianceBlock extends BaseEntityBlock implements TakesItems {
         double z = pos.getZ() + 0.5;
         if (type == ApplianceType.STEAM_GENERATOR ? random.nextInt(3) == 0 : random.nextInt(10) == 0) {
             double spread = type == ApplianceType.STEAM_GENERATOR ? 0.1 : 0.8;
-            level.addParticle(ParticleTypes.WHITE_SMOKE, x + (random.nextDouble() - 0.5) * spread, pos.getY() + 1.12,
-                    z + (random.nextDouble() - 0.5) * spread, 0.0, type == ApplianceType.STEAM_GENERATOR ? 0.06 : 0.01, 0.0);
+            level.addParticle(ModParticles.WISP.get(), x + (random.nextDouble() - 0.5) * spread, pos.getY() + 1.12,
+                    z + (random.nextDouble() - 0.5) * spread, 0.0, type == ApplianceType.STEAM_GENERATOR ? 0.04 : 0.0, 0.0);
         }
     }
 

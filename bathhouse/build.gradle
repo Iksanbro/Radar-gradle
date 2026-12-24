@@ -21,6 +21,36 @@ sourceSets {
     }
 }
 
+repositories {
+    maven {
+        name = 'Create'
+        url = 'https://maven.createmod.net'
+        content {
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
+}
+
+// Ponder plays the teaching scenes, and does not start without Flywheel. Both travel inside the jar (MIT licence);
+// where Create is installed too, the newest copy of each is loaded.
+dependencies {
+    implementation("net.createmod.ponder:Ponder-NeoForge-1.21.1:${ponder_version}") { transitive = false }
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${flywheel_version}") { transitive = false }
+    jarJar("net.createmod.ponder:Ponder-NeoForge-1.21.1") {
+        version {
+            strictly "[${ponder_version},2.0)"
+            prefer ponder_version
+        }
+    }
+    jarJar("dev.engine-room.flywheel:flywheel-neoforge-1.21.1") {
+        version {
+            strictly "[${flywheel_version},2.0)"
+            prefer flywheel_version
+        }
+    }
+}
+
 neoForge {
     version = project.neo_version
 

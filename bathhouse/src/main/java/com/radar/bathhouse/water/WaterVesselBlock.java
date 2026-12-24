@@ -9,11 +9,11 @@ import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.item.WaterPortions;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.registry.ModParticles;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -277,10 +277,10 @@ public class WaterVesselBlock extends BaseEntityBlock implements TakesItems {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (state.getValue(HOT) && random.nextInt(4) == 0) {
+        if (state.getValue(HOT) && random.nextInt(2) == 0) {
             double y = type.low() ? 0.1 + 0.3 * state.getValue(WATER) / FULL : 0.2 + 0.75 * state.getValue(WATER) / FULL;
-            level.addParticle(ParticleTypes.WHITE_SMOKE, pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + y + 0.1,
-                    pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0, 0.02, 0);
+            level.addParticle(ModParticles.WISP.get(), pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + y + 0.1,
+                    pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0, 0.0, 0);
         }
     }
 

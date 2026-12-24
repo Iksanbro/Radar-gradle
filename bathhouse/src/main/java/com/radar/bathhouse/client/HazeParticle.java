@@ -113,4 +113,12 @@ final class HazeParticle extends TextureSheetParticle {
             return puff.look(0.45F, 0.5F, 0.95F, 40 + level.random.nextInt(30)).growing(0.008F);
         };
     }
+
+    static ParticleProvider<SimpleParticleType> wisp(SpriteSet sprites) {
+        return (type, level, x, y, z, dx, dy, dz) -> {
+            HazeParticle puff = new HazeParticle(level, x, y, z, dx, dy + 0.012, dz);
+            puff.pickSprite(sprites);
+            return puff.look(0.16F, 0.4F, 0.95F, 30 + level.random.nextInt(25)).growing(0.006F);
+        };
+    }
 }

@@ -1,6 +1,7 @@
 package com.radar.bathhouse.client;
 
 import com.radar.bathhouse.Bathhouse;
+import com.radar.bathhouse.client.ponder.BathPonders;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.HandThermometerItem;
 import com.radar.bathhouse.item.LadleItem;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.item.ItemProperties;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -43,6 +45,7 @@ public final class BathhouseClient {
     private static void particles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.SMOKE.get(), HazeParticle::smoke);
         event.registerSpriteSet(ModParticles.STEAM.get(), HazeParticle::steam);
+        event.registerSpriteSet(ModParticles.WISP.get(), HazeParticle::wisp);
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -50,6 +53,9 @@ public final class BathhouseClient {
     }
 
     private static void setup(FMLClientSetupEvent event) {
+        if (ModList.get().isLoaded("ponder")) {
+            BathPonders.register();
+        }
         event.enqueueWork(() -> {
             ItemProperties.register(ModItems.LADLE.get(), Bathhouse.id("filled"),
                     (stack, level, entity, seed) -> LadleItem.water(stack) <= 0 ? 0.0F : LadleItem.isHot(stack) ? 1.0F : 0.5F);

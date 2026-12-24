@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Writes assets/bathhouse/lang/ru_ru.json and en_us.json (Russian is the primary language of the mod)."""
+import glob
 import json
 import os
+import re
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources', 'assets', 'bathhouse', 'lang')
+import ponder_ru
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', 'src', 'main', 'resources', 'assets', 'bathhouse', 'lang')
+PONDER = os.path.join(HERE, '..', 'src', 'main', 'java', 'com', 'radar', 'bathhouse', 'client', 'ponder')
 
 # key: (russian, english)
 L = {
@@ -339,7 +345,38 @@ L = {
     "death.attack.bathhouse.overheat.player": ("%1$s перегрелся в бане, спасаясь от %2$s", "%1$s overheated in the bathhouse while fleeing %2$s"),
 }
 
+
+def ponder():
+    """The texts of the teaching scenes: the English ones out of the scenes, the Russian ones out of ponder_ru.py."""
+    scenes = {}
+    for path in sorted(glob.glob(os.path.join(PONDER, '*Scenes.java'))):
+        with open(path, encoding='utf-8') as f:
+            code = f.read()
+        starts = list(re.finditer(r'new Script\(builder, util, "(\w+)", "([^"]+)"', code))
+        for start, following in zip(starts, starts[1:] + [None]):
+            body = code[start.end():following.start() if following else len(code)]
+            scenes[start.group(1)] = (start.group(2), re.findall(r'"([^"]* [^"]*[.!?:])"\);', body))
+    assert set(scenes) == set(ponder_ru.SCENES), set(scenes) ^ set(ponder_ru.SCENES)
+    out = {}
+    for scene, (title, texts) in scenes.items():
+        title_ru, texts_ru = ponder_ru.SCENES[scene]
+        assert len(texts) == len(texts_ru), '%s: %d texts, %d of them in Russian' % (scene, len(texts), len(texts_ru))
+        out['bathhouse.ponder.%s.header' % scene] = (title_ru, title)
+        for i, (en, ru) in enumerate(zip(texts, texts_ru)):
+            # the game puts these through String.format
+            out['bathhouse.ponder.%s.text_%d' % (scene, i + 1)] = (ru.replace('%', '%%'), en.replace('%', '%%'))
+    with open(os.path.join(PONDER, 'BathPonders.java'), encoding='utf-8') as f:
+        tags = re.findall(r'tag\(tags, "(\w+)", [\w.]+, "([^"]+)", "([^"]+)"', f.read())
+    assert {t[0] for t in tags} == set(ponder_ru.TAGS)
+    for tag, title, description in tags:
+        title_ru, description_ru = ponder_ru.TAGS[tag]
+        out['bathhouse.ponder.tag.%s' % tag] = (title_ru, title)
+        out['bathhouse.ponder.tag.%s.description' % tag] = (description_ru, description)
+    return out
+
+
 if __name__ == '__main__':
+    L.update(ponder())
     os.makedirs(ROOT, exist_ok=True)
     for index, name in ((0, 'ru_ru'), (1, 'en_us')):
         with open(os.path.join(ROOT, name + '.json'), 'w', encoding='utf-8') as f:

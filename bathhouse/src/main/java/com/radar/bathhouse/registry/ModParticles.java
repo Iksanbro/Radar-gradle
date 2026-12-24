@@ -15,6 +15,9 @@ public final class ModParticles {
     /** The same of steam: it rises from hot stones and drifts through mist halls. */
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> STEAM = PARTICLES.register("steam", () -> new SimpleParticleType(true));
 
+    /** A thin wisp of steam over warm water and over the devices that make steam. */
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> WISP = PARTICLES.register("wisp", () -> new SimpleParticleType(false));
+
     private ModParticles() {
     }
 }

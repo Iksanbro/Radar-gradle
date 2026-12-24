@@ -5,12 +5,12 @@ import com.radar.bathhouse.climate.Ambient;
 import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.registry.ModBlockEntities;
+import com.radar.bathhouse.registry.ModParticles;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -87,8 +87,8 @@ public class PlungeControllerBlockEntity extends BlockEntity {
         if (watched && level instanceof ServerLevel serverLevel && kind != null && kind.heated() && temperature >= STEAM_THRESHOLD
                 && scan != null && scan.bounds() != null) {
             AABB box = scan.bounds();
-            serverLevel.sendParticles(ParticleTypes.WHITE_SMOKE, box.getCenter().x, box.maxY - 0.1, box.getCenter().z,
-                    3, box.getXsize() * 0.3, 0.05, box.getZsize() * 0.3, 0.01);
+            serverLevel.sendParticles(ModParticles.WISP.get(), box.getCenter().x, box.maxY, box.getCenter().z,
+                    3, box.getXsize() * 0.25, 0.05, box.getZsize() * 0.25, 0.004);
         }
         if (!(Math.abs(temperature - savedTemperature) < SAVED_TOLERANCE)) {
             savedTemperature = temperature;

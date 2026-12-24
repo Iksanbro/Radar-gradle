@@ -22,3 +22,11 @@ type="required"
 versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
+
+# Plays the teaching scenes. A copy travels inside the jar; without it the mod runs all the same.
+[[dependencies.${mod_id}]]
+modId="ponder"
+type="optional"
+versionRange="[1.0.46,)"
+ordering="AFTER"
+side="CLIENT"

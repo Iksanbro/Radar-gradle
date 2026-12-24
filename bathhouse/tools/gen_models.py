@@ -940,7 +940,7 @@ def water(name, y, h):
     lo, hi = 8 - h, 8 + h
     model(name, {'parent': 'minecraft:block/block', 'render_type': 'minecraft:translucent',
                  'textures': {'water': 'minecraft:block/water_still', 'particle': 'minecraft:block/water_still'},
-                 'elements': [{'from': [lo, round(y, 2), lo], 'to': [hi, round(y, 2), hi], 'shade': False,
+                 'elements': [{'from': [lo, round(y, 2), lo], 'to': [hi, round(y, 2), hi],
                                'faces': {'up': {'texture': '#water', 'uv': [lo, lo, hi, hi], 'tintindex': 0}}}]})
 
 
@@ -1098,7 +1098,7 @@ if __name__ == '__main__':
     plunge_thermometer()
     sawdust()
     vessels()
-    for name in ('smoke', 'steam'):
-        write(f'particles/{name}.json', {'textures': [f'{NS}:{name}_{i}' for i in range(4)]})
+    for name, look in (('smoke', 'smoke'), ('steam', 'steam'), ('wisp', 'steam')):
+        write(f'particles/{name}.json', {'textures': [f'{NS}:{look}_{i}' for i in range(4)]})
     items()
     print('models written to', os.path.normpath(ROOT))

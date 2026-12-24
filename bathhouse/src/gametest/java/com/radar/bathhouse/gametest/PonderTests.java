@@ -1,0 +1,344 @@
+package com.radar.bathhouse.gametest;
+
+import static com.radar.bathhouse.gametest.TestWorld.EMPTY;
+import static com.radar.bathhouse.gametest.TestWorld.assess;
+import static com.radar.bathhouse.gametest.TestWorld.describe;
+import static com.radar.bathhouse.gametest.TestWorld.expect;
+
+import com.radar.bathhouse.Bathhouse;
+import com.radar.bathhouse.block.BathGaugeBlockEntity;
+import com.radar.bathhouse.block.ChimneyBlock;
+import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.climate.BathAssessment;
+import com.radar.bathhouse.climate.BathQuality;
+import com.radar.bathhouse.climate.BathType;
+import com.radar.bathhouse.climate.SmokeVariant;
+import com.radar.bathhouse.climate.SourceInfo;
+import com.radar.bathhouse.climate.WallMaterial;
+import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
+import com.radar.bathhouse.plunge.PlungeKind;
+import com.radar.bathhouse.registry.ModBlocks;
+import com.radar.bathhouse.stove.ChamberType;
+import com.radar.bathhouse.stove.FireboxType;
+import com.radar.bathhouse.stove.Flue;
+import com.radar.bathhouse.stove.StoveLook;
+import com.radar.bathhouse.stove.StovePartBlock;
+import com.radar.bathhouse.stove.StovePartBlockEntity;
+import com.radar.bathhouse.stove.StoveStructure;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * The stages of the teaching scenes, built in the real world: they must look as the game itself would make them look, and
+ * be what the scenes say they are. (The scenes themselves only run on a client.)
+ */
+@GameTestHolder(Bathhouse.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class PonderTests {
+    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "smoke",
+            "steam", "broom", "mist", "plunge_cold", "plunge_hot");
+    private static final BlockPos CORNER = new BlockPos(2, 1, 2);
+    private static final int AS_IT_IS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private static CompoundTag read(String stage) {
+        try (InputStream in = PonderTests.class.getResourceAsStream("/assets/bathhouse/ponder/" + stage + ".nbt")) {
+            return NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Puts a stage into the world, as it is: the game does not get to put anything right. */
+    private static CompoundTag build(GameTestHelper helper, String stage) {
+        ServerLevel level = helper.getLevel();
+        helper.forEveryBlockInStructure(pos -> level.setBlock(helper.absolutePos(pos), Blocks.AIR.defaultBlockState(), AS_IT_IS));
+        CompoundTag file = read(stage);
+        StructureTemplate template = new StructureTemplate();
+        template.load(level.holderLookup(Registries.BLOCK), file);
+        BlockPos corner = helper.absolutePos(CORNER);
+        template.placeInWorld(level, corner, corner, new StructurePlaceSettings().setKnownShape(true), level.random, AS_IT_IS);
+        return file;
+    }
+
+    private static BlockPos at(int x, int y, int z) {
+        return CORNER.offset(x, y, z);
+    }
+
+    private static void put(GameTestHelper helper, BlockPos pos, BlockState state) {
+        helper.getLevel().setBlock(helper.absolutePos(pos), state, AS_IT_IS);
+    }
+
+    private static StoveStructure.Assembly stove(GameTestHelper helper, BlockPos core) {
+        return StoveStructure.assemble(helper.getLevel(), helper.absolutePos(core));
+    }
+
+    /** A piece of flue as the scenes make them. */
+    private static BlockState flue(ChimneyBlock block, boolean above, boolean below, Direction... sides) {
+        BlockState state = block.defaultBlockState().setValue(ChimneyBlock.TOP, !above).setValue(ChimneyBlock.DOWN, below);
+        for (Direction side : sides) {
+            state = state.setValue(ChimneyBlock.joint(side), true);
+        }
+        return state;
+    }
+
+    /** A block looks and stands the way the game would leave it. */
+    private static void natural(GameTestHelper helper, String what, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(pos);
+        BlockState state = level.getBlockState(abs);
+        expect(helper, state.canSurvive(level, abs), what + ": " + state + " cannot stay at " + pos.subtract(CORNER));
+        BlockState right = Block.updateFromNeighbourShapes(state, level, abs);
+        expect(helper, right == state, what + " at " + pos.subtract(CORNER) + ": it is " + state + ", the game makes it " + right);
+    }
+
+    // ------------------------------------------------------------------------------------------------ all of them
+
+    @GameTest(template = EMPTY)
+    public static void stagesLookTheWayTheGameBuildsThem(GameTestHelper helper) {
+        for (String stage : STAGES) {
+            CompoundTag file = build(helper, stage);
+            ListTag palette = file.getList("palette", Tag.TAG_COMPOUND);
+            ListTag cells = file.getList("blocks", Tag.TAG_COMPOUND);
+            expect(helper, cells.size() > 10, stage + " is empty");
+            for (int i = 0; i < cells.size(); i++) {
+                CompoundTag cell = cells.getCompound(i);
+                ListTag place = cell.getList("pos", Tag.TAG_INT);
+                BlockPos pos = at(place.getInt(0), place.getInt(1), place.getInt(2));
+                BlockState state = helper.getBlockState(pos);
+                CompoundTag wanted = palette.getCompound(cell.getInt("state"));
+                // A block or a property the game does not know would silently become something else.
+                expect(helper, BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals(wanted.getString("Name")),
+                        stage + ": " + wanted + " became " + state);
+                CompoundTag properties = wanted.getCompound("Properties");
+                for (String name : properties.getAllKeys()) {
+                    Property<?> property = state.getBlock().getStateDefinition().getProperty(name);
+                    expect(helper, property != null && value(state, property).equals(properties.getString(name)),
+                            stage + ": " + wanted + " became " + state);
+                }
+                natural(helper, stage, pos);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static <T extends Comparable<T>> String value(BlockState state, Property<T> property) {
+        return property.getName(state.getValue(property));
+    }
+
+    // ------------------------------------------------------------------------------------------------ stoves
+
+    @GameTest(template = EMPTY)
+    public static void stagesOfStovesAreStoves(GameTestHelper helper) {
+        build(helper, "stove");
+        BlockPos firebox = at(2, 2, 2);
+        StoveStructure.Assembly stove = stove(helper, firebox);
+        expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && stove.chimney(null) && stove.dressed(), "the stove: " + stove);
+        // The scene shows the same stove with every firebox and every chamber, before the chimney comes.
+        put(helper, firebox.above(2), Blocks.AIR.defaultBlockState());
+        for (Block box : new Block[]{ModBlocks.STEEL_FIREBOX.get(), ModBlocks.CAST_IRON_FIREBOX.get(), ModBlocks.BRICK_FIREBOX.get()}) {
+            put(helper, firebox, box.defaultBlockState());
+            StoveLook look = StoveStructure.look(box.defaultBlockState());
+            put(helper, firebox.below(), helper.getBlockState(firebox.below()).setValue(StovePartBlock.LOOK, look));
+            for (Block part : new Block[]{ModBlocks.CLOSED_HEATER.get(), ModBlocks.OPEN_HEATER.get(), ModBlocks.BOILER.get()}) {
+                put(helper, firebox.above(), part.defaultBlockState().setValue(StovePartBlock.LOOK, look));
+                expect(helper, stove(helper, firebox).dressed(), part + " on " + box + " looks wrong");
+                natural(helper, "stove", firebox.above());
+            }
+        }
+        // "Up to 8 blocks count."
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            put(helper, firebox.relative(side), ModBlocks.STOVE_CLADDING.get().defaultBlockState());
+            put(helper, firebox.above().relative(side), ModBlocks.STOVE_CLADDING.get().defaultBlockState());
+        }
+        expect(helper, stove(helper, firebox).cladding() == 8, "cladding all around: " + stove(helper, firebox).cladding());
+
+        build(helper, "stove_parts");
+        stove = stove(helper, firebox);
+        expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && stove.chimney(null) && stove.dressed(), "the full stove: " + stove);
+        expect(helper, stove.cladding() == 6 && stove.tunnel() != null, "its cladding and its tunnel: " + stove);
+        expect(helper, stove.flue().damper() != null && stove.flue().damperOpen() && stove.flue().tanks().size() == 1, "its damper and its tank");
+
+        build(helper, "electric");
+        stove = stove(helper, at(2, 1, 2));
+        expect(helper, stove.firebox() == FireboxType.ELECTRIC && stove.chamber() == ChamberType.OPEN && stove.dressed(), "the electric stove: " + stove);
+
+        for (String stage : new String[]{"steam", "smoke", "room"}) {
+            build(helper, stage);
+            stove = stove(helper, stage.equals("steam") ? at(1, 2, 3) : at(4, 2, 4));
+            expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && stove.chimney(null) && stove.dressed(), stage + ": " + stove);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stagesOfFluesDraw(GameTestHelper helper) {
+        build(helper, "flue");
+        BlockPos firebox = at(3, 2, 2);
+        Flue.Opening exit = stove(helper, firebox).flue().exit(null);
+        expect(helper, exit != null && exit.run() == 2 && exit.rise() >= 2 && exit.pull() == 1.0, "two sideways, and high enough: " + exit);
+        // "For every block sideways the flue has to rise by one, or the stove draws poorly."
+        put(helper, at(1, 6, 2), Blocks.AIR.defaultBlockState());
+        put(helper, at(1, 5, 2), Blocks.AIR.defaultBlockState());
+        exit = stove(helper, firebox).flue().exit(null);
+        expect(helper, exit != null && exit.rise() < exit.run() && exit.pull() < 1.0, "the same without the rise: " + exit);
+
+        // The forms the flue has while it grows.
+        ChimneyBlock chimney = ModBlocks.CHIMNEY.get();
+        BlockPos bend = at(3, 4, 2);
+        BlockPos middle = at(2, 4, 2);
+        put(helper, at(1, 4, 2), Blocks.AIR.defaultBlockState());
+        put(helper, middle, Blocks.AIR.defaultBlockState());
+        put(helper, bend, flue(chimney, false, true));
+        natural(helper, "the first block", bend);
+        put(helper, bend, flue(chimney, false, true, Direction.WEST));
+        put(helper, middle, flue(chimney, false, false, Direction.EAST));
+        natural(helper, "the bend", bend);
+        natural(helper, "the end of the run", middle);
+
+        // A pipe that leaves the firebox at its side.
+        ChimneyBlock pipe = ModBlocks.STOVE_PIPE.get();
+        put(helper, bend, Blocks.AIR.defaultBlockState());
+        put(helper, at(2, 2, 2), flue(pipe, true, false, Direction.EAST));
+        for (int y = 3; y <= 6; y++) {
+            put(helper, at(2, y, 2), flue(pipe, y < 6, true));
+        }
+        for (int y = 2; y <= 6; y++) {
+            natural(helper, "the pipe at the side", at(2, y, 2));
+        }
+        StoveStructure.Assembly stove = stove(helper, firebox);
+        expect(helper, stove.chimney(null) && !stove.apart() && stove.chamber() == ChamberType.CLOSED, "the pipe at the side: " + stove);
+
+        build(helper, "outer_heater");
+        stove = stove(helper, at(5, 2, 3));
+        expect(helper, stove.apart() && stove.pipe() == 3 && stove.chamber() == ChamberType.OPEN && stove.chimney(null) && stove.dressed(),
+                "the heater behind the wall: " + stove);
+        expect(helper, helper.absolutePos(at(1, 2, 3)).equals(stove.chamberPos()), "it stands at " + stove.chamberPos());
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------------------------------------ rooms
+
+    private static BathGaugeBlockEntity gauge(GameTestHelper helper, BlockPos pos) {
+        BathGaugeBlockEntity gauge = helper.getBlockEntity(pos);
+        gauge.rescan();
+        return gauge;
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stagesOfRoomsAreBaths(GameTestHelper helper) {
+        build(helper, "room");
+        StovePartBlockEntity heater = helper.getBlockEntity(at(4, 3, 4));
+        heater.addStones(new ItemStack(Items.SMOOTH_BASALT, 12), 12);
+        BathGaugeBlockEntity gauge = gauge(helper, at(2, 2, 4));
+        BathAssessment bath = assess(gauge, 71, 55, 0);
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.WHITE, "the steam room: " + describe(bath));
+        expect(helper, gauge.scan().fraction(WallMaterial.WOOD) >= 0.8, "it is of wood: " + gauge.scan().fraction(WallMaterial.WOOD));
+        // "The bath itself gives up to 3 points": this one gives them all.
+        List<BathQuality.Criterion> criteria = gauge.bathCriteria(BathType.STEAM);
+        expect(helper, criteria.size() == 3 && criteria.stream().allMatch(BathQuality.Criterion::met), "a model bath: " + criteria);
+        // "30 seconds in a hot bath that is not right."
+        expect(helper, assess(gauge, 74, 18, 0).type() == null, "too dry a bath is not right");
+
+        build(helper, "mist");
+        gauge = gauge(helper, at(3, 2, 4));
+        bath = assess(gauge, 44, 96, 0);
+        expect(helper, bath.type() == BathType.MIST, "the mist hall: " + describe(bath));
+        expect(helper, gauge.sources().stream().filter(SourceInfo::steamSource).count() == 2, "two sources of steam: " + gauge.sources());
+        expect(helper, gauge.scan().marbleFraction() >= 0.3 && gauge.scan().fraction(WallMaterial.STONE) >= 0.8, "it is of stone and marble");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stageOfSmokeIsWhiteGrayAndBlack(GameTestHelper helper) {
+        build(helper, "smoke");
+        BathGaugeBlockEntity gauge = gauge(helper, at(2, 2, 4));
+        BathAssessment bath = assess(gauge, 71, 50, 0);
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.WHITE, "with its flue: " + describe(bath));
+
+        ChimneyBlock chimney = ModBlocks.CHIMNEY.get();
+        put(helper, at(4, 4, 4), Blocks.AIR.defaultBlockState());
+        put(helper, at(4, 5, 4), flue(chimney, true, false).setValue(ChimneyBlock.BUILT_IN, true));
+        natural(helper, "the flue in the ceiling", at(4, 5, 4));
+        gauge.rescan();
+        bath = assess(gauge, 71, 50, 0);
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.GRAY, "with half a flue: " + describe(bath));
+
+        put(helper, at(4, 6, 4), Blocks.AIR.defaultBlockState());
+        put(helper, at(4, 5, 4), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        gauge.rescan();
+        bath = assess(gauge, 72, 50, 85);
+        expect(helper, bath.type() == null && bath.variant() == SmokeVariant.BLACK, "without a flue, full of smoke: " + describe(bath));
+
+        // Aired through the smoke window, it is ready with the window still open.
+        BlockPos vent = at(2, 3, 5);
+        put(helper, vent, helper.getBlockState(vent).setValue(SmokeVentBlock.OPEN, true));
+        gauge.rescan();
+        bath = assess(gauge, 71, 46, 4);
+        expect(helper, gauge.scan().openVents().size() == 1, "the smoke window belongs to the room");
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.BLACK, "aired: " + describe(bath));
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------------------------------------ plunges
+
+    private static PlungeControllerBlockEntity plunge(GameTestHelper helper) {
+        PlungeControllerBlockEntity plunge = helper.getBlockEntity(at(1, 3, 2));
+        plunge.rescan();
+        return plunge;
+    }
+
+    private static void fill(GameTestHelper helper, int blocks, BlockState state) {
+        for (int i = 0; i < 8; i++) {
+            put(helper, at(2 + (i & 1), 2 + (i >> 2), 2 + (i >> 1 & 1)), i < blocks ? state : Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stagesOfPlungesArePlunges(GameTestHelper helper) {
+        build(helper, "plunge_cold");
+        PlungeControllerBlockEntity plunge = plunge(helper);
+        expect(helper, plunge.kind() == PlungeKind.COLD && plunge.scan().volume() == 8 && plunge.scan().chillers().size() == 1,
+                "the cold plunge: " + plunge.kind() + " " + plunge.problem());
+        // "Fill at least half of it with water."
+        fill(helper, 4, Blocks.WATER.defaultBlockState());
+        expect(helper, plunge(helper).kind() == PlungeKind.COLD, "half full: " + plunge.problem());
+        fill(helper, 3, Blocks.WATER.defaultBlockState());
+        expect(helper, plunge(helper).kind() == null, "less than half full is not enough");
+
+        build(helper, "plunge_hot");
+        plunge = plunge(helper);
+        expect(helper, plunge.kind() == PlungeKind.HOT && plunge.scan().benches() == 2 && plunge.scan().stoves().size() == 1,
+                "the hot plunge: " + plunge.kind() + " " + plunge.problem());
+        fill(helper, 8, Blocks.WATER.defaultBlockState());
+        expect(helper, plunge(helper).kind() == null, "hot water needs a bench");
+        // "One layer is enough, and it needs no bench."
+        fill(helper, 4, ModBlocks.SAWDUST.get().defaultBlockState());
+        expect(helper, plunge(helper).kind() == PlungeKind.SAWDUST, "one layer of sawdust: " + plunge.problem());
+        natural(helper, "sawdust", at(2, 2, 2));
+        helper.succeed();
+    }
+}

@@ -8,11 +8,11 @@ import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.item.WaterPortions;
+import com.radar.bathhouse.registry.ModParticles;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -340,8 +340,8 @@ public class StovePartBlock extends BaseEntityBlock implements TakesItems {
             return;
         }
         if (type == StovePartType.BOILER || (type == StovePartType.WATER_TANK && random.nextInt(4) == 0)) {
-            level.addParticle(ParticleTypes.WHITE_SMOKE, pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + 1.02,
-                    pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0, 0.05, 0);
+            level.addParticle(ModParticles.WISP.get(), pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + 1.02,
+                    pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0, 0.02, 0);
         }
     }
 
