@@ -168,39 +168,54 @@ public class StressTests {
 
     // ------------------------------------------------------------------------------------------------ classification
 
-    /** The ranges from the reference data, checked against the classifier on a fine grid; no climate is two baths at once. */
+    /**
+     * The ranges from the reference data, checked against the classifier on a fine grid: heat, humidity, walls and smoke
+     * decide which bath it is, and whatever stove makes them does not matter. No climate is two baths at once.
+     */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void classificationGrid(GameTestHelper helper) {
-        record Range(BathType type, Block wall, Block firebox, Block chamber, int t0, int t1, int h0, int h1) {
+        record Range(BathType type, Block wall, int t0, int t1, int h0, int h1) {
         }
-        for (Range r : List.of(
-                new Range(BathType.STEAM, Blocks.OAK_PLANKS, ModBlocks.STEEL_FIREBOX.get(), ModBlocks.CLOSED_HEATER.get(), 60, 80, 40, 70),
-                new Range(BathType.EMBER, Blocks.OAK_PLANKS, ModBlocks.STEEL_FIREBOX.get(), ModBlocks.OPEN_HEATER.get(), 80, 110, 5, 15),
-                new Range(BathType.MIST, Blocks.STONE_BRICKS, ModBlocks.STEEL_FIREBOX.get(), ModBlocks.BOILER.get(), 35, 50, 90, 100))) {
-            for (SmokeVariant variant : SmokeVariant.values()) {
-                shell(helper, r.wall());
-                helper.setBlock(new BlockPos(3, 6, 3), Blocks.AIR);
-                helper.setBlock(new BlockPos(2, 5, 4), variant == SmokeVariant.GRAY ? ModBlocks.CHIMNEY.get() : r.wall());
-                stove(helper, r.firebox(), true, r.chamber(), variant == SmokeVariant.WHITE);
-                BathGaugeBlockEntity gauge = gauge(helper);
-                expect(helper, gauge.variant() == variant, "expected " + variant + ", got " + gauge.variant());
-                double maxSmoke = switch (variant) {
-                    case WHITE -> 20;
-                    case GRAY -> 35;
-                    case BLACK -> 10;
-                };
-                boolean allowed = r.type() != BathType.MIST || variant == SmokeVariant.WHITE;
-                for (int t = -20; t <= 160; t += 1) {
-                    for (int h = 0; h <= 100; h += 1) {
-                        for (double smoke : new double[]{0, maxSmoke - 0.1, maxSmoke + 0.1}) {
-                            gauge.setClimate(t, h, smoke);
-                            gauge.reassess();
-                            // compare in the same rounding as the simulation keeps humidity
-                            double rh = gauge.humidity();
-                            boolean should = allowed && t >= r.t0() && t <= r.t1() && rh >= r.h0() && rh <= r.h1() && smoke <= maxSmoke;
-                            BathType got = gauge.assessment().type();
-                            if (should != (got == r.type()) || (got != null && got != r.type())) {
-                                helper.fail(r.type() + " " + variant + " at " + t + " C, " + h + " %, smoke " + smoke + ": got " + got);
+        List<Range> ranges = List.of(new Range(BathType.STEAM, Blocks.OAK_PLANKS, 60, 80, 40, 70), new Range(BathType.EMBER, Blocks.OAK_PLANKS, 80, 110, 5, 15),
+                new Range(BathType.MIST, Blocks.STONE_BRICKS, 35, 50, 90, 100));
+        for (Block wall : new Block[]{Blocks.OAK_PLANKS, Blocks.STONE_BRICKS}) {
+            for (Block chamber : new Block[]{Blocks.AIR, ModBlocks.CLOSED_HEATER.get(), ModBlocks.OPEN_HEATER.get(), ModBlocks.BOILER.get()}) {
+                for (SmokeVariant variant : SmokeVariant.values()) {
+                    shell(helper, wall);
+                    for (int y = 4; y <= 6; y++) {
+                        helper.setBlock(new BlockPos(3, y, 3), y == 5 ? wall : Blocks.AIR);
+                    }
+                    helper.setBlock(new BlockPos(2, 5, 4), variant == SmokeVariant.GRAY ? ModBlocks.CHIMNEY.get() : wall);
+                    stove(helper, ModBlocks.STEEL_FIREBOX.get(), true, chamber, variant == SmokeVariant.WHITE);
+                    if (chamber == Blocks.AIR && variant == SmokeVariant.WHITE) {
+                        helper.setBlock(FIREBOX.above(), ModBlocks.CHIMNEY.get());
+                    }
+                    BathGaugeBlockEntity gauge = gauge(helper);
+                    expect(helper, gauge.variant() == variant, "expected " + variant + ", got " + gauge.variant());
+                    double maxSmoke = switch (variant) {
+                        case WHITE -> 20;
+                        case GRAY -> 35;
+                        case BLACK -> 10;
+                    };
+                    for (int t = -20; t <= 160; t += 1) {
+                        for (int h = 0; h <= 100; h += 1) {
+                            for (double smoke : new double[]{0, maxSmoke - 0.1, maxSmoke + 0.1}) {
+                                gauge.setClimate(t, h, smoke);
+                                gauge.reassess();
+                                // compare in the same rounding as the simulation keeps humidity
+                                double rh = gauge.humidity();
+                                BathType should = null;
+                                for (Range r : ranges) {
+                                    if (r.wall() == wall && (r.type() != BathType.MIST || variant == SmokeVariant.WHITE) && smoke <= maxSmoke
+                                            && t >= r.t0() && t <= r.t1() && rh >= r.h0() && rh <= r.h1()) {
+                                        expect(helper, should == null, "two baths at once at " + t + " C, " + h + " %");
+                                        should = r.type();
+                                    }
+                                }
+                                BathType got = gauge.assessment().type();
+                                if (should != got) {
+                                    helper.fail(chamber + " in " + wall + ", " + variant + ", at " + t + " C, " + h + " %, smoke " + smoke + ": should be " + should + ", got " + got);
+                                }
                             }
                         }
                     }

@@ -3,12 +3,16 @@ package com.radar.bathhouse.climate;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
-/** Decides which bath type (if any) a room is, or which one it is trying to be and what is wrong with it. */
+/**
+ * Decides which bath a room is, or is going to be, and what is wrong with it. That is up to its air alone: whatever heats
+ * and steams it, 72 °C and 55 % are a steam lodge, and 97 °C and 10 % an ember room.
+ */
 public final class BathClassifier {
     /** Above this temperature no bath type is valid: it is simply dangerous. */
     public static final double DANGER_TEMPERATURE = 120.0;
 
     private static final BathType[] TYPES = BathType.values();
+
     private BathClassifier() {
     }
 
@@ -41,33 +45,41 @@ public final class BathClassifier {
             general |= BathAssessment.SMOKE;
         }
 
-        BathType closest = null;
-        int closestFlaws = 0;
-        int closestDistance = Integer.MAX_VALUE;
+        BathType aim = aim(scan, humidity, sources);
+        BathType bath = aim;
         for (BathType type : TYPES) {
-            int flaws = general | typeFlaws(type, scan, temperature, humidity, variant, sources);
-            // The fewest flaws; of equals, the bath the room is built for: its climate comes and goes, its stove stays.
-            int distance = Integer.bitCount(flaws) * 4
-                    + ((flaws & BathAssessment.EQUIPMENT) != 0 ? 2 : 0)
-                    + ((flaws & BathAssessment.WALLS) != 0 ? 1 : 0);
-            if (distance < closestDistance) {
-                closest = type;
-                closestFlaws = flaws;
-                closestDistance = distance;
+            if (type.suits(temperature, humidity)) {
+                bath = type;
             }
         }
-        return new BathAssessment(closest, variant, closestFlaws, scan, temperature, humidity, smoke, minVolume, maxVolume);
+        int flaws = general | flaws(bath, scan, temperature, humidity, variant);
+        return new BathAssessment(bath, aim, variant, flaws, scan, temperature, humidity, smoke, minVolume, maxVolume);
     }
 
-    private static int typeFlaws(BathType type, RoomScan scan, double temperature, double humidity, SmokeVariant variant,
-                                 List<SourceInfo> sources) {
-        int flaws = BathAssessment.EQUIPMENT;
+    /**
+     * The bath that a room is on its way to: the one that its heat leads to. The hottest source at work decides; as long
+     * as none is, the hottest there is; and without any, the walls.
+     */
+    private static BathType aim(RoomScan scan, double humidity, List<SourceInfo> sources) {
+        double heat = Double.NaN;
+        boolean heating = false;
         for (int i = 0; i < sources.size(); i++) {
-            if (type.equipment().matches(sources.get(i))) {
-                flaws = 0;
-                break;
+            SourceInfo source = sources.get(i);
+            if (Double.isNaN(heat) || source.heating() && !heating) {
+                heat = source.holds();
+                heating = source.heating();
+            } else if (source.heating() == heating) {
+                heat = Math.max(heat, source.holds());
             }
         }
+        if (Double.isNaN(heat)) {
+            return scan.fraction(WallMaterial.STONE) > scan.fraction(WallMaterial.WOOD) ? BathType.MIST : BathType.STEAM;
+        }
+        return BathType.of(heat, humidity);
+    }
+
+    private static int flaws(BathType type, RoomScan scan, double temperature, double humidity, SmokeVariant variant) {
+        int flaws = 0;
         if (scan.fraction(type.walls()) < BathType.REQUIRED_WALL_FRACTION) {
             flaws |= BathAssessment.WALLS;
         }

@@ -5,6 +5,7 @@ import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.board.BathBoardBlockEntity;
 import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.climate.GaugeReading;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.registry.ModParticles;
 import com.radar.bathhouse.stove.FireboxBlock;
 import java.util.LinkedHashMap;
@@ -234,9 +235,9 @@ final class Script {
         return this;
     }
 
-    /** Shows a board a second time, large enough to read. */
-    Script closeUp(BlockPos board) {
-        scene.addInstruction(stage -> stage.addElement(new CloseUp(board, scale)));
+    /** Shows a board or a gauge a second time, large enough to read. */
+    Script closeUp(BlockPos pos) {
+        scene.addInstruction(stage -> stage.addElement(new CloseUp(pos, scale)));
         return this;
     }
 
@@ -245,6 +246,12 @@ final class Script {
     /** A right click, shown above a place. */
     InputElementBuilder click(Vec3 at, int ticks) {
         return scene.overlay().showControls(at, Pointing.DOWN, ticks).rightClick();
+    }
+
+    /** The same while sneaking. */
+    Script sneakClick(Vec3 at) {
+        click(at, 40).whileSneaking();
+        return idle(12);
     }
 
     Script click(Vec3 at, ItemLike item) {
@@ -300,9 +307,19 @@ final class Script {
         return puff(top(heater).add(0, 0.2, 0), around(ModParticles.STEAM.get(), 0.3, 0.15, 0.3, 0.02), 9);
     }
 
+    /** The same if there is another heater on it. */
+    Script steamInFront(BlockPos heater) {
+        return puff(front(heater).add(0, 0.1, -0.2), around(ModParticles.STEAM.get(), 0.3, 0.15, 0.3, 0.02), 9);
+    }
+
     /** What the gauge on the wall shows. */
     Script reading(BlockPos gauge, int temperature, int humidity, int smoke, int monoxide) {
-        GaugeReading reading = new GaugeReading(temperature, humidity, smoke, monoxide);
+        return reading(gauge, temperature, humidity, smoke, monoxide, HeatMark.NONE);
+    }
+
+    /** @param mark the heat mark on the thermometer, °C */
+    Script reading(BlockPos gauge, int temperature, int humidity, int smoke, int monoxide, int mark) {
+        GaugeReading reading = new GaugeReading(temperature, humidity, smoke, monoxide, mark);
         scene.world().modifyBlockEntityNBT(util.select().position(gauge), BathGaugeBlockEntity.class, reading::write);
         return this;
     }

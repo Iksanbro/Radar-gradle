@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -41,9 +42,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Thermo-hygrometer hung on the wall of a steam room. It is the heart of every bath: it finds the room,
- * simulates its climate, decides which kind of bath it is and grants buffs to the people inside.
+ * simulates its climate, decides which kind of bath it is and grants buffs to the people inside. A tap on the glass asks
+ * it about the bath; pointing at the thermometer while sneaking marks the heat that the stoves should keep up.
  */
-public class BathGaugeBlock extends BaseEntityBlock {
+public class BathGaugeBlock extends BaseEntityBlock implements TakesItems {
     public static final MapCodec<BathGaugeBlock> CODEC = simpleCodec(BathGaugeBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
@@ -131,9 +133,25 @@ public class BathGaugeBlock extends BaseEntityBlock {
     }
 
     @Override
+    public boolean takes(ItemStack stack) {
+        return false;
+    }
+
+    /** One need not empty one's hands to move the mark. */
+    @Override
+    public boolean takesWhileSneaking(ItemStack stack) {
+        return !(stack.getItem() instanceof BlockItem);
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof BathGaugeBlockEntity gauge) {
-            gauge.tap(serverPlayer);
+            double heat = player.isSecondaryUseActive() ? GaugeDial.TEMPERATURE.pointedAt(state.getValue(FACING), pos, hit) : Double.NaN;
+            if (Double.isNaN(heat)) {
+                gauge.tap(serverPlayer);
+            } else {
+                gauge.markHeat(serverPlayer, heat);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -152,5 +170,6 @@ public class BathGaugeBlock extends BaseEntityBlock {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         Tooltips.add(tooltip, ChatFormatting.GRAY, "block.bathhouse.bath_gauge.tooltip");
         Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "block.bathhouse.bath_gauge.tooltip2");
+        Tooltips.add(tooltip, ChatFormatting.DARK_GRAY, "block.bathhouse.bath_gauge.tooltip3");
     }
 }

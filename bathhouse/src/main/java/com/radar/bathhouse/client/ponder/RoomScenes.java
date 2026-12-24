@@ -54,7 +54,7 @@ final class RoomScenes {
         s.next().show(util.select().position(gauge), Direction.SOUTH);
         s.tell(s.side(gauge), "Hang a thermo-hygrometer on the wall. The left dial shows the temperature, the right one the humidity.");
         s.idle(20).reading(gauge, 45, 30, 0, 0).idle(40).reading(gauge, 71, 34, 0, 0);
-        s.tell(s.side(gauge), "The coloured arcs on the dials are the ranges of the three baths.");
+        s.tell(s.side(gauge), "The coloured arcs are the ranges of the three baths. Heat and humidity decide which bath it is, not the stove.");
 
         s.next().click(s.top(gauge), 30);
         s.idle(12).mark(heater, 110);
@@ -71,6 +71,44 @@ final class RoomScenes {
         s.end();
     }
 
+    static void twoBaths(SceneBuilder builder, SceneBuildingUtil util) {
+        Script s = new Script(builder, util, "two_baths", "One Room, Two Baths", 1, 5).begin(0.83F, -1.0F);
+        BlockPos firebox = s.at(4, 2, 4);
+        BlockPos inner = s.at(4, 3, 4);
+        BlockPos outer = s.at(4, 4, 4);
+        BlockPos gauge = s.at(2, 2, 4);
+        BlockPos vent = s.at(2, 4, 5);
+        s.set(s.at(4, 5, 4), chimney()).show(back(s, 5), Direction.DOWN).show(s.box(4, 1, 4, 4, 6, 4), Direction.DOWN);
+        s.show(util.select().position(gauge), Direction.SOUTH).burn(firebox, s.at(4, 6, 4));
+        s.tell(s.side(gauge), "Heat and humidity make the bath, not the stove. So one room can be two different baths.");
+        s.tell(s.side(outer), "Here one fire heats an inner and an outer heater. A stove for each of them does as well.");
+
+        s.next().closeUp(gauge).idle(10).sneakClick(s.top(gauge)).reading(gauge, 41, 13, 0, 0, 95);
+        s.tell(s.side(gauge), "Sneak and right-click the left dial at 95 degrees: the heat mark goes there, and all stoves of the room keep up this heat.");
+        s.idle(30).reading(gauge, 70, 6, 0, 0, 95).idle(40).reading(gauge, 95, 3, 0, 0, 95);
+        s.next().click(s.top(outer), LadleItem.filled(ModItems.LADLE.get())).steam(outer).reading(gauge, 95, 6, 0, 0, 95);
+        s.idle(15).set(gauge, BathGaugeBlock.ACTIVE, true);
+        ElementLink<ParrotElement> guest = builder.special().createBirb(util.vector().of(2.5, 1, 2.7), ParrotPose.DancePose::new);
+        s.praise(s.side(gauge), "Very hot and dry, with 5 to 15% humidity: that is an Ember Room. A ladle of water is enough.");
+
+        s.next().sneakClick(s.top(gauge)).reading(gauge, 94, 6, 0, 0, 70).idle(10);
+        s.set(vent, SmokeVentBlock.OPEN, true).set(gauge, BathGaugeBlock.ACTIVE, false).reading(gauge, 82, 7, 0, 0, 70);
+        builder.special().changeBirbPose(guest, ParrotPose.FacePointOfInterestPose::new);
+        s.tell(s.side(vent), "Now put the mark at 70 degrees. The room cools down by itself, and faster with an open smoke window.");
+        s.idle(50).reading(gauge, 71, 9, 0, 0, 70);
+        s.next().set(vent, SmokeVentBlock.OPEN, false);
+        for (int humidity = 18; humidity <= 45; humidity += 9) {
+            s.click(s.front(inner).add(0, 0.4, 0), LadleItem.filled(ModItems.LADLE.get())).steamInFront(inner).reading(gauge, 70, humidity, 0, 0, 70).idle(22);
+        }
+        s.set(gauge, BathGaugeBlock.ACTIVE, true);
+        builder.special().changeBirbPose(guest, ParrotPose.DancePose::new);
+        s.praise(s.side(gauge), "Milder, and with 40 to 70% humidity: the same room is a Steam Lodge now.");
+
+        s.next().tell(s.side(inner), "The hotter the air, the more water it takes. In a small room a ladle adds 28% at 45 degrees, 9% at 70 and only 3% at 97.");
+        s.tell(s.side(gauge), "Click the mark to take it off. Then every stove keeps its own heat: 72 degrees with an inner heater, 97 with an outer one.");
+        s.end();
+    }
+
     static void levels(SceneBuilder builder, SceneBuildingUtil util) {
         Script s = new Script(builder, util, "levels", "Steam Levels", 1, 5).begin(0.88F, -0.4F);
         BlockPos firebox = s.at(4, 2, 4);
@@ -82,8 +120,8 @@ final class RoomScenes {
         s.burn(firebox, s.at(4, 5, 4));
         builder.special().createBirb(guest, ParrotPose.DancePose::new);
         s.tell(s.side(gauge), "Steaming has three levels. Every level adds a part of the effect.");
-        s.tell(s.side(firebox), "The bath itself gives up to 3 points: the right stove, the right walls for 80% and more, a heater full of good stones.");
-        s.tell(s.side(s.at(4, 1, 4)), "The right stove of a Steam Lodge is massive: an ash pit, and a brick firebox or two blocks of cladding.");
+        s.tell(s.side(firebox), "The bath itself gives up to 3 points: a traditional stove, the right walls for 80% and more, a heater full of good stones.");
+        s.tell(s.side(s.at(4, 1, 4)), "The traditional stove of a Steam Lodge is massive: an inner heater, an ash pit, and a brick firebox or two blocks of cladding.");
         s.tell(guest.add(-0.3, 0.5, 0), "Three more points are up to you: a steady heat, the ritual of the bath, and no breaks.");
 
         s.next().steam(heater);
@@ -112,7 +150,7 @@ final class RoomScenes {
         s.next().click(s.top(heater), LadleItem.filled(ModItems.LADLE.get())).steam(heater).reading(gauge, 71, 34, 0, 0);
         s.tell(s.side(heater), "Throw it on the hot stones: the steam makes the air more humid.");
         s.idle(30).steam(heater).reading(gauge, 70, 48, 0, 0);
-        s.tell(s.side(gauge), "A Steam Lodge needs 40 to 70% humidity, an Ember Room only 5 to 15%.");
+        s.tell(s.side(gauge), "A Steam Lodge needs 40 to 70% humidity, an Ember Room only 5 to 15%. The hotter the air, the less a ladle adds.");
         s.tell(s.side(heater), "Stones below 100 degrees only get wet. They steam best from 250 degrees on.");
         s.warn(s.side(heater), "Cobblestone, granite and diorite crack from cold water.");
         s.end();

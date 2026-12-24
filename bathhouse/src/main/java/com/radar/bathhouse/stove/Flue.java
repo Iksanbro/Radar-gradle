@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * The way of the smoke: a run of chimneys, stove pipes, dampers and water tanks, straight up or with bends in it.
  * <p>Blocks standing on each other always join. Sideways only chimneys and pipes join, and only where the builder has put
  * one against the other, so the flues of two stoves standing side by side stay apart. An outer heater may stand anywhere
- * along the run: the pipe brings it the heat of a firebox that stands elsewhere.</p>
+ * along the run, or right on top of the stove's own chamber: the pipe brings it the heat of the fire.</p>
  */
 public final class Flue {
     /** The longest run, in blocks. */
@@ -85,7 +85,8 @@ public final class Flue {
     public static Flue of(BlockGetter level, BlockPos core, @Nullable BlockPos chamber) {
         Flue flue = new Flue(level, core.getY());
         BlockPos top = (chamber == null ? core : chamber).above();
-        if (isFlue(level.getBlockState(top))) {
+        BlockState above = level.getBlockState(top);
+        if (isFlue(above) || chamber != null && isHeaterOnPipe(level, top, above)) {
             flue.steps.add(new Step(top, 0, 1, true));
         }
         for (int i = 0; i < (chamber == null ? 1 : 2); i++) { // out of its back or side
@@ -141,7 +142,7 @@ public final class Flue {
                         steps.add(new Step(next, step.run() + (side.getAxis().isHorizontal() ? 1 : 0), step.length() + 1, open));
                     }
                 } else {
-                    BlockPos core = isFlue(state) ? stoveAt(state, side, next, neighbour) : null;
+                    BlockPos core = isFlue(state) || side == Direction.DOWN ? stoveAt(state, side, next, neighbour) : null;
                     if (core != null) {
                         joined |= 1 << side.ordinal();
                         if (!cores.contains(core)) {
@@ -236,8 +237,9 @@ public final class Flue {
         return steps.stream().map(Step::pos).toList();
     }
 
+    /** Whether there is no pipe at all: a heater on top of another is none. */
     public boolean isEmpty() {
-        return steps.isEmpty();
+        return steps.isEmpty() || steps.size() == 1 && heater != null;
     }
 
     /** The stoves that smoke into it. */
@@ -277,6 +279,9 @@ public final class Flue {
     /** Where the smoke leaves the given room (null: any place will do), or null if it does not. */
     @Nullable
     public Opening exit(@Nullable RoomScan room) {
+        if (isEmpty()) {
+            return null;
+        }
         Opening closed = null;
         for (int i = 0; i < openings.size(); i++) {
             Opening opening = openings.get(i);

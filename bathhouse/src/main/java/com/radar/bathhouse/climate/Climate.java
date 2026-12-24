@@ -32,6 +32,15 @@ public final class Climate {
         return Mth.clamp(100.0 * vapour / saturation(temperature), 0.0, 100.0);
     }
 
+    /**
+     * What so much water adds to the relative humidity of a room, percent. Hot air can hold far more vapour than warm
+     * air, so the hotter the room, the less one notices of the same water: a ladle that adds 28 % to a small room at
+     * 45 °C adds 9 % at 72 °C and 3 % at 97 °C.
+     */
+    public static double humidityFrom(double grams, double volume, double temperature) {
+        return 100.0 * grams / (Math.max(1.0, volume) * saturation(temperature));
+    }
+
     public static double ambientVapour(double ambientTemperature) {
         return AMBIENT_HUMIDITY * saturation(ambientTemperature);
     }

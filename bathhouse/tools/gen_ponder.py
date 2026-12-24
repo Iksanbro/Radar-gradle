@@ -183,6 +183,18 @@ def room():
     return s
 
 
+def two_baths():
+    """A room with an inner and an outer heater, one above the other over the same fire."""
+    s = Stage('two_baths', 7, 7, 7).plate()
+    shell(s, PLANKS, PLANKS, 4)
+    door(s, 3, 1)
+    s.column(4, 1, 4, 'ash_pit[facing=north,look=brick]', 'brick_firebox[facing=north]', 'closed_heater[facing=north,look=brick,active=true]',
+             'open_heater[facing=north,look=brick,active=true,piped=true]', 'chimney[built_in=true,%s]' % UP, 'chimney[down=true]')
+    s.put(2, 4, 5, 'smoke_vent[facing=north]')
+    gauge(s, 2, 2, 4, 'north', 38, 14)
+    return s
+
+
 def smoke():
     """A higher one, whose chimney can lose its lower or its upper part."""
     s = Stage('smoke', 7, 7, 7).plate()
@@ -291,7 +303,7 @@ def plunge_hot():
     return s
 
 
-STAGES = (stove, stove_parts, electric, flue, outer_heater, room, board, smoke, gray, black, steam, broom, mist, plunge_cold, plunge_hot)
+STAGES = (stove, stove_parts, electric, flue, outer_heater, room, two_baths, board, smoke, gray, black, steam, broom, mist, plunge_cold, plunge_hot)
 
 if __name__ == '__main__':
     for make in STAGES:

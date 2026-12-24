@@ -14,17 +14,18 @@ public final class BathAssessment {
     static final int LEAKY = 1 << 1;
     static final int TOO_SMALL = 1 << 2;
     static final int OVERHEAT = 1 << 3;
-    static final int EQUIPMENT = 1 << 4;
-    static final int WALLS = 1 << 5;
-    static final int VARIANT = 1 << 6;
-    static final int TEMPERATURE = 1 << 7;
-    static final int HUMIDITY = 1 << 8;
-    static final int SMOKE = 1 << 9;
+    static final int WALLS = 1 << 4;
+    static final int VARIANT = 1 << 5;
+    static final int TEMPERATURE = 1 << 6;
+    static final int HUMIDITY = 1 << 7;
+    static final int SMOKE = 1 << 8;
 
-    public static final BathAssessment NONE = new BathAssessment(null, SmokeVariant.WHITE, NO_ROOM, null, 0, 0, 0, 0, 0);
+    public static final BathAssessment NONE = new BathAssessment(null, null, SmokeVariant.WHITE, NO_ROOM, null, 0, 0, 0, 0, 0);
 
     @Nullable
     private final BathType closest;
+    @Nullable
+    private final BathType aim;
     private final SmokeVariant variant;
     private final int flaws;
     @Nullable
@@ -37,9 +38,10 @@ public final class BathAssessment {
     @Nullable
     private List<Component> problems;
 
-    BathAssessment(@Nullable BathType closest, SmokeVariant variant, int flaws, @Nullable RoomScan scan, double temperature,
-                   double humidity, double smoke, int minVolume, int maxVolume) {
+    BathAssessment(@Nullable BathType closest, @Nullable BathType aim, SmokeVariant variant, int flaws, @Nullable RoomScan scan,
+                   double temperature, double humidity, double smoke, int minVolume, int maxVolume) {
         this.closest = closest;
+        this.aim = aim;
         this.variant = variant;
         this.flaws = flaws;
         this.scan = scan;
@@ -60,10 +62,16 @@ public final class BathAssessment {
         return ready() ? closest : null;
     }
 
-    /** The bath the room is, or is trying to be. */
+    /** The bath that the air of the room makes, or else the one it is on its way to. */
     @Nullable
     public BathType closest() {
         return closest;
+    }
+
+    /** The bath that the heat leads to, whatever the room is by now: a lodge that is being heated further is going to be an ember room. */
+    @Nullable
+    public BathType aim() {
+        return aim;
     }
 
     /** White, gray or black. */
@@ -103,9 +111,6 @@ public final class BathAssessment {
         }
         if (has(OVERHEAT)) {
             list.add(Component.translatable("bathhouse.problem.overheat", BathClassifier.fmt(temperature)));
-        }
-        if (has(EQUIPMENT)) {
-            list.add(Component.translatable("bathhouse.problem.equipment", Component.translatable(closest.equipment().translationKey())));
         }
         if (has(WALLS)) {
             list.add(Component.translatable("bathhouse.problem.walls", Component.translatable(closest.walls().translationKey()),

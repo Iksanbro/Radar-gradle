@@ -12,13 +12,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * A stove is a column built around its firebox (the core):
  * <pre>
- *   chimney / pipe / damper / water tank   ← flue, any order, with bends (see {@link Flue})
+ *   chimney / pipe / damper / water tank / open heater   ← flue, any order, with bends (see {@link Flue})
  *   closed heater | open heater | boiler   ← chamber (optional)
  *   FIREBOX (steel, cast iron, brick or heating element) → fuel tunnel in front of its door (optional)
  *   ash pit                         ← for wood fireboxes
  * </pre>
  * Soapstone cladding may stand beside the firebox and the chamber (up to 8 blocks). A firebox with nothing on it may heat
- * an open heater that stands somewhere along its flue instead, even in the next room.
+ * an open heater that stands somewhere along its flue instead, even in the next room. With a chamber on it, such a heater
+ * is a second one: one fire for both.
  */
 public final class StoveStructure {
     public static final int MAX_CLADDING = 8;
@@ -29,11 +30,12 @@ public final class StoveStructure {
     /**
      * @param chamberPos the chamber: on the firebox, or an open heater on the flue
      * @param pipe       blocks of flue between the firebox and that heater; 0 for a chamber on the firebox
+     * @param second     an open heater on the flue besides a chamber on the firebox
      * @param dressed    every part looks the way it should next to its neighbours
      */
     public record Assembly(BlockPos core, FireboxType firebox, Direction facing, @Nullable BlockPos ashPit,
-                           ChamberType chamber, @Nullable BlockPos chamberPos, int pipe, Flue flue,
-                           @Nullable BlockPos tunnel, int cladding, boolean dressed) {
+                           ChamberType chamber, @Nullable BlockPos chamberPos, int pipe, @Nullable BlockPos second,
+                           Flue flue, @Nullable BlockPos tunnel, int cladding, boolean dressed) {
         /** Whether the smoke leaves the given room (null: goes out anywhere). */
         public boolean chimney(@Nullable RoomScan room) {
             return flue.exit(room) != null;
@@ -126,11 +128,11 @@ public final class StoveStructure {
         return cores.isEmpty() ? null : cores.getFirst();
     }
 
-    /** The firebox that heats an open heater through the pipe, if it does not heat something else already. */
+    /** The firebox that heats an open heater through the pipe, if there is no other nearer to it. */
     @Nullable
     private static BlockPos coreOfHeaterOnPipe(BlockGetter level, BlockPos pos) {
         for (BlockPos core : Flue.through(level, pos).cores()) {
-            if (pos.equals(assemble(level, core).chamberPos())) {
+            if (pos.equals(assemble(level, core).flue().heater())) {
                 return core;
             }
         }
@@ -181,15 +183,20 @@ public final class StoveStructure {
 
         Flue flue = Flue.of(level, core, chamberPos);
         int pipe = 0;
-        if (chamberPos == null && flue.heater() != null) {
-            chamber = ChamberType.OPEN;
-            chamberPos = flue.heater();
-            pipe = flue.heaterDistance();
-            dressed &= StovePartBlock.fits(level.getBlockState(chamberPos), level, chamberPos);
+        BlockPos second = null;
+        if (flue.heater() != null) {
+            if (chamberPos == null) {
+                chamber = ChamberType.OPEN;
+                chamberPos = flue.heater();
+                pipe = flue.heaterDistance();
+            } else {
+                second = flue.heater();
+            }
+            dressed &= StovePartBlock.fits(level.getBlockState(flue.heater()), level, flue.heater());
         }
         if (flue.damper() != null) {
             dressed &= StovePartBlock.fits(level.getBlockState(flue.damper()), level, flue.damper());
         }
-        return new Assembly(core, firebox, facing, ashPit, chamber, chamberPos, pipe, flue, tunnel, Math.min(cladding, MAX_CLADDING), dressed);
+        return new Assembly(core, firebox, facing, ashPit, chamber, chamberPos, pipe, second, flue, tunnel, Math.min(cladding, MAX_CLADDING), dressed);
     }
 }

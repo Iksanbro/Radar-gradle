@@ -8,7 +8,9 @@ import com.radar.bathhouse.board.BoardPage.Line;
 import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
+import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.GaugeReading;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
@@ -17,6 +19,7 @@ import com.radar.bathhouse.clue.BathClues;
 import com.radar.bathhouse.clue.Clue;
 import com.radar.bathhouse.clue.Pictogram;
 import com.radar.bathhouse.clue.PlungeClues;
+import com.radar.bathhouse.item.WaterPortions;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeKind;
 import com.radar.bathhouse.plunge.PlungeScan;
@@ -66,8 +69,8 @@ final class BoardWriter {
     private static final int TICKS_PER_MINUTE = 20 * 60;
     private static final String CLUE = "bathhouse.clue.";
     /** Remarks that say "here" at their block in the room: the board has to name the place, and has its own words for that. */
-    private static final Set<String> HERE = Set.of("door", "opening", "let_smoke_out", "flue_blocked", "chamber.mist", "chamber.steam", "chamber.ember",
-            "no_signal", "no_water", "no_ash_pit", "window_open", "too_hot", "walls.wood", "walls.stone", "ash_pit", "plunge.gap");
+    private static final Set<String> HERE = Set.of("door", "opening", "let_smoke_out", "flue_blocked", "no_signal", "no_water", "no_steam", "no_ash_pit",
+            "window_open", "too_hot", "walls.wood", "walls.stone", "ash_pit", "plunge.gap");
 
     enum Kind {
         BATH, ADVICE, STOVE, ROOM, LEVEL, GUESTS, PLUNGE
@@ -103,7 +106,7 @@ final class BoardWriter {
             topics.add(new Topic(Kind.BATH, 0));
             topics.add(new Topic(Kind.ADVICE, 0));
             RoomScan scan = gauge.scan();
-            if (scan != null && gauge.assessment().closest() != null) {
+            if (scan != null && gauge.bath() != null) {
                 Set<ApplianceType> written = EnumSet.noneOf(ApplianceType.class);
                 for (int i = 0; i < scan.sources().size(); i++) {
                     if (level == null || !(level.getBlockEntity(scan.sources().get(i)) instanceof ApplianceBlockEntity appliance) || written.add(appliance.type())) {
@@ -124,7 +127,7 @@ final class BoardWriter {
     /** @param topic one of {@link #topics()} */
     BoardPage write(Topic topic) {
         lines.clear();
-        BathType type = gauge == null ? null : gauge.assessment().closest();
+        BathType type = gauge == null ? null : gauge.bath();
         RoomScan scan = gauge == null ? null : gauge.scan();
         Component title;
         if (topic.kind() == Kind.PLUNGE && plunge != null) {
@@ -168,8 +171,12 @@ final class BoardWriter {
         row(Pictogram.SKULL, "fumes", fumes >= GaugeReading.FUMES ? RED : fumes >= GaugeReading.FUMES / 2.0 ? YELLOW : GREEN, text("percent", fmt(fumes)));
         if (!scan.sources().isEmpty() && !gauge.leaky()) {
             double settles = gauge.settles();
-            row(Pictogram.ARROW, "settles", settles < type.minTemperature() ? RED : CHALK, text("degrees", fmt(settles)));
+            row(Pictogram.ARROW, "settles", settles < type.minTemperature() ? RED : settles > type.maxTemperature() ? YELLOW : CHALK, text("degrees", fmt(settles)));
         }
+        int mark = gauge.heatMark();
+        row(Pictogram.FIRE, "mark", mark == HeatMark.NONE ? DIM : GREEN, mark == HeatMark.NONE ? text("mark.none") : text("degrees", mark));
+        double ladle = Climate.humidityFrom(WaterPortions.LADLE_PORTION, scan.volume(), t);
+        row(Pictogram.LADLE, "ladle", CHALK, text("ladle.value", ladle < 9.95 ? String.format(Locale.ROOT, "%.1f", ladle) : fmt(ladle)));
         row(Pictogram.SNOW, "outside", CHALK, text("degrees", fmt(gauge.outside())));
         return paint(text("title", Component.translatable(type.translationKey()), Component.translatable(variant.translationKey())),
                 gauge.assessment().ready() ? GREEN : YELLOW);
@@ -238,7 +245,6 @@ final class BoardWriter {
 
     private Component stove(StoveBlockEntity stove, RoomScan scan) {
         StoveStructure.Assembly assembly = stove.assembly();
-        SourceInfo info = stove.info(scan);
         boolean wood = stove.firebox().burnsFuel();
         if (wood) {
             row(Pictogram.LOG, "fire", stove.fuel() > 0 ? GREEN : RED,
@@ -255,9 +261,15 @@ final class BoardWriter {
             water("boiler", chamber.waterAmount(), StovePartType.BOILER.waterCapacity());
             row(Pictogram.FIRE, "heat", CHALK, text("degrees", heat));
         } else {
-            row(Pictogram.STONES, "stones", info.stones() == 0 ? RED : info.goodStones() ? GREEN : YELLOW, info.stones() == 0 ? text("nothing")
-                    : text("stones.value", info.stones(), info.stoneCapacity(), Component.translatable(StoneQuality.translationKey(info.stoneQuality()))));
+            int stones = chamber.stoneCount();
+            row(Pictogram.STONES, "stones", stones == 0 ? RED : SourceInfo.goodStones(stones, chamber.stoneCapacity(), chamber.stoneQuality()) ? GREEN : YELLOW,
+                    stones == 0 ? text("nothing") : text("stones.value", stones, chamber.stoneCapacity(), Component.translatable(StoneQuality.translationKey(chamber.stoneQuality()))));
             row(Pictogram.FIRE, "heat_both", CHALK, text("heat_both.value", heat, fmt(stove.stoneTemperature())));
+        }
+        StovePartBlockEntity second = part(assembly.second());
+        if (second != null) {
+            row(Pictogram.STONES, "second", second.stoneCount() == 0 ? YELLOW : CHALK, second.stoneCount() == 0 ? text("nothing")
+                    : text("second.value", second.stoneCount(), second.stoneCapacity(), fmt(stove.stoneTemperature(assembly.second()))));
         }
         if (assembly.apart()) {
             row(Pictogram.ARROW, "pipe", CHALK, text("blocks_count", assembly.pipe()));
@@ -271,7 +283,7 @@ final class BoardWriter {
         if (assembly.cladding() > 0) {
             row(Pictogram.WALL, "cladding", CHALK, text("blocks_count", assembly.cladding()));
         }
-        row(Pictogram.ROOM, "holds", CHALK, text("degrees", fmt(stove.holds())));
+        holds(stove.holds());
         return Component.translatable(stove.firebox().translationKey());
     }
 
@@ -300,9 +312,14 @@ final class BoardWriter {
             row(Pictogram.BENCH, "marble_heat", CHALK, text("degrees", fmt(all.stream().mapToDouble(ApplianceBlockEntity::coreTemperature).min().orElse(0.0))));
         }
         signal(all.stream().map(ApplianceBlockEntity::getBlockPos).toList());
-        row(Pictogram.ROOM, "holds", CHALK, text("degrees", fmt(type.holds())));
+        holds(all.getFirst().holds());
         Component name = Component.translatable(type.translationKey());
         return all.size() == 1 ? name : text("several", name, all.size());
+    }
+
+    /** How warm it keeps the room, and which bath that makes. */
+    private void holds(double heat) {
+        row(Pictogram.ROOM, "holds", CHALK, text("holds.value", fmt(heat), Component.translatable(BathType.of(heat, 0.0).translationKey())));
     }
 
     private void signal(List<BlockPos> blocks) {
@@ -441,10 +458,12 @@ final class BoardWriter {
         page.row(Pictogram.SMOKE, "smoke", GREEN, text("percent_up_to", 2, fmt(SmokeVariant.WHITE.maxSmoke())));
         page.row(Pictogram.SKULL, "fumes", GREEN, text("percent", 0));
         page.row(Pictogram.ARROW, "settles", CHALK, text("degrees", 72));
+        page.row(Pictogram.FIRE, "mark", DIM, text("mark.none"));
+        page.row(Pictogram.LADLE, "ladle", CHALK, text("ladle.value", "8.9"));
         page.row(Pictogram.SNOW, "outside", CHALK, text("degrees", 14));
 
         page = pages.get(1);
-        page.sentence(RED, remark(Pictogram.LADLE, Component.translatable(CLUE + "too_dry", 34, type.minHumidity())));
+        page.sentence(RED, remark(Pictogram.LADLE, Component.translatable(CLUE + "too_dry", 34, type.minHumidity(), 1)));
         page.sentence(BLUE, remark(Pictogram.STONES, Component.translatable(CLUE + "more_stones", 7, 9)));
 
         page = pages.get(2);

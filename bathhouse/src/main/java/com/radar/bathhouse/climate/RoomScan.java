@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,6 +26,7 @@ public final class RoomScan {
     private static final double FLUE_SMOKE_EXCHANGE = 0.08;
     /** Heat capacity of the air and furnishings per block of volume, kJ/°C. */
     private static final double AIR_CAPACITY = 0.2;
+    private static final Direction[] SIDES = Direction.values();
 
     /** The fill escaped (open door, hole, too large) or ran into unloaded chunks. */
     static final RoomScan OPEN = new RoomScan(false, new LongOpenHashSet(0), new long[0], new int[WallMaterial.values().length], 0,
@@ -96,6 +98,16 @@ public final class RoomScan {
 
     public boolean contains(double x, double y, double z) {
         return interior.contains(BlockPos.asLong((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+    }
+
+    /** Whether one of its sides is in the room. */
+    public boolean borders(BlockPos pos) {
+        for (Direction side : SIDES) {
+            if (interior.contains(BlockPos.asLong(pos.getX() + side.getStepX(), pos.getY() + side.getStepY(), pos.getZ() + side.getStepZ()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The packed positions of the room's air blocks. */

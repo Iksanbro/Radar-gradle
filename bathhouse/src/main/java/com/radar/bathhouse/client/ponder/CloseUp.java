@@ -2,7 +2,6 @@ package com.radar.bathhouse.client.ponder;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.radar.bathhouse.board.BathBoardBlock;
 import com.radar.bathhouse.board.BathBoardBlockEntity;
 import net.createmod.ponder.foundation.PonderScene;
 import net.createmod.ponder.foundation.element.AnimatedOverlayElementBase;
@@ -15,11 +14,13 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /**
- * The board of a scene once more, from the front and large enough to read, in the free space to the left of the scene. Where the
- * window is small, it stands in front of the bare end of the wall there.
+ * The board or the gauge of a scene once more, from the front and large enough to read, in the free space to the left of the
+ * scene. Where the window is small, it stands in front of the bare end of the wall there.
  */
 final class CloseUp extends AnimatedOverlayElementBase {
     private static final float FADE_PER_TICK = 0.125F;
@@ -29,6 +30,8 @@ final class CloseUp extends AnimatedOverlayElementBase {
     private static final float BARE_WALL = 38.0F;
     private static final int NARROWEST = 60;
     private static final int WIDEST = 170;
+    /** A gauge is as high as it is wide, and has less to read on it than a board. */
+    private static final int WIDEST_GAUGE = 96;
     /** Its middle, as a share of the height of the screen, but always below Ponder's own button there. */
     private static final float HEIGHT = 0.42F;
     private static final int BUTTON = 108;
@@ -51,41 +54,46 @@ final class CloseUp extends AnimatedOverlayElementBase {
 
     @Override
     public void render(PonderScene scene, PonderUI screen, GuiGraphics graphics, float partialTicks, float fade) {
-        if (fade <= 0.0F || !(scene.getWorld().getBlockEntity(pos) instanceof BathBoardBlockEntity board)) {
+        BlockEntity shown = scene.getWorld().getBlockEntity(pos);
+        if (fade <= 0.0F || shown == null) {
             return;
         }
+        int blocks = shown instanceof BathBoardBlockEntity ? 2 : 1;
         float free = screen.width / 2.0F - SCENE * scale - MARGIN;
-        float width = Mth.clamp(free + BARE_WALL * scale, NARROWEST, WIDEST);
+        float width = Mth.clamp(free + BARE_WALL * scale, NARROWEST, blocks == 2 ? WIDEST : WIDEST_GAUGE);
         float x = MARGIN + Math.max(free, width) / 2.0F;
-        float y = Math.max(screen.height * HEIGHT, BUTTON + width / 4.0F);
+        float y = Math.max(screen.height * HEIGHT, BUTTON + width / blocks / 2.0F);
         float grown = 1.0F - (1.0F - fade) * (1.0F - fade);
-        float block = width / 2.0F * grown;
-        Direction facing = board.getBlockState().getValue(BathBoardBlock.FACING);
+        float block = width / blocks * grown;
+        Direction facing = shown.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         Direction right = facing.getCounterClockWise();
+        float middle = (blocks - 1) / 2.0F;
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
         pose.translate(x, y, DEPTH);
         pose.scale(block, -block, block);
         pose.mulPose(Axis.YP.rotationDegrees(facing.toYRot()));
-        // The middle of both halves comes to where the pose is now.
-        pose.translate(-0.5F - right.getStepX() * 0.5F, -0.5F, -0.5F - right.getStepZ() * 0.5F);
+        // The middle of it comes to where the pose is now.
+        pose.translate(-0.5F - right.getStepX() * middle, -0.5F, -0.5F - right.getStepZ() * middle);
         graphics.flush();
-        half(scene, pos, pose, graphics);
-        pose.pushPose();
-        pose.translate(right.getStepX(), 0.0F, right.getStepZ());
-        half(scene, pos.relative(right), pose, graphics);
-        pose.popPose();
-        BlockEntityRenderer<BathBoardBlockEntity> writing = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(board);
-        if (writing != null) {
-            writing.render(board, partialTicks, pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        for (int i = 0; i < blocks; i++) {
+            pose.pushPose();
+            pose.translate(right.getStepX() * i, 0.0F, right.getStepZ() * i);
+            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(scene.getWorld().getBlockState(pos.relative(right, i)), pose, graphics.bufferSource(),
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+            pose.popPose();
         }
+        writing(shown, partialTicks, pose, graphics);
         graphics.flush();
         pose.popPose();
     }
 
-    private static void half(PonderScene scene, BlockPos pos, PoseStack pose, GuiGraphics graphics) {
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(scene.getWorld().getBlockState(pos), pose, graphics.bufferSource(),
-                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+    /** What is written on it, or its needles. */
+    private static <T extends BlockEntity> void writing(T shown, float partialTicks, PoseStack pose, GuiGraphics graphics) {
+        BlockEntityRenderer<T> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(shown);
+        if (renderer != null) {
+            renderer.render(shown, partialTicks, pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        }
     }
 }

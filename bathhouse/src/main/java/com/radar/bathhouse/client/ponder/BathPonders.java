@@ -49,7 +49,9 @@ public final class BathPonders implements PonderPlugin {
         scenes.forComponents(FLUES).addStoryBoard("flue", StoveScenes::flue);
         scenes.forComponents(ModBlocks.STOVE_PIPE).addStoryBoard("outer_heater", StoveScenes::outerHeater);
 
-        scenes.forComponents(ModBlocks.BATH_GAUGE).addStoryBoard("room", RoomScenes::room).addStoryBoard("room", RoomScenes::levels);
+        scenes.forComponents(ModBlocks.BATH_GAUGE).addStoryBoard("room", RoomScenes::room).addStoryBoard("two_baths", RoomScenes::twoBaths)
+                .addStoryBoard("room", RoomScenes::levels);
+        scenes.forComponents(ModBlocks.CLOSED_HEATER, ModBlocks.OPEN_HEATER).addStoryBoard("two_baths", RoomScenes::twoBaths);
         scenes.forComponents(ModBlocks.BATH_GAUGE, ModBlocks.BATH_BOARD).addStoryBoard("board", RoomScenes::board);
         scenes.forComponents(SMOKE).addStoryBoard("smoke", RoomScenes::smoke).addStoryBoard("gray", RoomScenes::gray).addStoryBoard("black", RoomScenes::black);
         scenes.forComponents(ModItems.LADLE, ModBlocks.CLOSED_HEATER, ModBlocks.OPEN_HEATER).addStoryBoard("steam", RoomScenes::steam);

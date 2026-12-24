@@ -5,15 +5,16 @@ package com.radar.bathhouse.stove;
  * <ul>
  *     <li>NONE — a bare stove: radiates harshly, no steam.</li>
  *     <li>CLOSED — inner (closed) stone chamber: stones sit in the flame path and get very hot; light, fine steam;
- *     soft heat for the room. The heart of a steam lodge.</li>
- *     <li>OPEN — outer (open) stone basket on top: stones are cooler but the room heats fast. Ember rooms.</li>
- *     <li>BOILER — a boiler that turns water into steam: a wood-fired source for mist halls.</li>
+ *     soft heat for the room.</li>
+ *     <li>OPEN — outer (open) stone basket on top: stones are cooler but the room heats fast.</li>
+ *     <li>BOILER — a boiler that turns water into steam.</li>
  * </ul>
- * Each keeps up the heat of its own kind of bath: once the room is that warm, the casing lets no more heat out.
+ * Each keeps up a heat of its own: once the room is that warm, the casing lets no more out. A mark on the gauge of the
+ * room tells all of them another, so any stove can make any bath.
  */
 public enum ChamberType {
     //    mass transfer stones heat holds
-    NONE(0, 1.6, 0, 1.0, 110),
+    NONE(0, 1.6, 0, 1.0, 105),
     CLOSED(6, 0.75, 12, 1.0, 72),
     OPEN(3, 1.0, 16, 0.8, 97),
     BOILER(10, 1.0, 0, 1.0, 45);

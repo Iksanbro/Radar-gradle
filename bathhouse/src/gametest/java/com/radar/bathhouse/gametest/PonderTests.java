@@ -62,7 +62,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Bathhouse.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class PonderTests {
-    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "board", "smoke",
+    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "two_baths", "board", "smoke",
             "gray", "black", "steam", "broom", "mist", "plunge_cold", "plunge_hot");
     private static final BlockPos CORNER = new BlockPos(2, 1, 2);
     private static final int AS_IT_IS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -275,7 +275,8 @@ public class PonderTests {
         gauge = gauge(helper, at(3, 2, 4));
         bath = assess(gauge, 44, 96, 0);
         expect(helper, bath.type() == BathType.MIST, "the mist hall: " + describe(bath));
-        expect(helper, gauge.sources().stream().filter(SourceInfo::steamSource).count() == 2, "two sources of steam: " + gauge.sources());
+        expect(helper, gauge.sources().stream().filter(info -> info.kind() == SourceInfo.Kind.STEAM_GENERATOR || info.chamber() == ChamberType.BOILER).count() == 2,
+                "two sources of steam: " + gauge.sources());
         expect(helper, gauge.scan().marbleFraction() >= 0.3 && gauge.scan().fraction(WallMaterial.STONE) >= 0.8, "it is of stone and marble");
         helper.succeed();
     }

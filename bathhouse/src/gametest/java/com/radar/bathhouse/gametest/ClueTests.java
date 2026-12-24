@@ -194,29 +194,179 @@ public class ClueTests {
     public static void missingPartsAreShown(GameTestHelper helper) {
         shell(helper, Blocks.SPRUCE_PLANKS);
         BathGaugeBlockEntity gauge = gauge(helper);
-        List<Clue> clues = clues(gauge, 65, 50, 0);
-        expectClue(helper, clues, Tone.BAD, "no_stove.steam", GAUGE);
+        List<Clue> clues = clues(gauge, 20, 50, 0);
+        expectClue(helper, clues, Tone.BAD, "no_stove", GAUGE);
 
+        // Any stove makes heat; without stones or water there is no steam.
         StoveBlockEntity stove = stove(helper, ModBlocks.STEEL_FIREBOX.get(), false, null, false);
-        expectClue(helper, clues(gauge, 65, 50, 0), Tone.BAD, "chamber.steam", FIREBOX.above());
-        helper.setBlock(FIREBOX.above(), ModBlocks.OPEN_HEATER.get());
-        expectClue(helper, clues(gauge, 65, 50, 0), Tone.BAD, "chamber.steam", FIREBOX.above());
-
-        helper.setBlock(FIREBOX.above(), ModBlocks.CLOSED_HEATER.get());
         clues = clues(gauge, 20, 50, 0);
-        expectClue(helper, clues, Tone.BAD, "no_fuel", FIREBOX);
-        expectClue(helper, clues, Tone.BAD, "no_stones", FIREBOX.above());
+        expectNo(helper, clues, "no_stove");
+        expectClue(helper, clues, Tone.BAD, "unlit", FIREBOX);
+        expectClue(helper, clues, Tone.BAD, "no_steam", FIREBOX.above());
+        for (Block heater : new Block[]{ModBlocks.OPEN_HEATER.get(), ModBlocks.CLOSED_HEATER.get()}) {
+            helper.setBlock(FIREBOX.above(), heater);
+            clues = clues(gauge, 20, 50, 0);
+            expectClue(helper, clues, Tone.BAD, "unlit", FIREBOX);
+            expect(helper, find(clues, "unlit").text().getString().contains(heater == ModBlocks.OPEN_HEATER.get() ? "97°: Ember Room" : "72°: Steam Lodge"),
+                    "which bath it would make: " + list(clues));
+            expectClue(helper, clues, Tone.BAD, "no_stones", FIREBOX.above());
+            expectNo(helper, clues, "no_steam");
+        }
 
         chamber(helper).addStones(new ItemStack(Items.BASALT, 12), 12);
         stove.setFuel(24000);
         stove.setCoreTemperature(60.0);
         gauge.simulate(1.0);
         clues = clues(gauge, 65, 20, 0);
-        expectNo(helper, clues, "no_fuel");
+        expectNo(helper, clues, "unlit");
         expectNo(helper, clues, "no_stones");
         expectClue(helper, clues, Tone.SOON, "stones_cold", FIREBOX.above());
         stove.setCoreTemperature(500.0);
-        expectClue(helper, clues(gauge, 65, 20, 0), Tone.BAD, "too_dry", FIREBOX.above());
+        clues = clues(gauge, 65, 20, 0);
+        expectClue(helper, clues, Tone.BAD, "too_dry", FIREBOX.above());
+        // 500 g in 25 blocks at 65 degrees are 12.4%, two of them are enough
+        expect(helper, find(clues, "too_dry").text().getString().endsWith("ladles: 2"), "how many ladles: " + list(clues));
+        helper.succeed();
+    }
+
+    /** One room, two stoves: each says which bath it would make, and what is wrong is told of the bath that is being heated for. */
+    @GameTest(template = EMPTY)
+    public static void roomsWithTwoStovesAreShown(GameTestHelper helper) {
+        BathGaugeBlockEntity gauge = lodge(helper);
+        StoveBlockEntity inner = helper.getBlockEntity(FIREBOX);
+        inner.setFuel(0);
+        inner.setCoreTemperature(20.0);
+        BlockPos second = new BlockPos(2, 2, 2);
+        helper.setBlock(second, ModBlocks.STEEL_FIREBOX.get());
+        helper.setBlock(second.above(), ModBlocks.OPEN_HEATER.get());
+        for (int y = 4; y <= 6; y++) {
+            helper.setBlock(new BlockPos(2, y, 2), ModBlocks.CHIMNEY.get());
+        }
+        StoveBlockEntity outer = helper.getBlockEntity(second);
+        helper.<StovePartBlockEntity>getBlockEntity(second.above()).addStones(new ItemStack(Items.BASALT, 16), 16);
+        gauge.rescan();
+        gauge.simulate(1.0);
+        List<String> unlit = clues(gauge, 20, 50, 0).stream().filter(clue -> key(clue).equals("unlit")).map(clue -> clue.text().getString()).sorted().toList();
+        expect(helper, unlit.size() == 2 && unlit.get(0).contains("72°: Steam Lodge") && unlit.get(1).contains("97°: Ember Room"), "both of them: " + unlit);
+
+        inner.setFuel(24000);
+        List<Clue> clues = clues(gauge, 40, 30, 0);
+        expect(helper, clues.getFirst().text().getString().contains("Steam Lodge"), "the inner heater leads to a lodge: " + list(clues));
+        expectClue(helper, clues, Tone.SOON, "warming", FIREBOX);
+        expectNo(helper, clues, "unlit");
+        inner.setCoreTemperature(450.0);
+        clues = clues(gauge, 70, 55, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expectNo(helper, clues, "changing");
+
+        outer.setFuel(24000);
+        clues = clues(gauge, 70, 55, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expectClue(helper, clues, Tone.SOON, "changing", GAUGE);
+        expect(helper, find(clues, "changing").text().getString().contains("97°") && find(clues, "changing").text().getString().contains("Ember Room"), "what comes next: " + list(clues));
+        // on the way there it is no lodge any more, and not yet an ember room: it takes time, and that is all
+        clues = clues(gauge, 82, 30, 0);
+        expect(helper, clues.getFirst().text().getString().contains("Ember Room"), "it goes on: " + list(clues));
+        expectClue(helper, clues, Tone.SOON, "too_humid");
+        outer.setCoreTemperature(400.0);
+        clues = clues(gauge, 97, 3, 0);
+        expectClue(helper, clues, Tone.BAD, "too_dry", FIREBOX.above());
+        expect(helper, find(clues, "too_dry").text().getString().endsWith("ladles: 1"), "one ladle is enough for this one: " + list(clues));
+
+        // and back: as it cools down, nobody has to throw water yet
+        outer.setFuel(0);
+        outer.setCoreTemperature(60.0);
+        clues = clues(gauge, 95, 10, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expectClue(helper, clues, Tone.SOON, "changing", GAUGE);
+        clues = clues(gauge, 90, 3, 0);
+        expect(helper, clues.getFirst().text().getString().contains("Steam Lodge"), "back to the lodge: " + list(clues));
+        expectClue(helper, clues, Tone.SOON, "too_hot");
+        expectNo(helper, clues, "too_dry");
+        helper.succeed();
+    }
+
+    /** Walls of the wrong kind may be just right for another bath: it only takes the heat mark. */
+    @GameTest(template = EMPTY)
+    public static void wallsThatSuitAnotherBath(GameTestHelper helper) {
+        shell(helper, Blocks.STONE_BRICKS);
+        StoveBlockEntity stove = stove(helper, ModBlocks.BRICK_FIREBOX.get(), true, ModBlocks.CLOSED_HEATER.get(), true);
+        chamber(helper).addStones(new ItemStack(Items.SMOOTH_BASALT, 12), 12);
+        stove.setFuel(24000);
+        stove.setCoreTemperature(450.0);
+        BathGaugeBlockEntity gauge = gauge(helper);
+        gauge.simulate(1.0);
+        List<Clue> clues = clues(gauge, 72, 55, 0);
+        expectClue(helper, clues, Tone.BAD, "walls.wood");
+        expectClue(helper, clues, Tone.TIP, "walls_suit", GAUGE);
+        String text = find(clues, "walls_suit").text().getString();
+        expect(helper, text.contains("Mist Hall") && text.contains("45°"), "what to do: " + text);
+        // Whoever does it has a mist hall, although it is the stove of a steam lodge.
+        gauge.setHeatMark(45);
+        clues = clues(gauge, 45, 96, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expect(helper, clues.getFirst().text().getString().contains("Mist Hall"), "a mist hall: " + list(clues));
+        expectNo(helper, clues, "changing");
+        helper.succeed();
+    }
+
+    /** The stove that tradition wants is no condition any more, but still worth a point. */
+    @GameTest(template = EMPTY)
+    public static void traditionalStovesAreTips(GameTestHelper helper) {
+        shell(helper, Blocks.SPRUCE_PLANKS);
+        StoveBlockEntity stove = stove(helper, ModBlocks.BRICK_FIREBOX.get(), true, ModBlocks.OPEN_HEATER.get(), true);
+        chamber(helper).addStones(new ItemStack(Items.SMOOTH_BASALT, 16), 16);
+        stove.setFuel(24000);
+        stove.setCoreTemperature(450.0);
+        BathGaugeBlockEntity gauge = gauge(helper);
+        gauge.setHeatMark(70);
+        List<Clue> clues = clues(gauge, 70, 55, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expectClue(helper, clues, Tone.TIP, "canon.steam", FIREBOX.above());
+        gauge.setHeatMark(95);
+        clues = clues(gauge, 95, 10, 0);
+        expect(helper, clues.size() == 1 && clues.getFirst().text().getString().contains("Ember Room"), "nothing is missing for an ember room: " + list(clues));
+
+        helper.setBlock(FIREBOX.above(), ModBlocks.CLOSED_HEATER.get());
+        chamber(helper).addStones(new ItemStack(Items.SMOOTH_BASALT, 12), 12);
+        clues = clues(gauge, 95, 10, 0);
+        expectClue(helper, clues, Tone.GOOD, "ready", GAUGE);
+        expectClue(helper, clues, Tone.TIP, "canon.ember", FIREBOX.above());
+        helper.succeed();
+    }
+
+    /** The hotter the air, the more steam it takes: a generator that is enough for a lodge... may be too weak for a large hot one. */
+    @GameTest(template = EMPTY)
+    public static void steamersAreShown(GameTestHelper helper) {
+        shell(helper, Blocks.SPRUCE_PLANKS);
+        BathGaugeBlockEntity gauge = gauge(helper);
+        BlockPos generator = new BlockPos(2, 2, 2);
+        helper.setBlock(generator, ModBlocks.STEAM_GENERATOR.get());
+        helper.setBlock(new BlockPos(2, 1, 2), Blocks.REDSTONE_BLOCK);
+        com.radar.bathhouse.block.ApplianceBlockEntity steamer = helper.getBlockEntity(generator);
+        steamer.tank().fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000),
+                net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        gauge.rescan();
+        gauge.setHeatMark(70);
+        List<Clue> clues = clues(gauge, 70, 20, 0);
+        expectClue(helper, clues, Tone.SOON, "steaming_up", generator);
+        expect(helper, clues.getFirst().text().getString().contains("Steam Lodge"), "a steam generator can make a lodge: " + list(clues));
+
+        BlockPos vent = new BlockPos(5, 4, 3); // all of the steam goes out of the window
+        helper.setBlock(vent, ModBlocks.SMOKE_VENT.get().defaultBlockState().setValue(SmokeVentBlock.FACING, Direction.WEST).setValue(SmokeVentBlock.OPEN, true));
+        gauge.rescan();
+        gauge.simulate(1.0);
+        clues = clues(gauge, 70, 20, 0);
+        expectClue(helper, clues, Tone.BAD, "too_little_steam", generator);
+        double reaches = gauge.steamsUpTo();
+        for (int i = 0; i < 1500; i++) {
+            steamer.tank().fill(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 4000),
+                    net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            steamer.advanceSecond();
+            gauge.simulate(1.0);
+            gauge.setClimate(70, gauge.humidity(), 0); // whatever the temperature would do
+        }
+        expect(helper, Math.abs(gauge.humidity() - reaches) < 2.0 && reaches < 40, "the forecast is right: " + reaches + ", it came to " + gauge.humidity());
         helper.succeed();
     }
 
@@ -248,7 +398,7 @@ public class ClueTests {
 
         BlockPos vent = new BlockPos(5, 4, 3);
         helper.setBlock(vent, ModBlocks.SMOKE_VENT.get().defaultBlockState().setValue(SmokeVentBlock.FACING, Direction.WEST));
-        expectClue(helper, clues(gauge, 95, 55, 0), Tone.BAD, "too_hot", vent);
+        expectClue(helper, clues(gauge, 95, 55, 0), Tone.SOON, "too_hot", vent);
         expectClue(helper, clues(gauge, 65, 90, 0), Tone.SOON, "too_humid", vent);
         helper.succeed();
     }

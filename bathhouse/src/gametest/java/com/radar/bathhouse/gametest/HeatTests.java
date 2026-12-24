@@ -50,10 +50,10 @@ import org.jetbrains.annotations.Nullable;
 @PrefixGameTestTemplate(false)
 public class HeatTests {
     /** Inner corner of every room and basin in these tests: the shell takes the row before it. */
-    private static final BlockPos CORNER = new BlockPos(1, 2, 1);
+    static final BlockPos CORNER = new BlockPos(1, 2, 1);
     private static final int HOUR = 3600;
 
-    private record Hall(int width, int height, int length) {
+    record Hall(int width, int height, int length) {
         @Override
         public String toString() {
             return width + "x" + length + "x" + height;
@@ -76,7 +76,7 @@ public class HeatTests {
     }
 
     /** An empty closed room with a gauge on its west wall. */
-    private static void hall(GameTestHelper helper, Hall hall, Block wall) {
+    static void hall(GameTestHelper helper, Hall hall, Block wall) {
         for (int x = -1; x <= 10; x++) {
             for (int y = -1; y <= 6; y++) {
                 for (int z = -1; z <= 10; z++) {
@@ -89,7 +89,7 @@ public class HeatTests {
     }
 
     /** A complete stove with full stones or water, standing {@code column} blocks from the corner along the north wall. */
-    private static StoveBlockEntity stove(GameTestHelper helper, Hall hall, int column, Block firebox, Block heater) {
+    static StoveBlockEntity stove(GameTestHelper helper, Hall hall, int column, Block firebox, Block heater) {
         BlockPos pos = CORNER.offset(column, 0, 0);
         helper.setBlock(pos.below(), ModBlocks.ASH_PIT.get());
         helper.setBlock(pos, firebox.defaultBlockState().setValue(FireboxBlock.FACING, Direction.SOUTH));
@@ -106,13 +106,13 @@ public class HeatTests {
         return helper.getBlockEntity(pos);
     }
 
-    private static void water(StovePartBlockEntity chamber) {
+    static void water(StovePartBlockEntity chamber) {
         if (chamber.water() != null) {
             chamber.water().fill(new FluidStack(Fluids.WATER, 100_000), IFluidHandler.FluidAction.EXECUTE);
         }
     }
 
-    private static BathGaugeBlockEntity gauge(GameTestHelper helper, Hall hall) {
+    static BathGaugeBlockEntity gauge(GameTestHelper helper, Hall hall) {
         BlockPos pos = CORNER.offset(0, 1, hall.length - 1);
         helper.setBlock(pos, ModBlocks.BATH_GAUGE.get().defaultBlockState().setValue(BathGaugeBlock.FACING, Direction.EAST));
         BathGaugeBlockEntity gauge = helper.getBlockEntity(pos);
@@ -218,9 +218,13 @@ public class HeatTests {
             expect(helper, clues.stream().anyMatch(clue -> clue.contains("add a stove")), type + ": the gauge asks for another stove: " + clues);
 
             while (gauge.settles() < type.minTemperature() + 3 && stoves.size() < 6) {
-                stoves.add(stove(helper, hall, stoves.size() * 2, ModBlocks.CAST_IRON_FIREBOX.get(), heater(type)));
+                StoveBlockEntity another = stove(helper, hall, stoves.size() * 2, ModBlocks.CAST_IRON_FIREBOX.get(), heater(type));
+                stoves.add(another);
                 gauge.rescan();
                 gauge.simulate(1.0);
+                double before = gauge.settles();
+                another.setFuel(StoveBlockEntity.MAX_FUEL);
+                expect(helper, gauge.settles() > before + 1, type + ": the forecast counts the stoves that burn: " + before + " -> " + gauge.settles());
             }
             Run warm = fire(gauge, stoves, type.minTemperature(), HOUR);
             expect(helper, stoves.size() <= 4 && warm.reached >= 0 && warm.reached < 1200 && warm.lowest >= type.minTemperature()

@@ -19,6 +19,7 @@ public final class RoomLink {
     private double roomTemperature;
     @Nullable
     private RoomScan room;
+    private Demand demand = Demand.NONE;
     private double heat;
     private double vapour;
     private double smoke;
@@ -29,7 +30,7 @@ public final class RoomLink {
      * A gauge reports for the source. First come, first served — but a closed room takes the source over from a gauge
      * that hangs in the open, such as one left behind by a demolished bath.
      */
-    public void accept(BlockPos gauge, @Nullable RoomScan room, double roomTemperature, boolean enclosed, long gameTime) {
+    public void accept(BlockPos gauge, @Nullable RoomScan room, double roomTemperature, boolean enclosed, Demand demand, long gameTime) {
         if (!gauge.equals(this.gauge)) {
             if (isActive(gameTime) && (this.enclosed || !enclosed)) {
                 return;
@@ -39,6 +40,7 @@ public final class RoomLink {
         this.enclosed = enclosed;
         this.room = room;
         this.roomTemperature = roomTemperature;
+        this.demand = demand;
         this.time = gameTime;
     }
 
@@ -52,6 +54,11 @@ public final class RoomLink {
 
     public double roomTemperature() {
         return roomTemperature;
+    }
+
+    /** What the gauge asked for last. */
+    public Demand demand() {
+        return demand;
     }
 
     /** The room, as the gauge last saw it. */

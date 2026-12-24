@@ -184,7 +184,11 @@ final class Bot {
 
     /** A right click on a block, in the order the vanilla client does it: each hand on the block, then the item itself. */
     InteractionResult click(BlockPos pos, Direction face) {
-        Vec3 at = Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+        return click(pos, face, Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5)));
+    }
+
+    /** The same at a certain point of that face. */
+    InteractionResult click(BlockPos pos, Direction face, Vec3 at) {
         player.lookAt(EntityAnchorArgument.Anchor.EYES, at);
         BlockHitResult hit = new BlockHitResult(at, face, pos, false);
         for (InteractionHand hand : InteractionHand.values()) {

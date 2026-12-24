@@ -1,17 +1,23 @@
 package com.radar.bathhouse.stove;
 
 import com.radar.bathhouse.BathConfig;
+import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.climate.Ambient;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
+import com.radar.bathhouse.climate.Rooms;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModBlocks;
 import com.radar.bathhouse.registry.ModParticles;
 import com.radar.bathhouse.session.BathSessionTracker;
+import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -159,14 +165,23 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
 
     /** The part of the heat that gets to a heater standing away from the firebox; 1 for an ordinary stove. */
     private double share() {
-        return 1.0 - Math.min(MAX_PIPE_LOSS, PIPE_LOSS * assembly().pipe());
+        return behind(assembly().pipe());
+    }
+
+    /** The part of the heat that is left behind so many blocks of pipe. */
+    private static double behind(int pipe) {
+        return 1.0 - Math.min(MAX_PIPE_LOSS, PIPE_LOSS * pipe);
     }
 
     public double mass() {
         StoveStructure.Assembly asm = assembly();
-        StovePartBlockEntity chamber = part(asm.chamberPos());
-        int stones = chamber == null ? 0 : chamber.stoneCount();
-        return firebox().mass() + asm.chamber().mass() + stones * STONE_MASS + asm.cladding() * CLADDING_MASS;
+        double mass = firebox().mass() + asm.chamber().mass() + stones(asm.chamberPos()) * STONE_MASS + asm.cladding() * CLADDING_MASS;
+        return asm.second() == null ? mass : mass + ChamberType.OPEN.mass() + stones(asm.second()) * STONE_MASS;
+    }
+
+    private int stones(@Nullable BlockPos heater) {
+        StovePartBlockEntity part = part(heater);
+        return part == null ? 0 : part.stoneCount();
     }
 
     public double transfer() {
@@ -203,7 +218,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         boolean draws = exit != null && exit.open();
         double toRoom = transfer() * (core - environment);
         double flueLoss = !burning && type.burnsFuel() && draws ? 0.02 * (core - outside) : 0.0;
-        double steam = asm.chamber() == ChamberType.BOILER ? boil(part(asm.chamberPos()), dt) : 0.0;
+        double steam = asm.chamber() == ChamberType.BOILER ? boil(part(asm.chamberPos()), !linked || link.demand().steam(), dt) : 0.0;
         core += ((power - toRoom - flueLoss) * dt - steam * BOILER_LATENT_HEAT) / mass();
 
         for (BlockPos tankPos : asm.flue().tanks()) {
@@ -231,29 +246,56 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
 
     @Override
     public double holds() {
-        return assembly().chamber().holds();
+        int mark = isLinked() ? link.demand().heat() : HeatMark.NONE;
+        return mark == HeatMark.NONE ? assembly().chamber().holds() : mark;
     }
 
     @Override
-    public double output(double roomTemperature) {
+    public boolean working() {
+        return firebox().burnsFuel() ? !fuel.isEmpty() : level != null && level.getBestNeighborSignal(worldPosition) > 0;
+    }
+
+    @Override
+    public boolean heating() {
+        return working() || core > holds() + WARMER;
+    }
+
+    @Override
+    public double output(double roomTemperature, double steam) {
+        return share() * transfer() * (hottest(roomTemperature, steam) - roomTemperature);
+    }
+
+    @Override
+    public double steam(double roomTemperature) {
+        StovePartBlockEntity boiler = assembly().chamber() == ChamberType.BOILER ? part(assembly().chamberPos()) : null;
+        return boiler == null || boiler.waterAmount() == 0 ? 0.0 : boiling(hottest(roomTemperature, Double.POSITIVE_INFINITY));
+    }
+
+    /** What the core comes to with a good fire in a room of this temperature that takes so much steam, °C. */
+    private double hottest(double roomTemperature, double steam) {
         double power = firebox().power() * draft();
         double transfer = transfer();
         double hottest = roomTemperature + power / transfer;
         if (assembly().chamber() == ChamberType.BOILER && hottest > BOILING) {
             // The water takes its share, up to what it can boil away.
             double perDegree = BOILER_STEAM_PER_DEGREE * BOILER_LATENT_HEAT;
-            hottest = Math.max(roomTemperature + (power - BOILER_MAX_STEAM * BOILER_LATENT_HEAT) / transfer,
+            hottest = Math.max(roomTemperature + (power - Math.min(steam, BOILER_MAX_STEAM) * BOILER_LATENT_HEAT) / transfer,
                     (power + transfer * roomTemperature + perDegree * BOILING) / (transfer + perDegree));
         }
-        return share() * transfer * (Math.min(hottest, firebox().maxCore()) - roomTemperature);
+        return Math.min(hottest, firebox().maxCore());
     }
 
-    /** Turns boiler water into steam; returns grams. */
-    private double boil(@Nullable StovePartBlockEntity boiler, double dt) {
+    /** Steam of a boiler on so hot a stove, g/s. */
+    private static double boiling(double core) {
+        return Mth.clamp((core - BOILING) * BOILER_STEAM_PER_DEGREE, 0.0, BOILER_MAX_STEAM);
+    }
+
+    /** Turns boiler water into steam as long as the room wants any; returns grams. */
+    private double boil(@Nullable StovePartBlockEntity boiler, boolean wanted, double dt) {
         if (boiler == null) {
             return 0.0;
         }
-        double rate = Mth.clamp((core - BOILING) * BOILER_STEAM_PER_DEGREE, 0.0, BOILER_MAX_STEAM);
+        double rate = wanted ? boiling(core) : 0.0;
         boolean boiling = rate > 0.0 && boiler.boilOff(rate * dt / GRAMS_PER_MB);
         boiler.setActive(boiling);
         return boiling ? rate * dt : 0.0;
@@ -299,7 +341,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     /** Gives the parts the look of the firebox, and lets those in the flue fit in with it. */
     private static void dress(Level level, StoveStructure.Assembly asm) {
         StoveLook look = StoveLook.of(asm.firebox());
-        for (BlockPos pos : new BlockPos[]{asm.ashPit(), asm.chamberPos(), asm.tunnel()}) {
+        for (BlockPos pos : new BlockPos[]{asm.ashPit(), asm.chamberPos(), asm.second(), asm.tunnel()}) {
             if (pos != null) {
                 StovePartBlock.dress(level, pos, look);
             }
@@ -313,12 +355,25 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     public SourceInfo info(@Nullable RoomScan room) {
         StoveStructure.Assembly asm = assembly();
         Flue.Opening exit = asm.flue().exit(room);
-        StovePartBlockEntity chamber = part(asm.chamberPos());
-        int stones = chamber == null ? 0 : chamber.stoneCount();
-        double quality = chamber == null ? 0.0 : chamber.stoneQuality();
-        return new SourceInfo(SourceInfo.Kind.STOVE, firebox(), asm.chamber(), asm.ashPit() != null, asm.flue().way(room),
-                exit == null ? 1.0 : exit.pull(), asm.cladding(), stones, asm.chamber().stoneCapacity(), quality, running,
-                firebox().burnsFuel() && exit == null);
+        StovePartBlockEntity heater = part(asm.chamberPos());
+        StovePartBlockEntity second = part(asm.second());
+        if (second != null && (heater == null || filling(second) > filling(heater))) {
+            heater = second;
+        }
+        return new SourceInfo(SourceInfo.Kind.STOVE, firebox(), asm.chamber(), asm.second() != null, asm.ashPit() != null, asm.flue().way(room),
+                exit == null ? 1.0 : exit.pull(), asm.cladding(), heater == null ? 0 : heater.stoneCount(), heater == null ? 0 : heater.stoneCapacity(),
+                heater == null ? 0.0 : heater.stoneQuality(), holds(), heating(), running, firebox().burnsFuel() && exit == null);
+    }
+
+    /** How good the filling of a heater is, to tell which of two is the better one; less than nothing for a boiler. */
+    private static double filling(StovePartBlockEntity heater) {
+        return heater.stoneCapacity() == 0 ? -1.0 : Math.min(0.75, (double) heater.stoneCount() / heater.stoneCapacity()) * heater.stoneQuality();
+    }
+
+    /** The heaters whose stones this stove makes hot: none, one or two. */
+    public List<BlockPos> heaters() {
+        StoveStructure.Assembly asm = assembly();
+        return Stream.of(asm.chamber().hasStones() ? asm.chamberPos() : null, asm.second()).filter(pos -> pos != null).toList();
     }
 
     // ------------------------------------------------------------------------------------------- interaction
@@ -356,6 +411,12 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         return warmth(assembly().chamber().stoneHeat() * share());
     }
 
+    /** Temperature of the stones of one of its {@link #heaters()}: the second one only gets what the smoke still has. */
+    public double stoneTemperature(BlockPos heater) {
+        StoveStructure.Assembly asm = assembly();
+        return heater.equals(asm.second()) ? warmth(ChamberType.OPEN.stoneHeat() * behind(asm.flue().heaterDistance())) : stoneTemperature();
+    }
+
     /** A part that is only this much of the way from the air's temperature to that of the fire. */
     private double warmth(double share) {
         double environment = environment();
@@ -371,6 +432,9 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (pos.equals(asm.chamberPos())) {
             StovePartBlockEntity boiler = asm.chamber() == ChamberType.BOILER ? part(pos) : null;
             return boiler != null && boiler.waterAmount() > 0 ? Math.min(BOILING, warmth(1.0)) : stoneTemperature();
+        }
+        if (pos.equals(asm.second())) {
+            return stoneTemperature(pos);
         }
         StovePartBlockEntity part = part(pos);
         if (part != null && part.waterAmount() > 0) {
@@ -402,12 +466,18 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (Double.isNaN(core)) {
             core = ambient.temperature(level, worldPosition);
         }
-        double stones = stoneTemperature();
-        double efficiency = steaming(stones, hot);
         BlockPos at = heater.getBlockPos();
+        double stones = stoneTemperature(at);
+        double efficiency = steaming(stones, hot);
         double x = at.getX() + 0.5;
         double y = at.getY() + 1.0;
         double z = at.getZ() + 0.5;
+        if (level.getBlockState(at.above()).isFaceSturdy(level, at.above(), Direction.DOWN)) { // another heater: it comes out at the front
+            Direction front = heater.getBlockState().getValue(StovePartBlock.FACING);
+            x += front.getStepX() * 0.7;
+            y -= 0.6;
+            z += front.getStepZ() * 0.7;
+        }
         if (efficiency < 0.05) {
             level.playSound(null, at, SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 0.5F, 1.2F);
             level.sendParticles(ParticleTypes.SPLASH, x, y, z, 10, 0.25, 0.05, 0.25, 0.1);
@@ -417,8 +487,12 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
         double steam = grams * efficiency;
         core -= steam * LATENT_HEAT * (hot ? 0.6 : 1.0) / mass();
-        if (isLinked()) {
-            link.give(0.0, steam, 0.0, 0.0);
+        if (!at.equals(assembly().second())) {
+            if (isLinked()) {
+                link.give(0.0, steam, 0.0, 0.0);
+            }
+        } else if (Rooms.at(level, at) instanceof BathGaugeBlockEntity gauge) { // it may stand in another room than the stove
+            gauge.addVapour(steam);
         }
         if (player instanceof ServerPlayer serverPlayer) {
             BathSessionTracker.recordThrow(serverPlayer, efficiency >= 0.95);
@@ -443,6 +517,10 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (asm.chamber() != ChamberType.NONE) {
             line.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
                     .append(Component.translatable(asm.chamber().translationKey()).withStyle(ChatFormatting.GOLD));
+        }
+        if (asm.second() != null) {
+            line.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.translatable(ChamberType.OPEN.translationKey()).withStyle(ChatFormatting.GOLD));
         }
         line.append(Component.literal(": ").withStyle(ChatFormatting.GRAY));
         line.append(Component.translatable("bathhouse.appliance.core", Math.round(Double.isNaN(core) ? 0 : core)));

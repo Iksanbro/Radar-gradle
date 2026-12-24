@@ -7,7 +7,9 @@ import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.Demand;
 import com.radar.bathhouse.climate.GaugeReading;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
@@ -24,15 +26,18 @@ import com.radar.bathhouse.session.BathSessionTracker;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -52,13 +57,16 @@ import org.jetbrains.annotations.Nullable;
  *     <li>classifies the room as one of the {@link BathType}s and its {@link SmokeVariant},</li>
  *     <li>advances the bath session of every player inside.</li>
  * </ol>
- * Of several gauges in one room one does all that; the others show the same.
+ * Of several gauges in one room one does all that; the others show the same. A {@link HeatMark} on the thermometer tells
+ * the stoves how warm the room should be.
  */
 public class BathGaugeBlockEntity extends BlockEntity {
     private static final double BASE_AIR_EXCHANGE = 0.003;
     private static final double BASE_SMOKE_EXCHANGE = 0.002;
     private static final double LEAK_AIR_EXCHANGE = 0.05;
     private static final double LEAK_SMOKE_EXCHANGE = 0.15;
+    /** Boilers and generators start again after the humidity has fallen this much, percent. */
+    private static final double STEAM_PAUSE = 3.0;
     private static final int SCAN_INTERVAL = 2;
     private static final int IDLE_SCAN_INTERVAL = 10;
     /** With no player this close (blocks) the room is idle and scanned rarely. */
@@ -76,6 +84,8 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private static final long NEVER = Long.MIN_VALUE / 2;
     /** The bath does not ring again within this time: its climate may hover at the edge. */
     private static final int BELL_COOLDOWN = 20 * 60;
+    /** This close to the temperature that the stoves keep up, a room no longer warms up or cools down, °C. */
+    private static final double SETTLED = 5.0;
 
     private final int phase;
     private final Ambient ambient = new Ambient();
@@ -83,6 +93,10 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private double vapour = Double.NaN;
     private double smoke;
     private double monoxide;
+    private int heatMark = HeatMark.NONE;
+    /** Share of the air that goes out every second. */
+    private double airExchange = BASE_AIR_EXCHANGE;
+    private boolean steams = true;
 
     @Nullable
     private RoomScan scan;
@@ -223,12 +237,13 @@ public class BathGaugeBlockEntity extends BlockEntity {
         BathGaugeBlockEntity main = mainGauge();
         if (main != this) {
             if (!Double.isNaN(main.temperature)) {
-                temperature = main.temperature;
-                vapour = main.vapour;
-                smoke = main.smoke;
-                monoxide = main.monoxide;
+                takeOver(main);
             }
             return;
+        }
+        if (Double.isNaN(temperature) && scan != null) { // it has just been hung up beside another one that ran the room so far
+            Rooms.gauges(level).stream().filter(other -> other != this && scan.contains(other.worldPosition) && !Double.isNaN(other.temperature))
+                    .findFirst().ifPresent(this::takeOver);
         }
         double dt = realSeconds * BathConfig.SIMULATION_SPEED.get();
         double outside = ambient.temperature(level, worldPosition);
@@ -243,14 +258,15 @@ public class BathGaugeBlockEntity extends BlockEntity {
         double volume = scan == null ? Climate.REFERENCE_VOLUME : Math.max(1, scan.volume());
         double conductance = scan == null ? 0.5 : scan.conductance();
         double capacity = scan == null ? 20.0 : scan.heatCapacity();
-        double airExchange = BASE_AIR_EXCHANGE + (scan == null ? 0.0 : scan.vapourVentilation());
+        double exchange = BASE_AIR_EXCHANGE + (scan == null ? 0.0 : scan.vapourVentilation());
         double smokeExchange = BASE_SMOKE_EXCHANGE + (scan == null ? 0.0 : scan.smokeVentilation());
         if (leaky || scan == null) {
             conductance = conductance * 3.0 + 0.3;
-            airExchange += LEAK_AIR_EXCHANGE;
+            exchange += LEAK_AIR_EXCHANGE;
             smokeExchange += LEAK_SMOKE_EXCHANGE;
         }
 
+        Demand demand = demand();
         double steam = 0.0;
         double smokeIn = 0.0;
         double monoxideIn = 0.0;
@@ -261,23 +277,48 @@ public class BathGaugeBlockEntity extends BlockEntity {
                 continue;
             }
             RoomLink link = source.link();
-            link.accept(worldPosition, scan, temperature, !leaky, level.getGameTime());
+            link.accept(worldPosition, scan, temperature, !leaky, demand, level.getGameTime());
             if (link.serves(worldPosition)) {
                 warmed += link.collect((source.holds() - warmed) * capacity) / capacity;
                 steam += link.vapour();
                 smokeIn += link.smoke();
                 monoxideIn += link.monoxide();
-                airExchange += source.drying();
+                exchange += source.drying();
                 link.clear();
             }
         }
 
         temperature = warmed;
-        vapour += steam / volume - Math.min(1.0, airExchange * dt) * (vapour - outsideVapour);
+        airExchange = exchange;
+        vapour += steam / volume - Math.min(1.0, exchange * dt) * (vapour - outsideVapour);
         vapour = Mth.clamp(vapour, 0.0, Climate.saturation(temperature)); // the rest condenses on the walls
         double aired = Math.min(1.0, smokeExchange * dt);
         smoke = Mth.clamp(smoke + smokeIn * Climate.REFERENCE_VOLUME / volume - aired * smoke, 0.0, 100.0);
         monoxide = Mth.clamp(monoxide + monoxideIn * Climate.REFERENCE_VOLUME / volume - aired * monoxide, 0.0, 100.0);
+    }
+
+    /** Steam from stones that no stove of this room heats, grams. */
+    public void addVapour(double grams) {
+        if (scan != null && !Double.isNaN(vapour)) {
+            vapour += grams / Math.max(1, scan.volume());
+        }
+    }
+
+    private void takeOver(BathGaugeBlockEntity other) {
+        temperature = other.temperature;
+        vapour = other.vapour;
+        smoke = other.smoke;
+        monoxide = other.monoxide;
+        heatMark = other.heatMark;
+        airExchange = other.airExchange;
+    }
+
+    /** What the stoves are to do: keep up the marked heat, and steam until the air is humid enough for the bath they heat for. */
+    private Demand demand() {
+        BathType aim = assessment.aim();
+        double enough = aim == null ? Double.POSITIVE_INFINITY : aim.steamsTo();
+        steams = humidity() < (steams ? enough : enough - STEAM_PAUSE);
+        return new Demand(heatMark, steams);
     }
 
     public void reassess() {
@@ -361,7 +402,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
 
     /** Tells the clients that can see the gauge what it shows now. */
     private void show(ServerLevel level) {
-        GaugeReading now = GaugeReading.of(temperature(), humidity(), smoke, monoxide);
+        GaugeReading now = GaugeReading.of(temperature(), humidity(), smoke, monoxide, heatMark());
         if (!now.equals(reading)) {
             reading = now;
             level.getChunkSource().blockChanged(worldPosition);
@@ -413,21 +454,37 @@ public class BathGaugeBlockEntity extends BlockEntity {
         return level == null ? temperature() : ambient.temperature(level, worldPosition);
     }
 
-    /** The temperature the closed room comes to with all its stoves and appliances at full power, °C. */
+    /**
+     * The temperature the closed room comes to, °C: with the stoves and appliances that are at work, or if none is, with
+     * all of them. Each is taken at its full power.
+     */
     public double settles() {
         if (scan == null || level == null) {
             return temperature();
         }
+        List<HeatSource> all = new ArrayList<>(2);
+        int steaming = 0;
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source != null) {
+                all.add(source);
+            }
+        }
+        List<HeatSource> working = all.stream().filter(HeatSource::working).toList();
+        List<HeatSource> heaters = working.isEmpty() ? all : working;
         double outside = ambient.temperature(level, worldPosition);
+        for (HeatSource source : heaters) {
+            steaming += source.steam(temperature()) > 0.0 ? 1 : 0;
+        }
         double low = outside;
         double high = Math.max(outside, 500.0);
         while (high - low > 0.1) {
             double middle = (low + high) / 2.0;
+            double steam = keepsHumid(middle) / Math.max(1, steaming);
             double balance = -scan.conductance() * (middle - outside);
-            for (BlockPos pos : sourcePositions()) {
-                HeatSource source = source(pos);
-                if (source != null && middle < source.holds()) {
-                    balance += source.output(middle);
+            for (HeatSource source : heaters) {
+                if (middle < source.holds()) {
+                    balance += source.output(middle, steam);
                 }
             }
             if (balance > 0.0) {
@@ -437,6 +494,80 @@ public class BathGaugeBlockEntity extends BlockEntity {
             }
         }
         return low;
+    }
+
+    /** Whether the room is about as warm as its stoves are going to make it. */
+    public boolean isSettled() {
+        return Math.abs(temperature() - settles()) <= SETTLED;
+    }
+
+    /**
+     * The bath to talk about: the one that the air makes. But a room that only comes through the climate of another bath
+     * while it warms up or cools down is taken for the one it is going to be.
+     */
+    @Nullable
+    public BathType bath() {
+        return assessment.ready() || assessment.aim() == assessment.closest() || isSettled() ? assessment.closest() : assessment.aim();
+    }
+
+    /** The steam that keeps the room at this temperature as humid as boilers and generators are to make it, g/s. */
+    private double keepsHumid(double temperature) {
+        BathType aim = assessment.aim();
+        double humidity = aim == null ? Double.POSITIVE_INFINITY : aim.steamsTo();
+        return scan == null || Double.isInfinite(humidity) ? Double.POSITIVE_INFINITY
+                : Math.max(0.0, airExchange * scan.volume() * (Climate.saturation(temperature) * humidity / 100.0 - Climate.ambientVapour(outside())));
+    }
+
+    /** The humidity that the boilers and generators at work can keep up by themselves in a room as warm as it is now, percent. */
+    public double steamsUpTo() {
+        if (scan == null) {
+            return humidity();
+        }
+        double t = temperature();
+        double steam = 0.0;
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            steam += source != null && source.working() ? source.steam(t) : 0.0;
+        }
+        return Climate.relativeHumidity(t, Climate.ambientVapour(outside()) + steam / (airExchange * Math.max(1, scan.volume())));
+    }
+
+    // ----------------------------------------------------------------------------------------------------------
+    // The heat mark
+
+    /** The temperature that is marked on the dial, °C; {@link HeatMark#NONE} if none is. */
+    public int heatMark() {
+        return mainGauge().heatMark;
+    }
+
+    /** Puts the mark somewhere else, for all gauges of the room; the stoves know at once. */
+    public void setHeatMark(int mark) {
+        BathGaugeBlockEntity main = mainGauge();
+        main.heatMark = HeatMark.valid(mark);
+        main.simulate(0.0);
+        main.reassess();
+        main.setChanged();
+        heatMark = main.heatMark;
+        for (BathGaugeBlockEntity gauge : main == this ? List.of(this) : List.of(main, this)) {
+            if (level instanceof ServerLevel server) {
+                gauge.show(server);
+            }
+        }
+    }
+
+    /** A sneaking player points at a temperature on the dial: the mark goes there. Where it is already, or where no bath is that cold, it comes off. */
+    public void markHeat(ServerPlayer player, double temperature) {
+        if (level == null) {
+            return;
+        }
+        rescan();
+        int mark = HeatMark.nearest(temperature);
+        setHeatMark(mark == heatMark() ? HeatMark.NONE : mark);
+        mark = heatMark();
+        level.playSound(null, worldPosition, SoundEvents.COMPARATOR_CLICK, SoundSource.BLOCKS, 0.5F, mark == HeatMark.NONE ? 0.8F : 1.3F);
+        player.displayClientMessage(mark == HeatMark.NONE ? Component.translatable("bathhouse.mark.none").withStyle(ChatFormatting.GRAY)
+                : Component.translatable("bathhouse.mark", mark, Component.translatable(HeatMark.bath(mark).translationKey()))
+                .withStyle(HeatMark.bath(mark).color()), true);
     }
 
     // ----------------------------------------------------------------------------------------------------------
@@ -553,6 +684,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
         }
         tag.putDouble("Smoke", smoke);
         tag.putDouble("Monoxide", monoxide);
+        if (heatMark != HeatMark.NONE) {
+            tag.putInt("HeatMark", heatMark);
+        }
     }
 
     @Override
@@ -571,6 +705,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         vapour = load(tag, "Vapour", 0.0, 5000.0, Double.NaN);
         smoke = load(tag, "Smoke", 0.0, 100.0, 0.0);
         monoxide = load(tag, "Monoxide", 0.0, 100.0, 0.0);
+        heatMark = HeatMark.valid(tag.getInt("HeatMark"));
     }
 
     private static double load(CompoundTag tag, String key, double min, double max, double otherwise) {

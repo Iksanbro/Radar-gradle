@@ -5,12 +5,16 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
+import com.radar.bathhouse.block.GaugeDial;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.GaugeReading;
+import com.radar.bathhouse.climate.HeatMark;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToIntFunction;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -20,32 +24,38 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.BlockHitResult;
 
-/** The scales and needles of the gauge, the numbers on its plates and the red lamp that warns of fumes. The rest is the block's model. */
+/**
+ * The scales and needles of the gauge, the heat mark on the rim of its thermometer, the numbers on its plates and the red
+ * lamp that warns of fumes. The rest is the block's model.
+ */
 final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
     static final RenderType PLAIN = RenderType.entitySolid(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
-    /** Centres of the two dials and of the plates below them, in pixels of the block; see bath_gauge() in tools/gen_models.py. */
-    private static final float[] DIAL_X = {4.25F, 11.75F};
-    private static final float DIAL_Y = 10.5F;
+    private static final GaugeDial[] DIALS = GaugeDial.values();
+    /** Middle of the plates below the dials, in pixels of the block. */
     private static final float PLATE_Y = 4.2F;
     /** Heights above the wall, in pixels. */
     private static final float DIAL_Z = 1.3F;
     private static final float PLATE_Z = 1.3F;
-    private static final float[] FULL_SCALE = {120.0F, 100.0F};
     private static final String[] UNITS = {"°", "%"};
     private static final int[] INKS = {0xFF7A1710, 0xFF17406F};
     private static final int[] NEEDLES = {0xFFC02A1E, 0xFF2B62B0};
     private static final int HUB = 0xFF3A3532;
     private static final int MARK = 0xFF55504C;
-    /** Needles go from here clockwise to the same angle on the other side. */
-    private static final float START = -135.0F;
+    /** The heat mark: a pointer of green enamel in a dark setting that sits on the ring of the dial. */
+    private static final int POINTER = 0xFF3FBF5A;
+    private static final int SETTING = 0xFF1E3B26;
+    private static final int AIMED = 0xFFB9F0C4;
+    private static final int AIMED_INK = 0xFF1F6E33;
     private static final float TEXT_SCALE = 0.27F;
     /** One can read the gauge in a dark bath. */
     private static final int LEAST_LIGHT = 9;
     private static final int BLINK_TICKS = 10;
     /** What is printed on the two dials. */
     private static final List<List<Mark>> SCALES = List.of(
-            scale(FULL_SCALE[0], BathType::minTemperature, BathType::maxTemperature), scale(FULL_SCALE[1], BathType::minHumidity, BathType::maxHumidity));
+            scale(GaugeDial.TEMPERATURE, BathType::minTemperature, BathType::maxTemperature),
+            scale(GaugeDial.HUMIDITY, BathType::minHumidity, BathType::maxHumidity));
 
     private final Font font;
 
@@ -69,17 +79,27 @@ final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
         pose.translate(-0.5F, -0.5F, -0.5F);
         pose.scale(1 / 16.0F, 1 / 16.0F, 1 / 16.0F); // from here on: pixels, x to the right, y up, z away from the wall
 
+        int aimed = aimedAt(gauge, facing);
         for (int i = 0; i < 2; i++) {
-            float share = Mth.clamp(gauge.needle(i, partialTick) / FULL_SCALE[i], -0.02F, 1.02F);
+            GaugeDial dial = DIALS[i];
+            float needle = Mth.clamp(gauge.needle(i, partialTick), -0.02F * dial.fullScale(), 1.02F * dial.fullScale());
             pose.pushPose();
-            pose.translate(DIAL_X[i], DIAL_Y, DIAL_Z);
+            pose.translate(dial.centreX(), GaugeDial.CENTRE_Y, DIAL_Z);
             VertexConsumer buffer = buffers.getBuffer(PLAIN);
             for (Mark mark : SCALES.get(i)) {
                 float[] at = mark.corners();
                 float z = mark.color() == MARK ? 0.07F : 0.04F;
                 quad(pose.last(), buffer, mark.color(), light, 0, 0, 1, at[0], at[1], z, at[2], at[3], z, at[4], at[5], z, at[6], at[7], z);
             }
-            pose.mulPose(Axis.ZP.rotationDegrees(-angle(share)));
+            if (dial == GaugeDial.TEMPERATURE) {
+                if (reading.mark() != HeatMark.NONE) {
+                    pointer(pose, buffer, dial.angle(reading.mark()), POINTER, light);
+                }
+                if (aimed != HeatMark.NONE && aimed != reading.mark()) {
+                    pointer(pose, buffer, dial.angle(aimed), AIMED, light);
+                }
+            }
+            pose.mulPose(Axis.ZP.rotationDegrees(-dial.angle(needle)));
             box(pose.last(), buffer, -0.2F, -0.8F, 0.1F, 0.2F, 2.15F, 0.35F, NEEDLES[i], light);
             box(pose.last(), buffer, -0.4F, -0.4F, 0.0F, 0.4F, 0.4F, 0.55F, HUB, light);
             pose.popPose();
@@ -92,28 +112,45 @@ final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
         }
 
         for (int i = 0; i < 2; i++) {
-            String text = (i == 0 ? reading.temperature() : reading.humidity()) + UNITS[i];
+            boolean aims = i == 0 && aimed != HeatMark.NONE;
+            String text = (aims ? aimed : i == 0 ? reading.temperature() : reading.humidity()) + UNITS[i];
             pose.pushPose();
-            pose.translate(DIAL_X[i], PLATE_Y, PLATE_Z + 0.05F);
+            pose.translate(DIALS[i].centreX(), PLATE_Y, PLATE_Z + 0.05F);
             pose.scale(TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE);
-            font.drawInBatch(text, -(font.width(text) - 1) / 2.0F, -3.5F, INKS[i], false, pose.last().pose(), buffers,
+            font.drawInBatch(text, -(font.width(text) - 1) / 2.0F, -3.5F, aims ? AIMED_INK : INKS[i], false, pose.last().pose(), buffers,
                     Font.DisplayMode.POLYGON_OFFSET, 0, light);
             pose.popPose();
         }
         pose.popPose();
     }
 
-    /** Where a share of the full scale is on a dial: degrees clockwise from the top. */
-    private static float angle(float share) {
-        return START - 2.0F * START * share;
+    /** Where the mark would go if the player clicked now: whoever sneaks up to the thermometer sees it, and the plate says how much it is. */
+    private static int aimedAt(BathGaugeBlockEntity gauge, Direction facing) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null || !player.isSecondaryUseActive() || player.isSpectator() || gauge.getLevel() != player.level()
+                || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+            return HeatMark.NONE;
+        }
+        return HeatMark.nearest(GaugeDial.TEMPERATURE.pointedAt(facing, gauge.getBlockPos(), hit));
+    }
+
+    /** A pointer on the ring of a dial that shows its value to those inside. */
+    private static void pointer(PoseStack pose, VertexConsumer buffer, float angle, int color, int light) {
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotationDegrees(-angle));
+        box(pose.last(), buffer, -0.6F, 2.75F, 0.0F, 0.6F, 3.8F, 0.78F, SETTING, light);
+        box(pose.last(), buffer, -0.4F, 2.95F, 0.0F, 0.4F, 3.6F, 0.98F, color, light);
+        box(pose.last(), buffer, -0.25F, 2.2F, 0.0F, 0.25F, 2.95F, 0.78F, color, light);
+        pose.popPose();
     }
 
     /** The range of every kind of bath in its own colour, the same on both dials, and a mark for every twenty degrees or percent. */
-    private static List<Mark> scale(float full, ToIntFunction<BathType> min, ToIntFunction<BathType> max) {
+    private static List<Mark> scale(GaugeDial dial, ToIntFunction<BathType> min, ToIntFunction<BathType> max) {
         List<Mark> marks = new ArrayList<>();
         for (BathType type : BathType.values()) {
-            float from = angle(min.applyAsInt(type) / full);
-            float to = angle(max.applyAsInt(type) / full);
+            float from = dial.angle(min.applyAsInt(type));
+            float to = dial.angle(max.applyAsInt(type));
             int steps = Math.max(1, Math.round((to - from) / 9.0F));
             int color = switch (type) {
                 case MIST -> 0xFF35AFC4;
@@ -124,8 +161,8 @@ final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
                 marks.add(arc(Mth.lerp((float) i / steps, from, to), Mth.lerp((i + 1.0F) / steps, from, to), 1.7F, 2.5F, color));
             }
         }
-        for (float at = 0.0F; at <= full; at += 20.0F) {
-            marks.add(arc(angle(at / full) - 3.0F, angle(at / full) + 3.0F, 2.0F, 2.55F, MARK));
+        for (float at = 0.0F; at <= dial.fullScale(); at += 20.0F) {
+            marks.add(arc(dial.angle(at) - 3.0F, dial.angle(at) + 3.0F, 2.0F, 2.55F, MARK));
         }
         return marks;
     }

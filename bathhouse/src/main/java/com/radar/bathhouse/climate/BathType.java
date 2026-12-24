@@ -1,38 +1,38 @@
 package com.radar.bathhouse.climate;
 
 import com.radar.bathhouse.registry.ModEffects;
-import com.radar.bathhouse.stove.ChamberType;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 
 /**
- * The three kinds of bathhouse.
+ * The three kinds of bathhouse. The air decides which of them a room is, and not what heats it: one room can be a steam
+ * lodge now and an ember room later.
  * <ul>
- *     <li>MIST ("Туманница", hammam-like) — stone steam hall: 35–50 °C, 90–100 %, steam generator or boiler stove. Only white.</li>
- *     <li>STEAM ("Парильня", banya-like) — wooden steam lodge: 60–80 °C, 40–70 %, wood stove with a closed (inner) heater.</li>
- *     <li>EMBER ("Калильня", sauna-like) — wooden dry-heat room: 80–110 °C, 5–15 %, stove with an open (outer) heater.</li>
+ *     <li>MIST ("Туманница", hammam-like) — 35–50 °C, 90–100 %, walls of stone. Only white.</li>
+ *     <li>STEAM ("Парильня", banya-like) — 60–80 °C, 40–70 %, walls of wood.</li>
+ *     <li>EMBER ("Калильня", sauna-like) — 80–110 °C, 5–15 %, walls of wood.</li>
  * </ul>
  * Lodges and ember rooms can be heated white, gray or black. Each type's buff is split into three parts that the
  * steam level (1–3) grants cumulatively; steaming too long in a hot but wrong bath gives the parts inverted
  * at half strength and half duration.
  */
 public enum BathType {
-    MIST("mist", 35, 50, 90, 100, WallMaterial.STONE, Equipment.STEAM_SOURCE,
+    MIST("mist", 35, 50, 90, 100, WallMaterial.STONE,
             EnumSet.of(SmokeVariant.WHITE), ModEffects.MIST_PARTS, ModEffects.MIST_PENALTIES, ChatFormatting.AQUA),
-    STEAM("steam", 60, 80, 40, 70, WallMaterial.WOOD, Equipment.CLOSED_HEATER_STOVE,
+    STEAM("steam", 60, 80, 40, 70, WallMaterial.WOOD,
             EnumSet.allOf(SmokeVariant.class), ModEffects.STEAM_PARTS, ModEffects.STEAM_PENALTIES, ChatFormatting.GOLD),
-    EMBER("ember", 80, 110, 5, 15, WallMaterial.WOOD, Equipment.OPEN_HEATER_STOVE,
+    EMBER("ember", 80, 110, 5, 15, WallMaterial.WOOD,
             EnumSet.allOf(SmokeVariant.class), ModEffects.EMBER_PARTS, ModEffects.EMBER_PENALTIES, ChatFormatting.RED);
 
     /** Minimum share of the required wall material. */
     public static final double REQUIRED_WALL_FRACTION = 0.5;
     /** The "ideal" band is the range shrunk by this share of its width from each side. */
     private static final double IDEAL_MARGIN = 0.2;
+    private static final BathType[] TYPES = values();
 
     private final String id;
     private final int minTemperature;
@@ -40,22 +40,19 @@ public enum BathType {
     private final int minHumidity;
     private final int maxHumidity;
     private final WallMaterial walls;
-    private final Equipment equipment;
     private final Set<SmokeVariant> variants;
     private final List<Holder<MobEffect>> effects;
     private final List<Holder<MobEffect>> penalties;
     private final ChatFormatting color;
 
     BathType(String id, int minTemperature, int maxTemperature, int minHumidity, int maxHumidity, WallMaterial walls,
-             Equipment equipment, Set<SmokeVariant> variants, List<Holder<MobEffect>> effects,
-             List<Holder<MobEffect>> penalties, ChatFormatting color) {
+             Set<SmokeVariant> variants, List<Holder<MobEffect>> effects, List<Holder<MobEffect>> penalties, ChatFormatting color) {
         this.id = id;
         this.minTemperature = minTemperature;
         this.maxTemperature = maxTemperature;
         this.minHumidity = minHumidity;
         this.maxHumidity = maxHumidity;
         this.walls = walls;
-        this.equipment = equipment;
         this.variants = variants;
         this.effects = effects;
         this.penalties = penalties;
@@ -88,10 +85,6 @@ public enum BathType {
 
     public WallMaterial walls() {
         return walls;
-    }
-
-    public Equipment equipment() {
-        return equipment;
     }
 
     public Set<SmokeVariant> variants() {
@@ -133,32 +126,40 @@ public enum BathType {
         return maxHumidity >= 100 ? 100 : maxHumidity - (maxHumidity - minHumidity) * IDEAL_MARGIN;
     }
 
+    /** Whether air like this makes this bath. It never makes two at once. */
+    public boolean suits(double temperature, double humidity) {
+        return temperature >= minTemperature && temperature <= maxTemperature && humidity >= minHumidity && humidity <= maxHumidity;
+    }
+
+    /** The bath that so much heat belongs to, or comes closest to. Where two of them meet, at 80 °C, the humidity decides. */
+    public static BathType of(double heat, double humidity) {
+        BathType closest = MIST;
+        double least = Double.MAX_VALUE;
+        for (BathType type : TYPES) {
+            double distance = 1000.0 * outside(heat, type.minTemperature, type.maxTemperature) + outside(humidity, type.minHumidity, type.maxHumidity);
+            if (distance < least) {
+                closest = type;
+                least = distance;
+            }
+        }
+        return closest;
+    }
+
+    private static double outside(double value, double min, double max) {
+        return Math.max(0.0, Math.max(min - value, value - max));
+    }
+
+    /**
+     * The humidity at which a boiler or a steam generator has made enough steam for this bath: the middle of its range.
+     * For a mist hall there is never too much.
+     */
+    public double steamsTo() {
+        return maxHumidity >= 100 ? Double.POSITIVE_INFINITY : (minHumidity + maxHumidity) / 2.0;
+    }
+
     /** Climate in the comfortable middle of the range. */
     public boolean ideal(double temperature, double humidity) {
         return temperature >= idealMinTemperature() && temperature <= idealMaxTemperature()
                 && humidity >= idealMinHumidity() && humidity <= idealMaxHumidity();
-    }
-
-    /** Which heat source the bath type needs. */
-    public enum Equipment {
-        STEAM_SOURCE("steam_source", SourceInfo::steamSource),
-        CLOSED_HEATER_STOVE("closed_heater_stove", s -> s.kind() == SourceInfo.Kind.STOVE && s.woodFired() && s.chamber() == ChamberType.CLOSED),
-        OPEN_HEATER_STOVE("open_heater_stove", s -> s.kind() == SourceInfo.Kind.STOVE && s.chamber() == ChamberType.OPEN);
-
-        private final String id;
-        private final Predicate<SourceInfo> matcher;
-
-        Equipment(String id, Predicate<SourceInfo> matcher) {
-            this.id = id;
-            this.matcher = matcher;
-        }
-
-        public boolean matches(SourceInfo source) {
-            return matcher.test(source);
-        }
-
-        public String translationKey() {
-            return "bathhouse.equipment." + id;
-        }
     }
 }

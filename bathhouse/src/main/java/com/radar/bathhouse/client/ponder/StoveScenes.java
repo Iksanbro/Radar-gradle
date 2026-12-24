@@ -30,11 +30,11 @@ final class StoveScenes {
         s.idle(30).set(ash, StovePartBlock.LOOK, StoveLook.CAST_IRON).swap(firebox, ModBlocks.CAST_IRON_FIREBOX.get().defaultBlockState());
         s.idle(30).set(ash, StovePartBlock.LOOK, StoveLook.BRICK).swap(firebox, ModBlocks.BRICK_FIREBOX.get().defaultBlockState());
 
-        s.next().show(chamber).tell(s.side(chamber), "The block on the firebox makes the bath. An inner heater gives the soft heat of a Steam Lodge.");
+        s.next().show(chamber).tell(s.side(chamber), "The block on the firebox sets the heat. An inner heater keeps the room at about 72 degrees, right for a Steam Lodge.");
         s.next().swap(chamber, part(ModBlocks.OPEN_HEATER.get(), StoveLook.BRICK));
-        s.tell(s.side(chamber), "An outer heater gives the dry heat of an Ember Room.");
+        s.tell(s.side(chamber), "An outer heater keeps it at about 97 degrees. An Ember Room is that hot.");
         s.next().swap(chamber, part(ModBlocks.BOILER.get(), StoveLook.BRICK));
-        s.tell(s.side(chamber), "And a boiler gives the warm steam of a Mist Hall.");
+        s.tell(s.side(chamber), "And a boiler keeps it at about 45 degrees and makes steam by itself, as a Mist Hall needs it.");
 
         s.next().swap(chamber, part(ModBlocks.CLOSED_HEATER.get(), StoveLook.BRICK)).idle(10).click(s.top(chamber), Items.SMOOTH_BASALT);
         s.set(chamber, StovePartBlock.ACTIVE, true);
@@ -87,7 +87,7 @@ final class StoveScenes {
         BlockPos heater = s.at(2, 2, 2);
         BlockPos lever = s.at(1, 1, 2);
         s.show(element).tell(s.side(element), "A heating element takes the place of the firebox. It needs no ash pit, no fuel and no chimney.");
-        s.next().show(heater).tell(s.side(heater), "With an outer heater on top it makes an Ember Room.");
+        s.next().show(heater).tell(s.side(heater), "With an outer heater on top it keeps the room at about 97 degrees.");
         s.next().show(lever).idle(5).power(lever).set(element, FireboxBlock.LIT, true);
         s.blow("heat", s.top(heater), Script.around(ParticleTypes.SMALL_FLAME, 0.3, 0.02, 0.3, 0.01), 0.1F);
         s.tell(s.top(lever), "It runs on redstone: the stronger the signal, the hotter it gets.");

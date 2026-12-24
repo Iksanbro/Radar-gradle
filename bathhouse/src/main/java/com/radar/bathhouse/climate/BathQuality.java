@@ -1,6 +1,7 @@
 package com.radar.bathhouse.climate;
 
 import com.radar.bathhouse.BathConfig;
+import com.radar.bathhouse.stove.ChamberType;
 import com.radar.bathhouse.stove.FireboxType;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +13,11 @@ import net.minecraft.network.chat.MutableComponent;
  * Steam level (1–3) = what the bath is like + how well the player steamed.
  * <p>Bath criteria (from the room and its stove):</p>
  * <ul>
- *     <li>canon — the stove the tradition calls for: a massive wood stove (brick firebox or soapstone cladding) with a
- *     closed heater and an ash pit for the lodge; an open heater (electric, or wood with an ash pit) for the ember room;
- *     a heated marble lounger for the mist hall;</li>
+ *     <li>canon — any stove will do, but the one that the tradition calls for is worth a point: a massive wood stove (brick
+ *     firebox or soapstone cladding) with a closed heater and an ash pit for the lodge; an open heater (electric, or wood
+ *     with an ash pit) for the ember room; a heated marble lounger for the mist hall;</li>
  *     <li>finish — at least 80 % of surfaces in the right material;</li>
- *     <li>stones — heater three quarters full of good stones (lodge, ember room) / 30 % marble surfaces (mist hall).</li>
+ *     <li>stones — any heater three quarters full of good stones (lodge, ember room) / 30 % marble surfaces (mist hall).</li>
  * </ul>
  * <p>Session criteria (tracked per player): steady ideal climate for 70 % of the session, the ritual (broom in the
  * lodge, throwing water on the stones in the ember room, scrub mitt or warm lounger in the mist hall), and no breaks.</p>
@@ -26,6 +27,8 @@ public final class BathQuality {
     public static final double FINE_FINISH = 0.8;
     public static final double MARBLE_SHARE = 0.3;
     public static final double STEADY_SHARE = 0.7;
+    /** Blocks of cladding that make a steel or cast iron stove a massive one. */
+    public static final int ENOUGH_CLADDING = 2;
 
     private BathQuality() {
     }
@@ -48,7 +51,7 @@ public final class BathQuality {
         if (type == BathType.MIST) {
             criteria.add(new Criterion("marble", scan.marbleFraction() >= MARBLE_SHARE));
         } else {
-            criteria.add(new Criterion("stones", sources.stream().anyMatch(s -> type.equipment().matches(s) && s.goodStones())));
+            criteria.add(new Criterion("stones", sources.stream().anyMatch(SourceInfo::goodStones)));
         }
         return criteria;
     }
@@ -56,10 +59,9 @@ public final class BathQuality {
     private static boolean canon(BathType type, List<SourceInfo> sources) {
         return switch (type) {
             case MIST -> sources.stream().anyMatch(s -> s.kind() == SourceInfo.Kind.WARM_LOUNGER && s.running());
-            case STEAM -> sources.stream().anyMatch(s -> type.equipment().matches(s) && s.ashPit()
-                    && (s.firebox() == FireboxType.BRICK || s.cladding() >= 2));
-            case EMBER -> sources.stream().anyMatch(s -> type.equipment().matches(s)
-                    && (s.firebox() == FireboxType.ELECTRIC || s.ashPit()));
+            case STEAM -> sources.stream().anyMatch(s -> s.woodFired() && s.chamber() == ChamberType.CLOSED && s.ashPit()
+                    && (s.firebox() == FireboxType.BRICK || s.cladding() >= ENOUGH_CLADDING));
+            case EMBER -> sources.stream().anyMatch(s -> s.openHeater() && (s.firebox() == FireboxType.ELECTRIC || s.ashPit()));
         };
     }
 

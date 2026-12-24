@@ -208,13 +208,15 @@ public final class BathSessionTracker {
     }
 
     /**
-     * A failed steaming attempt: the room is closed, heated by something, and at least as hot as the bath it is
-     * closest to — but something is wrong with it. Heating up (still too cold) and airing out (door open) don't count.
+     * A failed steaming attempt: the room is closed, heated by something, and as hot as the bath it is closest to — but
+     * something is wrong with it. Heating up, cooling down from a hotter bath, and airing out (door open) don't count.
      */
     public static boolean isFailedAttempt(BathAssessment assessment, BathGaugeBlockEntity gauge) {
         BathType closest = assessment.closest();
         return !assessment.ready() && closest != null && !gauge.leaky() && gauge.scan() != null
-                && !gauge.scan().sources().isEmpty() && gauge.temperature() >= closest.minTemperature();
+                && !gauge.scan().sources().isEmpty() && gauge.temperature() >= closest.minTemperature()
+                && (gauge.temperature() <= closest.maxTemperature() || closest == BathType.EMBER)
+                && gauge.isSettled();
     }
 
     private static void trackFailure(ServerPlayer player, Session session, BathAssessment assessment, BathGaugeBlockEntity gauge) {

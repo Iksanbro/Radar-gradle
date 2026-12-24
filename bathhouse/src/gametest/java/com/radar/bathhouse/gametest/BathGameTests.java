@@ -106,7 +106,7 @@ public class BathGameTests {
         BathAssessment a = assess(gauge, 70, 55, 0);
         expect(helper, a.type() == BathType.STEAM, "70 C / 55 % with an inner heater is a steam lodge: " + describe(a));
         a = assess(gauge, 95, 10, 0);
-        expect(helper, a.type() == null && a.closest() == BathType.EMBER, "an inner heater makes no ember room: " + describe(a));
+        expect(helper, a.type() == BathType.EMBER, "hotter and drier, the same room is an ember room: " + describe(a));
 
         for (int y = 4; y <= 6; y++) {
             helper.setBlock(new BlockPos(3, y, 3), y == 5 ? Blocks.OAK_PLANKS : Blocks.AIR);
@@ -132,7 +132,7 @@ public class BathGameTests {
         BathAssessment a = assess(gauge, 95, 10, 0);
         expect(helper, a.type() == BathType.EMBER, "open heater, 95 C / 10 %: " + describe(a));
         a = assess(gauge, 70, 55, 0);
-        expect(helper, a.type() == null && a.closest() == BathType.STEAM, "an outer heater makes no steam lodge: " + describe(a));
+        expect(helper, a.type() == BathType.STEAM, "milder and more humid, the same room is a steam lodge: " + describe(a));
         helper.succeed();
     }
 

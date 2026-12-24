@@ -2,6 +2,7 @@ package com.radar.bathhouse.block;
 
 import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.climate.Ambient;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomLink;
 import com.radar.bathhouse.climate.RoomScan;
@@ -64,14 +65,11 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
             core = environment;
         }
         core += link.takeBack() / type.mass();
-        double fraction = level.getBestNeighborSignal(worldPosition) / 15.0;
+        double fraction = working() ? level.getBestNeighborSignal(worldPosition) / 15.0 : 0.0; // when dry it switches off
         double steam = 0.0;
-        if (type == ApplianceType.STEAM_GENERATOR && fraction > 0) {
+        if (type.steamRate() > 0.0 && fraction > 0.0 && (!linked || link.demand().steam())) {
             steam = type.steamRate() * fraction * dt;
-            if (!tank.boilOff(steam / GRAMS_PER_MB)) {
-                fraction = 0.0; // dry: it switches off
-                steam = 0.0;
-            }
+            tank.boilOff(steam / GRAMS_PER_MB);
         }
         double power = core >= type.maxCore() ? 0.0 : type.power() * fraction;
         double toRoom = type.transfer() * (core - environment);
@@ -99,12 +97,28 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
 
     @Override
     public double holds() {
-        return type().holds();
+        int mark = isLinked() ? link.demand().heat() : HeatMark.NONE;
+        return mark == HeatMark.NONE ? type().holds() : mark;
     }
 
     @Override
-    public double output(double roomTemperature) {
-        return Math.min(type().power(), type().transfer() * (type().maxCore() - roomTemperature));
+    public boolean working() {
+        return level != null && level.getBestNeighborSignal(worldPosition) > 0 && (type().steamRate() == 0.0 || !tank.isEmpty());
+    }
+
+    @Override
+    public boolean heating() {
+        return working() || core > holds() + WARMER;
+    }
+
+    @Override
+    public double output(double roomTemperature, double steam) {
+        return Mth.clamp(type().transfer() * (type().maxCore() - roomTemperature), 0.0, type().power());
+    }
+
+    @Override
+    public double steam(double roomTemperature) {
+        return tank.isEmpty() ? 0.0 : type().steamRate();
     }
 
     public boolean isLinked() {
@@ -113,7 +127,7 @@ public class ApplianceBlockEntity extends BlockEntity implements HeatSource {
 
     @Override
     public SourceInfo info(@Nullable RoomScan room) {
-        return SourceInfo.appliance(type().kind(), running);
+        return SourceInfo.appliance(type().kind(), holds(), heating(), running);
     }
 
     public Component statusLine() {

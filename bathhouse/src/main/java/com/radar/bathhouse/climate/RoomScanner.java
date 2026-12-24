@@ -166,7 +166,7 @@ public final class RoomScanner {
     private static boolean heats(Level level, BlockPos pos, BlockState state, BlockPos core) {
         StovePartType part = StoveStructure.partType(state);
         if (part != null && part.slot() == StovePartType.Slot.CHAMBER) {
-            return true;
+            return core.equals(pos.below()) || pos.equals(StoveStructure.assemble(level, core).chamberPos()); // a second heater only has hot stones
         }
         if (part == StovePartType.ASH_PIT || part == StovePartType.FUEL_TUNNEL) {
             return false;

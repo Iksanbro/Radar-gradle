@@ -7,13 +7,17 @@ import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
+import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.GaugeReading;
+import com.radar.bathhouse.climate.HeatMark;
+import com.radar.bathhouse.climate.HeatSource;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.climate.WallMaterial;
 import com.radar.bathhouse.clue.Clue.Tone;
+import com.radar.bathhouse.item.WaterPortions;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.stove.ChamberType;
 import com.radar.bathhouse.stove.FireboxType;
@@ -37,6 +41,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,9 +54,8 @@ public final class BathClues {
     private static final int MOST = 9;
     /** In air that is much colder than the bath needs, its humidity says nothing yet, °C. */
     private static final double NEARLY_WARM = 5.0;
-    /** Stones give steam from here on, °C. */
+    /** Stones and boilers give steam from here on, °C. */
     private static final double STEAMING = 100.0;
-    private static final int ENOUGH_CLADDING = 2;
     /** Squared distance in blocks from which on something is no longer right beside the gauge. */
     private static final double BESIDE = 5.0;
 
@@ -62,7 +66,16 @@ public final class BathClues {
     private final RoomScan scan;
     private final List<StoveBlockEntity> stoves = new ArrayList<>(1);
     private final List<ApplianceBlockEntity> appliances = new ArrayList<>(1);
+    private final List<ApplianceBlockEntity> generators = new ArrayList<>(1);
+    /** The heaters with their stoves, those with the hottest stones first. */
+    private final List<Heater> heaters = new ArrayList<>(1);
     private final List<Clue> clues = new ArrayList<>();
+
+    private record Heater(StoveBlockEntity stove, StovePartBlockEntity part, double stones) {
+        BlockPos pos() {
+            return part.getBlockPos();
+        }
+    }
 
     private BathClues(BathGaugeBlockEntity gauge, Level level) {
         this.gauge = gauge;
@@ -73,10 +86,19 @@ public final class BathClues {
             for (BlockPos pos : scan.sources()) {
                 if (level.getBlockEntity(pos) instanceof StoveBlockEntity stove) {
                     stoves.add(stove);
+                    for (BlockPos heater : stove.heaters()) {
+                        if (part(heater) != null && (stove.heaters().size() == 1 || scan.borders(heater))) {
+                            heaters.add(new Heater(stove, part(heater), stove.stoneTemperature(heater)));
+                        }
+                    }
                 } else if (level.getBlockEntity(pos) instanceof ApplianceBlockEntity appliance) {
                     appliances.add(appliance);
+                    if (appliance.type() == ApplianceType.STEAM_GENERATOR) {
+                        generators.add(appliance);
+                    }
                 }
             }
+            heaters.sort(Comparator.comparingDouble(Heater::stones).reversed());
         }
     }
 
@@ -89,7 +111,7 @@ public final class BathClues {
     }
 
     private List<Clue> look(@Nullable ServerPlayer guest) {
-        BathType type = gauge.assessment().closest();
+        BathType type = gauge.bath();
         fumes();
         if (scan == null || gauge.leaky()) {
             leak();
@@ -100,7 +122,6 @@ public final class BathClues {
             }
             flues();
             smoke();
-            equipment(type);
             variant(type);
             walls(type);
             temperature(type);
@@ -108,6 +129,7 @@ public final class BathClues {
             if (BathConfig.FAILED_STEAM_DEBUFFS.get() && BathSessionTracker.isFailedAttempt(gauge.assessment(), gauge)) {
                 add(Tone.BAD, Pictogram.HOURGLASS, "fails", at, BathConfig.FAILED_STEAM_SECONDS.get());
             }
+            changing(type);
             if (clues.stream().noneMatch(clue -> clue.tone() == Tone.BAD)) {
                 level(type);
                 if (guest != null) {
@@ -115,9 +137,10 @@ public final class BathClues {
                 }
             }
         }
+        Clue whole = whole(type);
         clues.sort(Comparator.comparing(Clue::tone).reversed());
         List<Clue> all = new ArrayList<>(clues.subList(0, Math.min(MOST, clues.size())));
-        all.addFirst(whole(type));
+        all.addFirst(whole);
         return List.copyOf(all);
     }
 
@@ -227,48 +250,11 @@ public final class BathClues {
         return flue.blocks().getLast();
     }
 
-    private void equipment(BathType type) {
-        if (stoves.stream().anyMatch(stove -> serves(stove, type)) || type == BathType.MIST && generator() != null) {
-            return;
-        }
-        if (stoves.isEmpty()) {
-            add(Tone.BAD, Pictogram.FIRE, "no_stove." + type.id(), at);
-            return;
-        }
-        StoveBlockEntity stove = stoves.getFirst();
-        if (type == BathType.STEAM && !stove.firebox().burnsFuel()) {
-            add(Tone.BAD, Pictogram.LOG, "wood_firebox", stove.getBlockPos());
-        }
-        ChamberType wanted = switch (type) {
-            case MIST -> ChamberType.BOILER;
-            case STEAM -> ChamberType.CLOSED;
-            case EMBER -> ChamberType.OPEN;
-        };
-        if (stove.assembly().chamber() != wanted) {
-            BlockPos chamber = stove.assembly().chamberPos();
-            add(Tone.BAD, Pictogram.STONES, "chamber." + type.id(), chamber == null ? stove.getBlockPos().above() : chamber);
-        }
-    }
-
     /** A mist hall is no place for smoke: its stove needs a flue of its own. */
     private void variant(BathType type) {
         if (!type.allows(gauge.variant())) {
             stoves.stream().filter(stove -> stove.info(scan).smoky()).forEach(stove -> add(Tone.BAD, Pictogram.FLUE, "only_white", top(stove)));
         }
-    }
-
-    private boolean serves(StoveBlockEntity stove, BathType type) {
-        return type.equipment().matches(stove.info(scan));
-    }
-
-    @Nullable
-    private ApplianceBlockEntity generator() {
-        for (ApplianceBlockEntity appliance : appliances) {
-            if (appliance.type() == ApplianceType.STEAM_GENERATOR) {
-                return appliance;
-            }
-        }
-        return null;
     }
 
     /** Where the flue of a stove begins, or should. */
@@ -280,31 +266,32 @@ public final class BathClues {
     private void temperature(BathType type) {
         double t = gauge.temperature();
         if (t > type.maxTemperature()) {
-            add(Tone.BAD, Pictogram.THERMOMETER, "too_hot", airing(), fmt(t), type.maxTemperature());
-            return;
+            add(Tone.SOON, Pictogram.THERMOMETER, "too_hot", airing(), fmt(t), type.maxTemperature());
         }
         if (t >= type.minTemperature()) {
             return;
         }
+        if (sources().isEmpty()) {
+            add(Tone.BAD, Pictogram.FIRE, "no_stove", at);
+            return;
+        }
         BlockPos working = null;
-        for (StoveBlockEntity stove : stoves) {
-            if (!serves(stove, type)) {
-                continue;
-            }
-            BlockPos core = stove.getBlockPos();
-            if (stove.firebox().burnsFuel() ? stove.fuel() > 0 : level.getBestNeighborSignal(core) > 0) {
-                working = working == null ? core : working;
-            } else if (stove.firebox().burnsFuel()) {
-                add(Tone.BAD, Pictogram.LOG, "no_fuel", core);
-            } else {
-                add(Tone.BAD, Pictogram.SIGNAL, "no_signal", core);
+        double most = 0.0;
+        for (HeatSource source : sources()) {
+            if (source.working() && source.holds() > most) {
+                working = pos(source);
+                most = source.holds();
             }
         }
-        ApplianceBlockEntity generator = type == BathType.MIST ? generator() : null;
-        if (generator != null && generatorWorks(generator)) {
-            working = working == null ? generator.getBlockPos() : working;
+        if (working == null) {
+            stoves.forEach(this::unlit);
+            generators.forEach(this::idle);
+            if (stoves.isEmpty() && generators.isEmpty() && !appliances.isEmpty()) {
+                idle(appliances.getFirst());
+            }
+            return;
         }
-        if (working == null || gauge.leaky()) {
+        if (gauge.leaky()) {
             return;
         }
         double settles = gauge.settles();
@@ -315,25 +302,40 @@ public final class BathClues {
         }
     }
 
-    /** A steam generator needs water and a signal. */
-    private boolean generatorWorks(ApplianceBlockEntity generator) {
-        BlockPos pos = generator.getBlockPos();
-        if (generator.tank().isEmpty()) {
-            add(Tone.BAD, Pictogram.DROP, "no_water", pos);
-            return false;
-        }
-        if (level.getBestNeighborSignal(pos) == 0) {
-            add(Tone.BAD, Pictogram.SIGNAL, "no_signal", pos);
-            return false;
-        }
-        return true;
+    private List<HeatSource> sources() {
+        List<HeatSource> sources = new ArrayList<>(stoves);
+        sources.addAll(appliances);
+        return sources;
     }
 
-    /** With all it has, the stove cannot warm the room: why? */
+    private static BlockPos pos(HeatSource source) {
+        return ((BlockEntity) source).getBlockPos();
+    }
+
+    /** A cold stove says how warm it would make the room, and which bath that is. */
+    private void unlit(StoveBlockEntity stove) {
+        if (!stove.working()) {
+            boolean wood = stove.firebox().burnsFuel();
+            add(Tone.BAD, wood ? Pictogram.LOG : Pictogram.SIGNAL, wood ? "unlit" : "unpowered", stove.getBlockPos(), fmt(stove.holds()),
+                    Component.translatable(BathType.of(stove.holds(), 0.0).translationKey()));
+        }
+    }
+
+    /** What a steam generator or a lounger lacks: water, or a signal. */
+    private void idle(ApplianceBlockEntity appliance) {
+        if (appliance.type() == ApplianceType.STEAM_GENERATOR && appliance.tank().isEmpty()) {
+            add(Tone.BAD, Pictogram.DROP, "no_water", appliance.getBlockPos());
+        } else if (!appliance.working()) {
+            add(Tone.BAD, Pictogram.SIGNAL, "no_signal", appliance.getBlockPos());
+        }
+    }
+
+    /** With all that is at work, the room does not get warm enough: why? */
     private void weak(BathType type, BlockPos working, double settles) {
         int reasons = clues.size();
         for (StoveBlockEntity stove : stoves) {
-            if (!serves(stove, type) || !stove.firebox().burnsFuel()) {
+            unlit(stove);
+            if (!stove.working() || !stove.firebox().burnsFuel()) {
                 continue;
             }
             StovePartBlockEntity ashPit = part(stove.assembly().ashPit());
@@ -353,52 +355,116 @@ public final class BathClues {
         add(Tone.BAD, Pictogram.THERMOMETER, clues.size() > reasons ? "reaches_only" : "too_weak", working, fmt(settles), type.minTemperature());
     }
 
+    /** The bath is ready, but the stoves go on to another heat: then it will be another bath. */
+    private void changing(BathType type) {
+        if (!gauge.assessment().ready() || sources().stream().noneMatch(HeatSource::working)) {
+            return;
+        }
+        double settles = gauge.settles();
+        if (settles > type.maxTemperature() || settles < type.minTemperature()) {
+            add(Tone.SOON, Pictogram.ARROW, "changing", at, fmt(settles), Component.translatable(BathType.of(settles, gauge.humidity()).translationKey()));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ steam and stones
 
     private void humidity(BathType type) {
         double h = gauge.humidity();
-        for (StoveBlockEntity stove : stoves) {
-            StovePartBlockEntity chamber = serves(stove, type) ? part(stove.assembly().chamberPos()) : null;
-            if (chamber == null) {
-                continue;
-            }
-            if (type == BathType.MIST ? chamber.waterAmount() == 0 : chamber.stoneCount() == 0) {
-                add(Tone.BAD, type == BathType.MIST ? Pictogram.DROP : Pictogram.STONES, type == BathType.MIST ? "no_water" : "no_stones",
-                        chamber.getBlockPos());
-                return;
-            }
+        double t = gauge.temperature();
+        if (t > type.maxTemperature() + NEARLY_WARM) {
+            return; // as it cools down, the same air becomes more humid
         }
-        if (h > type.maxHumidity()) {
+        boolean warm = t >= type.minTemperature() - NEARLY_WARM;
+        if (h > type.maxHumidity() && warm) {
             add(Tone.SOON, Pictogram.DROP, "too_humid", airing(), fmt(h), type.maxHumidity());
-        } else if (h < type.minHumidity() && gauge.temperature() >= type.minTemperature() - NEARLY_WARM) {
-            tooDry(type, h);
+        } else if (h < type.minHumidity() || !warm) {
+            steam(type, h, warm);
         }
     }
 
-    private void tooDry(BathType type, double h) {
-        if (type == BathType.MIST) {
-            ApplianceBlockEntity generator = generator();
-            StoveBlockEntity stove = stoves.stream().filter(some -> serves(some, type)).findFirst().orElse(null);
-            boolean works = generator != null && generatorWorks(generator);
-            if (works || stove != null && stove.fuel() > 0) {
-                add(Tone.SOON, Pictogram.DROP, "steaming_up", works ? generator.getBlockPos() : stove.assembly().chamberPos(), fmt(h), type.minHumidity());
-            } else if (stove != null) {
-                add(Tone.BAD, Pictogram.LOG, "no_fuel", stove.getBlockPos());
+    /** Where the steam is to come from. In a room that is still cold only what is missing matters. */
+    private void steam(BathType type, double h, boolean warm) {
+        BlockPos steamer = steamer();
+        if (steamer != null && !warm) {
+            return;
+        }
+        if (steamer != null) {
+            double reaches = gauge.steamsUpTo();
+            if (reaches >= type.minHumidity()) {
+                add(Tone.SOON, Pictogram.DROP, "steaming_up", steamer, fmt(h), type.minHumidity());
+                return;
+            }
+            add(Tone.BAD, Pictogram.DROP, "too_little_steam", steamer, fmt(Math.floor(reaches)), type.minHumidity());
+        }
+        for (Heater heater : heaters) {
+            if (heater.part().stoneCount() == 0 || heater.stones() < STEAMING && !heater.stove().working()) {
+                continue; // nothing to throw water on, and no fire that would change it
+            }
+            if (!warm) {
+                return;
+            }
+            if (heater.stones() < STEAMING) {
+                add(Tone.SOON, Pictogram.STONES, "stones_cold", heater.pos(), fmt(heater.stones()), fmt(STEAMING));
+            } else {
+                add(Tone.BAD, Pictogram.LADLE, "too_dry", heater.pos(), fmt(h), type.minHumidity(), ladles(type, h, heater));
             }
             return;
+        }
+        if (steamer != null) {
+            return;
+        }
+        for (Heater heater : heaters) {
+            if (heater.part().stoneCount() == 0) {
+                add(Tone.BAD, Pictogram.STONES, "no_stones", heater.pos());
+            } else {
+                unlit(heater.stove());
+            }
+        }
+        boolean boilers = false;
+        for (StoveBlockEntity stove : stoves) {
+            StovePartBlockEntity boiler = boiler(stove);
+            if (boiler != null) {
+                boilers = true;
+                if (boiler.waterAmount() == 0) {
+                    add(Tone.BAD, Pictogram.DROP, "no_water", boiler.getBlockPos());
+                } else {
+                    unlit(stove);
+                }
+            }
+        }
+        generators.forEach(this::idle);
+        if (heaters.isEmpty() && generators.isEmpty() && !boilers && !sources().isEmpty()) {
+            add(Tone.BAD, Pictogram.STONES, "no_steam", stoves.isEmpty() ? at : top(stoves.getFirst()));
+        }
+    }
+
+    /** A steam generator or a boiler that is at work, or null. */
+    @Nullable
+    private BlockPos steamer() {
+        for (ApplianceBlockEntity generator : generators) {
+            if (generator.working()) {
+                return generator.getBlockPos();
+            }
         }
         for (StoveBlockEntity stove : stoves) {
-            BlockPos heater = serves(stove, type) ? stove.assembly().chamberPos() : null;
-            if (heater == null) {
-                continue;
+            StovePartBlockEntity boiler = boiler(stove);
+            if (boiler != null && boiler.waterAmount() > 0 && stove.working()) {
+                return boiler.getBlockPos();
             }
-            if (stove.stoneTemperature() < STEAMING) {
-                add(Tone.SOON, Pictogram.STONES, "stones_cold", heater, fmt(stove.stoneTemperature()), fmt(STEAMING));
-            } else {
-                add(Tone.BAD, Pictogram.LADLE, "too_dry", heater, fmt(h), type.minHumidity());
-            }
-            return;
         }
+        return null;
+    }
+
+    @Nullable
+    private StovePartBlockEntity boiler(StoveBlockEntity stove) {
+        return stove.assembly().chamber() == ChamberType.BOILER ? part(stove.assembly().chamberPos()) : null;
+    }
+
+    /** How many ladles it takes to make the air humid enough: the hotter it is, the more. */
+    private int ladles(BathType type, double h, Heater heater) {
+        double one = Climate.humidityFrom(WaterPortions.LADLE_PORTION * Math.max(0.1, StoveBlockEntity.steaming(heater.stones(), false)),
+                scan == null ? 1.0 : scan.volume(), gauge.temperature());
+        return Math.max(1, Mth.ceil((type.minHumidity() - h) / one));
     }
 
     // ------------------------------------------------------------------------------------------------ the walls
@@ -407,6 +473,10 @@ public final class BathClues {
         if (scan != null && scan.fraction(type.walls()) < BathType.REQUIRED_WALL_FRACTION) {
             finish(Tone.BAD, "walls." + type.walls().id(), state -> WallMaterial.of(state) == type.walls(),
                     scan.fraction(type.walls()), BathType.REQUIRED_WALL_FRACTION);
+            BathType other = type == BathType.MIST ? BathType.STEAM : BathType.MIST;
+            if (scan.fraction(other.walls()) >= BathType.REQUIRED_WALL_FRACTION && !scan.sources().isEmpty() && other.allows(gauge.variant())) {
+                add(Tone.TIP, Pictogram.THERMOMETER, "walls_suit", at, Component.translatable(other.translationKey()), HeatMark.of(other));
+            }
         }
     }
 
@@ -463,7 +533,7 @@ public final class BathClues {
             if (type == BathType.MIST) {
                 finish(Tone.TIP, "marble", WallMaterial::isMarble, scan.marbleFraction(), BathQuality.MARBLE_SHARE);
             } else {
-                betterStones(type);
+                betterStones();
             }
         }
     }
@@ -480,18 +550,21 @@ public final class BathClues {
             return;
         }
         for (StoveBlockEntity stove : stoves) {
-            if (!serves(stove, type)) {
+            SourceInfo info = stove.info(scan);
+            if (type == BathType.STEAM ? !info.woodFired() || info.chamber() != ChamberType.CLOSED : !info.openHeater()) {
                 continue;
             }
-            SourceInfo info = stove.info(scan);
             if (info.woodFired() && !info.ashPit()) {
                 add(Tone.TIP, Pictogram.ASH, "ash_pit", stove.getBlockPos().below());
             }
-            if (type == BathType.STEAM && info.firebox() != FireboxType.BRICK && info.cladding() < ENOUGH_CLADDING) {
-                addAll(Tone.TIP, Pictogram.WALL, "cladding", placesForCladding(stove, ENOUGH_CLADDING - info.cladding()), ENOUGH_CLADDING - info.cladding());
+            int more = BathQuality.ENOUGH_CLADDING - info.cladding();
+            if (type == BathType.STEAM && info.firebox() != FireboxType.BRICK && more > 0) {
+                addAll(Tone.TIP, Pictogram.WALL, "cladding", placesForCladding(stove, more), more);
             }
             return;
         }
+        BlockPos place = stoves.isEmpty() ? at : stoves.getFirst().assembly().chamberPos();
+        add(Tone.TIP, Pictogram.STONES, "canon." + type.id(), place == null ? top(stoves.getFirst()) : place);
     }
 
     /** Free places beside the firebox and the heater. */
@@ -508,20 +581,16 @@ public final class BathClues {
         return places.isEmpty() ? List.of(stove.getBlockPos()) : places;
     }
 
-    private void betterStones(BathType type) {
-        for (StoveBlockEntity stove : stoves) {
-            SourceInfo info = stove.info(scan);
-            BlockPos heater = serves(stove, type) ? stove.assembly().chamberPos() : null;
-            if (heater == null) {
-                continue;
-            }
-            int enough = Mth.ceil(info.stoneCapacity() * 0.75);
-            if (info.stones() < enough) {
-                add(Tone.TIP, Pictogram.STONES, "more_stones", heater, info.stones(), enough);
-            } else {
-                add(Tone.TIP, Pictogram.STONES, "better_stones", heater);
-            }
+    private void betterStones() {
+        Heater best = heaters.stream().max(Comparator.comparingInt(heater -> heater.part().stoneCount())).orElse(null);
+        if (best == null) {
             return;
+        }
+        int enough = Mth.ceil(best.part().stoneCapacity() * 0.75);
+        if (best.part().stoneCount() < enough) {
+            add(Tone.TIP, Pictogram.STONES, "more_stones", best.pos(), best.part().stoneCount(), enough);
+        } else {
+            add(Tone.TIP, Pictogram.STONES, "better_stones", best.pos());
         }
     }
 
@@ -532,7 +601,7 @@ public final class BathClues {
         }
         BlockPos place = at;
         if (type == BathType.EMBER) {
-            place = stoves.stream().filter(stove -> serves(stove, type)).map(stove -> stove.assembly().chamberPos()).findFirst().orElse(at);
+            place = heaters.stream().filter(heater -> heater.part().stoneCount() > 0).map(Heater::pos).findFirst().orElse(at);
         }
         add(Tone.TIP, switch (type) {
             case MIST -> Pictogram.MITT;

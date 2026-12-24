@@ -3,6 +3,7 @@ package com.radar.bathhouse.stove;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.TakesItems;
 import com.radar.bathhouse.item.Tooltips;
 import com.radar.bathhouse.registry.ModBlockEntities;
@@ -188,14 +189,19 @@ public class FireboxBlock extends BaseEntityBlock implements TakesItems {
 
         if (random.nextInt(2) == 0) {
             StoveStructure.Assembly asm = StoveStructure.assemble(level, pos);
+            // Nowhere to go: the smoke pours out of the top of the stove, and out of the door if a flue is in the way.
+            BlockPos top = asm.chamberPos() == null || asm.apart() ? pos : asm.second() != null && asm.flue().isEmpty() ? asm.second() : asm.chamberPos();
+            boolean door = !asm.flue().isEmpty() && random.nextInt(3) != 0;
             for (Flue.Opening opening : asm.flue().openings()) {
-                if (opening.clear() && opening.open()) {
-                    return; // it comes out there
+                if (opening.clear() && opening.open() && !asm.flue().isEmpty()) {
+                    BlockPos end = opening.cell().relative(opening.side().getOpposite());
+                    if (level.getBlockState(end).getBlock() instanceof ChimneyBlock) {
+                        return; // it comes out there
+                    }
+                    top = end; // a heater or a tank that no pipe goes on from
+                    door = false;
                 }
             }
-            // Nowhere to go: the smoke pours out of the top of the stove, and out of the door if a flue is in the way.
-            BlockPos top = asm.chamberPos() != null && !asm.apart() ? asm.chamberPos() : pos;
-            boolean door = !asm.flue().isEmpty() && random.nextInt(3) != 0;
             level.addParticle(random.nextInt(3) == 0 ? ParticleTypes.LARGE_SMOKE : ParticleTypes.SMOKE,
                     door ? x + front.getStepX() * 0.56 : top.getX() + 0.2 + random.nextDouble() * 0.6,
                     door ? pos.getY() + 0.7 : top.getY() + 1.05,
