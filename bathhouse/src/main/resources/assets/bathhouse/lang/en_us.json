@@ -188,7 +188,7 @@
   "bathhouse.tooltip.stove_core": "The stove is built around the firebox: ash pit below, heater or boiler on top, chimney above.",
   "bathhouse.tooltip.slot.below": "Goes: under the firebox",
   "bathhouse.tooltip.slot.chamber": "Goes: right on the firebox",
-  "bathhouse.tooltip.slot.chamber_or_pipe": "Goes: on the firebox, or on a pipe from it",
+  "bathhouse.tooltip.slot.chamber_or_pipe": "Goes: on the firebox, on another heater, or on a pipe",
   "bathhouse.tooltip.slot.flue": "Goes: in the flue (above the heater or firebox)",
   "bathhouse.tooltip.slot.front": "Goes: in front of the firebox door",
   "bathhouse.tooltip.slot.side": "Goes: beside the firebox or heater",

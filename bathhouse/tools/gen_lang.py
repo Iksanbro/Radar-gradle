@@ -222,7 +222,7 @@ L = {
     "bathhouse.tooltip.stove_core": ("Печь собирается вокруг топки: снизу зольник, сверху каменка или котёл, выше труба.", "The stove is built around the firebox: ash pit below, heater or boiler on top, chimney above."),
     "bathhouse.tooltip.slot.below": ("Место: под топкой", "Goes: under the firebox"),
     "bathhouse.tooltip.slot.chamber": ("Место: прямо на топке", "Goes: right on the firebox"),
-    "bathhouse.tooltip.slot.chamber_or_pipe": ("Место: на топке или на трубе от неё", "Goes: on the firebox, or on a pipe from it"),
+    "bathhouse.tooltip.slot.chamber_or_pipe": ("Место: на топке, на другой каменке или на трубе", "Goes: on the firebox, on another heater, or on a pipe"),
     "bathhouse.tooltip.slot.flue": ("Место: в трубе (над каменкой или топкой)", "Goes: in the flue (above the heater or firebox)"),
     "bathhouse.tooltip.slot.front": ("Место: перед дверцей топки", "Goes: in front of the firebox door"),
     "bathhouse.tooltip.slot.side": ("Место: сбоку от топки или каменки", "Goes: beside the firebox or heater"),

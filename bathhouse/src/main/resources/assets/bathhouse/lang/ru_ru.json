@@ -188,7 +188,7 @@
   "bathhouse.tooltip.stove_core": "Печь собирается вокруг топки: снизу зольник, сверху каменка или котёл, выше труба.",
   "bathhouse.tooltip.slot.below": "Место: под топкой",
   "bathhouse.tooltip.slot.chamber": "Место: прямо на топке",
-  "bathhouse.tooltip.slot.chamber_or_pipe": "Место: на топке или на трубе от неё",
+  "bathhouse.tooltip.slot.chamber_or_pipe": "Место: на топке, на другой каменке или на трубе",
   "bathhouse.tooltip.slot.flue": "Место: в трубе (над каменкой или топкой)",
   "bathhouse.tooltip.slot.front": "Место: перед дверцей топки",
   "bathhouse.tooltip.slot.side": "Место: сбоку от топки или каменки",
