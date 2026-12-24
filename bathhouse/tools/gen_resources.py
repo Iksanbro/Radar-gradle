@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the mod's data: recipes, loot tables, tags. (Pictures: gen_textures.py, models: gen_models.py, texts: gen_lang.py.)
+"""Writes the mod's data: recipes, loot tables, tags; the font of pictures and the list of sounds. (Pictures: gen_textures.py, models: gen_models.py, texts: gen_lang.py.)
 
 Run from the mod root:  python3 tools/gen_resources.py
 """
 import json
 import os
+import re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources')
 NS = 'bathhouse'
@@ -165,9 +166,35 @@ def data():
     write('pack.mcmeta', {'pack': {'description': 'Bathhouse resources', 'pack_format': 34}})
 
 
+def font():
+    """Small pictures as letters; the order is that of the enum Pictogram."""
+    with open(os.path.join(ROOT, '..', 'java', 'com', 'radar', 'bathhouse', 'clue', 'Pictogram.java'), encoding='utf-8') as f:
+        names = re.findall(r'\b[A-Z]{2,}\b(?=[,;])', f.read())
+    chars = [chr(0xE000 + i) if i < len(names) else '\0' for i in range((len(names) + 7) // 8 * 8)]
+    write(f'assets/{NS}/font/pictograms.json', {'providers': [{
+        'type': 'bitmap', 'file': f'{NS}:font/pictograms.png', 'height': 8, 'ascent': 7,
+        'chars': [''.join(chars[i:i + 8]) for i in range(0, len(chars), 8)],
+    }]})
+
+
+def sounds():
+    """Sounds of the instruments, made of sounds that the game has."""
+    def of(event, subtitle, volume, pitch):
+        return {'subtitle': f'subtitles.{NS}.{subtitle}',
+                'sounds': [{'name': f'minecraft:{event}', 'type': 'event', 'volume': volume, 'pitch': pitch}]}
+    write(f'assets/{NS}/sounds.json', {
+        'block.bath_gauge.tap': of('block.glass.hit', 'gauge_tap', 1.0, 1.9),
+        'block.bath_gauge.ready': of('block.note_block.bell', 'gauge_ready', 0.8, 1.2),
+        'block.bath_gauge.alarm': of('block.bell.use', 'gauge_alarm', 0.35, 1.9),
+        'block.bath_board.write': of('ui.cartography_table.take_result', 'board_write', 0.7, 1.35),
+    })
+
+
 if __name__ == '__main__':
     import shutil
     for d in ('data/bathhouse/recipe', 'data/bathhouse/loot_table', 'data/bathhouse/tags', 'data/minecraft'):
         shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
     data()
+    font()
+    sounds()
     print('resources written to', os.path.normpath(ROOT))

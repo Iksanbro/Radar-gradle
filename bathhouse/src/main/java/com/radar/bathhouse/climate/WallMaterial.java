@@ -70,6 +70,10 @@ public enum WallMaterial {
         return OTHER;
     }
 
+    public String id() {
+        return id;
+    }
+
     public String translationKey() {
         return "bathhouse.material." + id;
     }

@@ -17,6 +17,7 @@ public final class BathConfig {
     public static final ModConfigSpec.IntValue MAX_ROOM_VOLUME;
     public static final ModConfigSpec.IntValue MIN_ROOM_VOLUME;
     public static final ModConfigSpec.DoubleValue SIMULATION_SPEED;
+    public static final ModConfigSpec.BooleanValue GAUGE_SOUNDS;
     public static final ModConfigSpec.BooleanValue OVERHEAT_DAMAGE;
     public static final ModConfigSpec.BooleanValue SMOKE_HAZARDS;
 
@@ -56,6 +57,8 @@ public final class BathConfig {
                 .defineInRange("minRoomVolume", 6, 1, 64);
         SIMULATION_SPEED = b.comment("Multiplier for how fast rooms heat up, cool down, gain and lose humidity and smoke.")
                 .defineInRange("simulationSpeed", 1.5, 0.1, 5.0);
+        GAUGE_SOUNDS = b.comment("Whether the gauge rings when the bath is ready and sounds an alarm while somebody breathes fumes.")
+                .define("gaugeSounds", true);
         b.pop();
 
         b.push("hazards");

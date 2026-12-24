@@ -128,16 +128,20 @@ public final class BathSessionTracker {
             return failSeconds;
         }
 
+        /** Strokes, throws or rubs that the ritual still lacks; 0 when it is done. */
+        public int ritualLeft() {
+            return type == null ? RITUAL_TOOL_USES : switch (type) {
+                case STEAM -> Math.max(0, RITUAL_TOOL_USES - toolUses);
+                case EMBER -> Math.max(0, RITUAL_THROWS - steamThrows);
+                case MIST -> seconds > 0 && loungerSeconds * 2 >= seconds ? 0 : Math.max(0, RITUAL_MITT_USES - toolUses);
+            };
+        }
+
         /** Session criteria: steady ideal climate, ritual, no breaks. */
         public List<BathQuality.Criterion> criteria() {
             List<BathQuality.Criterion> list = new ArrayList<>();
             list.add(new BathQuality.Criterion("steady", seconds > 0 && idealSeconds >= BathQuality.STEADY_SHARE * seconds));
-            boolean ritual = type == null ? false : switch (type) {
-                case STEAM -> toolUses >= RITUAL_TOOL_USES;
-                case EMBER -> steamThrows >= RITUAL_THROWS;
-                case MIST -> toolUses >= RITUAL_MITT_USES || (seconds > 0 && loungerSeconds * 2 >= seconds);
-            };
-            list.add(new BathQuality.Criterion("ritual." + (type == null ? "steam" : type.id()), ritual));
+            list.add(new BathQuality.Criterion("ritual." + (type == null ? "steam" : type.id()), ritualLeft() == 0));
             list.add(new BathQuality.Criterion("unbroken", !interrupted));
             return list;
         }

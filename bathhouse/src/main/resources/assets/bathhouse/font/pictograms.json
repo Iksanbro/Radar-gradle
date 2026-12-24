@@ -1,0 +1,16 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "bathhouse:font/pictograms.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": [
+        "",
+        "",
+        "",
+        "\u0000\u0000\u0000\u0000"
+      ]
+    }
+  ]
+}

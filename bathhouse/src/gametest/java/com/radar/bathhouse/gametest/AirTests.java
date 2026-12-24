@@ -27,6 +27,7 @@ import com.radar.bathhouse.stove.StoveBlockEntity;
 import com.radar.bathhouse.water.WaterVesselBlockEntity;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -135,8 +136,11 @@ public class AirTests {
         });
         helper.runAfterDelay(180, () -> {
             expect(helper, survivor.player.hasEffect(MobEffects.POISON) && !creator.player.hasEffect(MobEffects.POISON), "too much of it poisons");
+            survivor.chat.clear();
             survivor.click(helper, GAUGE, Direction.SOUTH);
-            expect(helper, survivor.heard("Carbon monoxide") && survivor.untranslated.isEmpty(), "the report tells: " + survivor.chat + " " + survivor.untranslated);
+            expect(helper, survivor.chat.isEmpty(), "the gauge keeps the chat clean: " + survivor.chat);
+            List<String> clues = survivor.read(gauge.clues(survivor.player));
+            expect(helper, clues.stream().anyMatch(clue -> clue.startsWith("Fumes 95%!")), "but warns in the room: " + clues);
             survivor.leave();
             creator.leave();
             ghost.leave();

@@ -133,7 +133,7 @@ public class BathGaugeBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof BathGaugeBlockEntity gauge) {
-            gauge.sendReport(serverPlayer);
+            gauge.tap(serverPlayer);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

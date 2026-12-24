@@ -17,6 +17,7 @@ import com.radar.bathhouse.block.ApplianceBlockEntity;
 import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.clue.PlungeClues;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
@@ -28,6 +29,7 @@ import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.stove.StoveBlockEntity;
 import com.radar.bathhouse.stove.StovePartBlock;
 import com.radar.bathhouse.stove.StovePartBlockEntity;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -347,7 +349,7 @@ public class InteractionTests {
         helper.succeed();
     }
 
-    // ------------------------------------------------------------------------------------------------ switches and reports
+    // ------------------------------------------------------------------------------------------------ switches and instruments
 
     @GameTest(template = EMPTY)
     public static void clickDamperAndVent(GameTestHelper helper) {
@@ -371,13 +373,13 @@ public class InteractionTests {
         helper.succeed();
     }
 
-    /** Every state of the report and the status lines: no exceptions and no untranslated keys. */
+    /** What the gauge has to say in every state of a room, and the status lines: no exceptions, no untranslated keys, nothing in the chat. */
     @GameTest(template = EMPTY)
-    public static void reportsAreTranslated(GameTestHelper helper) {
+    public static void cluesAreTranslated(GameTestHelper helper) {
         shell(helper, Blocks.OAK_PLANKS);
         BathGaugeBlockEntity gauge = gauge(helper);
         Bot bot = atStove(helper);
-        report(helper, bot, "an empty room");
+        tap(helper, bot, gauge, "an empty room");
         for (Block firebox : new Block[]{ModBlocks.STEEL_FIREBOX.get(), ModBlocks.BRICK_FIREBOX.get(), ModBlocks.HEATING_ELEMENT.get()}) {
             for (Block chamber : new Block[]{null, ModBlocks.CLOSED_HEATER.get(), ModBlocks.OPEN_HEATER.get(), ModBlocks.BOILER.get()}) {
                 helper.setBlock(FIREBOX.above(), Blocks.AIR);
@@ -386,7 +388,7 @@ public class InteractionTests {
                 gauge.rescan();
                 for (double[] climate : new double[][]{{20, 40, 0}, {45, 95, 0}, {70, 55, 0}, {95, 10, 0}, {95, 60, 70}, {140, 5, 100}}) {
                     assess(gauge, climate[0], climate[1], climate[2]);
-                    report(helper, bot, "a room");
+                    tap(helper, bot, gauge, "a room");
                 }
                 bot.hold(ItemStack.EMPTY);
                 bot.click(helper, FIREBOX, Direction.NORTH);
@@ -398,15 +400,17 @@ public class InteractionTests {
         helper.setBlock(new BlockPos(1, 3, 3), Blocks.AIR);
         gauge.rescan();
         gauge.reassess();
-        report(helper, bot, "a room with a hole");
+        tap(helper, bot, gauge, "a room with a hole");
         bot.leave();
         helper.succeed();
     }
 
-    private static void report(GameTestHelper helper, Bot bot, String what) {
+    private static void tap(GameTestHelper helper, Bot bot, BathGaugeBlockEntity gauge, String what) {
         bot.hold(ItemStack.EMPTY);
-        bot.click(helper, GAUGE, Direction.SOUTH);
-        expect(helper, bot.chat.size() >= 2, what + " should be reported, got " + bot.chat);
+        expect(helper, bot.click(helper, GAUGE, Direction.SOUTH).consumesAction() && bot.chat.isEmpty(), "a tap says nothing in the chat: " + bot.chat);
+        List<String> clues = bot.read(gauge.clues(bot.player));
+        expect(helper, !clues.isEmpty() && clues.size() <= 10 && clues.stream().noneMatch(String::isBlank), what + ": " + clues);
+        bot.chat.addAll(clues);
         checkText(helper, bot);
     }
 
@@ -448,7 +452,9 @@ public class InteractionTests {
         expect(helper, bot.held().getCount() == 1, "a second flower is not wasted");
         bot.hold(ItemStack.EMPTY);
         bot.click(helper, thermometer, Direction.WEST);
-        expect(helper, !bot.chat.isEmpty(), "the thermometer reports");
+        expect(helper, bot.chat.isEmpty(), "the thermometer keeps the chat clean: " + bot.chat);
+        bot.chat.addAll(bot.read(PlungeClues.of(plunge)));
+        expect(helper, !bot.chat.isEmpty(), "but has something to say");
         checkText(helper, bot);
 
         BlockPos stovePos = new BlockPos(7, 2, 5);

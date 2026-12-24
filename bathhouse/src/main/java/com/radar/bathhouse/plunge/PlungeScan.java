@@ -22,6 +22,8 @@ public final class PlungeScan {
     private final boolean valid;
     @Nullable
     private final Component problem;
+    @Nullable
+    private final BlockPos gap;
     private final LongSet interior;
     private final int water;
     private final int sawdust;
@@ -39,10 +41,11 @@ public final class PlungeScan {
      * @param surface number of water or shavings blocks open to the air above
      * @param faces   number of wall faces by {@link PlungeMaterial} ordinal
      */
-    PlungeScan(boolean valid, @Nullable Component problem, LongSet interior, int water, int sawdust, int benches, int surface,
+    PlungeScan(boolean valid, @Nullable Component problem, @Nullable BlockPos gap, LongSet interior, int water, int sawdust, int benches, int surface,
                int[] faces, Map<BlockPos, Integer> stoves, Set<BlockPos> chillers, @Nullable AABB bounds) {
         this.valid = valid;
         this.problem = problem;
+        this.gap = gap;
         this.interior = interior;
         this.water = water;
         this.sawdust = sawdust;
@@ -71,8 +74,9 @@ public final class PlungeScan {
         this.lossToGround = toGround;
     }
 
-    static PlungeScan invalid(Component problem) {
-        return new PlungeScan(false, problem, LongSet.of(), 0, 0, 0, 0, new int[PlungeMaterial.values().length], Map.of(), Set.of(), null);
+    /** @param gap the block that breaks the wall, if that is what is wrong */
+    static PlungeScan invalid(Component problem, @Nullable BlockPos gap) {
+        return new PlungeScan(false, problem, gap, LongSet.of(), 0, 0, 0, 0, new int[PlungeMaterial.values().length], Map.of(), Set.of(), null);
     }
 
     public boolean valid() {
@@ -82,6 +86,12 @@ public final class PlungeScan {
     @Nullable
     public Component problem() {
         return problem;
+    }
+
+    /** The block that breaks the wall, or null. */
+    @Nullable
+    public BlockPos gap() {
+        return gap;
     }
 
     public boolean contains(BlockPos pos) {

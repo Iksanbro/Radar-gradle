@@ -1,5 +1,6 @@
 package com.radar.bathhouse.event;
 
+import com.radar.bathhouse.network.CluesPayload;
 import com.radar.bathhouse.network.ReadingPayload;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModBlocks;
@@ -18,6 +19,7 @@ public final class ModEvents {
     public static void register(IEventBus modBus) {
         modBus.addListener(ModEvents::registerCapabilities);
         modBus.addListener(ReadingPayload::register);
+        modBus.addListener(CluesPayload::register);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

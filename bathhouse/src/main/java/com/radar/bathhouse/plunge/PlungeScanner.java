@@ -42,7 +42,7 @@ public final class PlungeScanner {
                 first = scan;
             }
         }
-        return first != null ? first : PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"));
+        return first != null ? first : PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"), null);
     }
 
     private static Direction[] order(Direction facing) {
@@ -85,14 +85,14 @@ public final class PlungeScanner {
                 if (chunk == null || chunk.getPos().x != next.getX() >> 4 || chunk.getPos().z != next.getZ() >> 4) {
                     chunk = level.getChunkSource().getChunkNow(next.getX() >> 4, next.getZ() >> 4);
                     if (chunk == null) {
-                        return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"));
+                        return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.no_basin"), null);
                     }
                 }
                 BlockState state = chunk.getBlockState(next);
                 Block block = state.getBlock();
                 if (isInterior(state)) {
                     if (size >= maxVolume) {
-                        return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.too_big", maxVolume));
+                        return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.too_big", maxVolume), null);
                     }
                     interior.add(key);
                     if (size == cells.length) {
@@ -115,7 +115,7 @@ public final class PlungeScanner {
                     chillers.add(next.immutable());
                 } else {
                     return PlungeScan.invalid(Component.translatable("bathhouse.plunge.problem.gap",
-                            next.getX(), next.getY(), next.getZ(), block.getName()));
+                            next.getX(), next.getY(), next.getZ(), block.getName()), next.immutable());
                 }
             }
         }
@@ -142,6 +142,6 @@ public final class PlungeScanner {
             }
         }
         AABB bounds = new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
-        return new PlungeScan(true, null, interior, water, sawdust, benches, surface, faces, stoves, chillers, bounds);
+        return new PlungeScan(true, null, null, interior, water, sawdust, benches, surface, faces, stoves, chillers, bounds);
     }
 }

@@ -1,0 +1,46 @@
+{
+  "block.bath_gauge.tap": {
+    "subtitle": "subtitles.bathhouse.gauge_tap",
+    "sounds": [
+      {
+        "name": "minecraft:block.glass.hit",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.9
+      }
+    ]
+  },
+  "block.bath_gauge.ready": {
+    "subtitle": "subtitles.bathhouse.gauge_ready",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bell",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "block.bath_gauge.alarm": {
+    "subtitle": "subtitles.bathhouse.gauge_alarm",
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 1.9
+      }
+    ]
+  },
+  "block.bath_board.write": {
+    "subtitle": "subtitles.bathhouse.board_write",
+    "sounds": [
+      {
+        "name": "minecraft:ui.cartography_table.take_result",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.35
+      }
+    ]
+  }
+}

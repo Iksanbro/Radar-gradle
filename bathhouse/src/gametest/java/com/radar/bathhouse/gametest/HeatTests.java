@@ -167,7 +167,7 @@ public class HeatTests {
 
     /**
      * One stove with the heater made for the bath, any firebox, rooms from a closet to 5x5: it warms the room within
-     * ten minutes and holds it in range for an hour with the fire never going out. The forecast in the gauge's report
+     * ten minutes and holds it in range for an hour with the fire never going out. The forecast of the gauge
      * tells the truth.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200)
@@ -213,11 +213,9 @@ public class HeatTests {
             expect(helper, alone < type.minTemperature() && cold.reached < 0 && Math.abs(cold.last - alone) < 1.5,
                     type + ": one stove, forecast " + alone + ", came to " + cold.last);
 
-            Bot bot = Bot.join(helper, CORNER.offset(5, 0, 5));
-            gauge.sendReport(bot.player);
-            bot.tick();
-            expect(helper, bot.heard("Not enough heat"), type + ": the report asks for another stove, heard " + bot.chat);
-            bot.leave();
+            gauge.setClimate(20.0, 40.0, 0.0);
+            List<String> clues = gauge.clues(null).stream().map(clue -> clue.text().getString()).toList();
+            expect(helper, clues.stream().anyMatch(clue -> clue.contains("add a stove")), type + ": the gauge asks for another stove: " + clues);
 
             while (gauge.settles() < type.minTemperature() + 3 && stoves.size() < 6) {
                 stoves.add(stove(helper, hall, stoves.size() * 2, ModBlocks.CAST_IRON_FIREBOX.get(), heater(type)));

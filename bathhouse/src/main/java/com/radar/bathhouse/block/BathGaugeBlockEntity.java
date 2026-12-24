@@ -15,27 +15,25 @@ import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.Rooms;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
-import com.radar.bathhouse.climate.WallMaterial;
+import com.radar.bathhouse.clue.BathClues;
+import com.radar.bathhouse.clue.Clue;
+import com.radar.bathhouse.network.CluesPayload;
 import com.radar.bathhouse.registry.ModBlockEntities;
-import com.radar.bathhouse.session.BathRewards;
+import com.radar.bathhouse.registry.ModSounds;
 import com.radar.bathhouse.session.BathSessionTracker;
-import com.radar.bathhouse.stove.ChamberType;
-import com.radar.bathhouse.stove.StoneQuality;
-import com.radar.bathhouse.stove.StoveBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.ChatFormatting;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -69,6 +67,15 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private static final double SAVED_TOLERANCE = 1.0;
     /** Share of the way to its new place that a needle goes in one tick. */
     private static final float NEEDLE_SPEED = 0.12F;
+    /** How far a needle jumps when somebody taps the glass, degrees or percent, and for how long. */
+    private static final float SHAKE = 7.0F;
+    private static final int SHAKE_TICKS = 24;
+    private static final int TAPPED = 1;
+    /** One player need not be told the same several times a second. */
+    private static final int TAP_COOLDOWN = 8;
+    private static final long NEVER = Long.MIN_VALUE / 2;
+    /** The bath does not ring again within this time: its climate may hover at the edge. */
+    private static final int BELL_COOLDOWN = 20 * 60;
 
     private final int phase;
     private final Ambient ambient = new Ambient();
@@ -91,6 +98,10 @@ public class BathGaugeBlockEntity extends BlockEntity {
     private GaugeReading reading = GaugeReading.NONE;
     private final float[] needles = new float[2];
     private final float[] oldNeedles = new float[2];
+    private long tappedAt = NEVER;
+    @Nullable
+    private UUID tappedBy;
+    private long rangAt = NEVER;
 
     public BathGaugeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BATH_GAUGE.get(), pos, state);
@@ -298,13 +309,27 @@ public class BathGaugeBlockEntity extends BlockEntity {
         if (bounds == null) {
             return;
         }
+        boolean guests = false;
         List<ServerPlayer> players = level.players();
         for (int i = 0; i < players.size(); i++) {
             ServerPlayer player = players.get(i);
             if (player.getX() >= bounds.minX && player.getX() < bounds.maxX && player.getZ() >= bounds.minZ && player.getZ() < bounds.maxZ
                     && player.isAlive() && !player.isSpectator() && isInside(player)) {
                 BathSessionTracker.visit(player, this);
+                guests = true;
             }
+        }
+        if (guests && monoxide >= GaugeReading.FUMES && seconds % 2 == 0 && BathConfig.GAUGE_SOUNDS.get()) {
+            level.playSound(null, worldPosition, ModSounds.GAUGE_ALARM.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
+        }
+    }
+
+    /** The bath has just become ready. */
+    private void ring(Level level) {
+        long now = level.getGameTime();
+        if (now - rangAt >= BELL_COOLDOWN && mainGauge() == this && BathConfig.GAUGE_SOUNDS.get()) {
+            rangAt = now;
+            level.playSound(null, worldPosition, ModSounds.GAUGE_READY.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
         }
     }
 
@@ -322,6 +347,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
             boolean ready = assessment.ready();
             if (state.getValue(BathGaugeBlock.ACTIVE) != ready) {
                 level.setBlock(worldPosition, state.setValue(BathGaugeBlock.ACTIVE, ready), Block.UPDATE_ALL);
+                if (ready) {
+                    ring(level);
+                }
             }
         }
         int signal = comparatorSignal();
@@ -365,17 +393,20 @@ public class BathGaugeBlockEntity extends BlockEntity {
         gauge.needles[1] += (gauge.reading.humidity() - gauge.needles[1]) * NEEDLE_SPEED;
     }
 
-    /** Where a needle stands: 0 is the temperature, 1 the humidity. */
+    /** Where a needle stands: 0 is the temperature, 1 the humidity. After a tap on the glass it shakes for a moment. */
     public float needle(int which, float partialTick) {
-        return Mth.lerp(partialTick, oldNeedles[which], needles[which]);
+        float place = Mth.lerp(partialTick, oldNeedles[which], needles[which]);
+        float age = level == null ? SHAKE_TICKS : level.getGameTime() - tappedAt + partialTick;
+        if (age < 0.0F || age >= SHAKE_TICKS) {
+            return place;
+        }
+        float calm = 1.0F - age / SHAKE_TICKS;
+        return place + Mth.sin(age * 1.7F + which * 2.0F) * SHAKE * calm * calm;
     }
 
     public int comparatorSignal() {
         return Double.isNaN(temperature) ? 0 : Mth.clamp((int) Math.round(temperature / 8.0), 0, 15);
     }
-
-    // ----------------------------------------------------------------------------------------------------------
-    // Report
 
     /** The temperature the closed room comes to with all its stoves and appliances at full power, °C. */
     public double settles() {
@@ -403,161 +434,44 @@ public class BathGaugeBlockEntity extends BlockEntity {
         return low;
     }
 
-    public void sendReport(ServerPlayer player) {
-        if (scan == null || seconds == 0) {
-            rescan();
-            simulate(0.0);
-            reassess();
-        }
-        player.sendSystemMessage(Component.translatable("bathhouse.report.header").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+    // ----------------------------------------------------------------------------------------------------------
+    // Tapping the glass
 
-        if (scan == null) {
-            player.sendSystemMessage(Component.translatable("bathhouse.report.no_room", BathConfig.MAX_ROOM_VOLUME.get())
-                    .withStyle(ChatFormatting.RED));
+    /** The needles shake, and whoever tapped sees around them what the gauge knows about the bath: everything in its own place. */
+    public void tap(ServerPlayer player) {
+        if (level == null) {
             return;
         }
-
-        MutableComponent room = Component.translatable("bathhouse.report.room", scan.volume()).withStyle(ChatFormatting.GRAY);
-        for (WallMaterial material : WallMaterial.values()) {
-            if (scan.faces(material) > 0) {
-                room.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-                room.append(Component.translatable("bathhouse.report.material", Component.translatable(material.translationKey()),
-                        BathClassifier.fmt(scan.fraction(material) * 100.0)).withStyle(ChatFormatting.GRAY));
-            }
+        long now = level.getGameTime();
+        if (now - tappedAt < TAP_COOLDOWN && player.getUUID().equals(tappedBy)) {
+            return;
         }
-        if (!scan.draftFlues().isEmpty()) {
-            room.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-            room.append(Component.translatable("bathhouse.report.flues", scan.draftFlues().size()).withStyle(ChatFormatting.GRAY));
-        }
-        if (!scan.openVents().isEmpty() || !scan.closedVents().isEmpty()) {
-            room.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-            room.append(Component.translatable("bathhouse.report.vents", scan.openVents().size(),
-                    scan.openVents().size() + scan.closedVents().size()).withStyle(ChatFormatting.GRAY));
-        }
-        player.sendSystemMessage(room);
-
-        player.sendSystemMessage(Component.translatable("bathhouse.report.climate",
-                        BathClassifier.fmt(temperature()), BathClassifier.fmt(humidity()), BathClassifier.fmt(smoke),
-                        BathClassifier.fmt(level == null ? 0 : ambient.temperature(level, worldPosition)))
-                .withStyle(ChatFormatting.WHITE));
-        if (monoxide >= 1.0) {
-            player.sendSystemMessage(Component.translatable(monoxide >= GaugeReading.FUMES ? "bathhouse.report.fumes_danger" : "bathhouse.report.fumes",
-                    BathClassifier.fmt(monoxide)).withStyle(monoxide >= GaugeReading.FUMES ? ChatFormatting.RED : ChatFormatting.GRAY));
-        }
-
-        if (sources.isEmpty()) {
-            player.sendSystemMessage(Component.translatable("bathhouse.report.no_appliances").withStyle(ChatFormatting.YELLOW));
-        }
-        for (BlockPos pos : sourcePositions()) {
-            HeatSource source = source(pos);
-            if (source != null) {
-                player.sendSystemMessage(Component.literal(" • ").withStyle(ChatFormatting.DARK_GRAY).append(describe(source, scan)));
-            }
-        }
-
-        BathType aim = assessment.type() != null ? assessment.type() : assessment.closest();
-        if (!sources.isEmpty() && aim != null) {
-            double settles = settles();
-            if (settles < aim.minTemperature()) {
-                boolean choked = sources.stream().anyMatch(info -> info.woodFired() && !info.ashPit());
-                player.sendSystemMessage(Component.translatable(choked ? "bathhouse.report.weak_draft" : "bathhouse.report.weak_stove",
-                        BathClassifier.fmt(settles), aim.minTemperature()).withStyle(ChatFormatting.YELLOW));
-            } else if (temperature() < aim.minTemperature()) {
-                player.sendSystemMessage(Component.translatable("bathhouse.report.settles", BathClassifier.fmt(settles))
-                        .withStyle(ChatFormatting.GRAY));
-            }
-        }
-
-        player.sendSystemMessage(Component.translatable("bathhouse.report.variant",
-                        Component.translatable(variant.translationKey()).withStyle(variant.color()),
-                        Component.translatable(variant.translationKey() + ".hint"))
-                .withStyle(ChatFormatting.GRAY));
-
-        BathType type = assessment.type();
-        if (type != null) {
-            player.sendSystemMessage(Component.translatable("bathhouse.report.ready",
-                            Component.translatable(type.translationKey()).withStyle(type.color()),
-                            Component.translatable(variant.translationKey()).withStyle(variant.color()))
-                    .withStyle(ChatFormatting.GREEN));
-            List<BathQuality.Criterion> criteria = bathCriteria(type);
-            player.sendSystemMessage(Component.translatable("bathhouse.report.bath_quality").withStyle(ChatFormatting.GRAY)
-                    .append(BathQuality.line(criteria, variant)));
-            player.sendSystemMessage(Component.translatable("bathhouse.report.session_hint." + type.id(),
-                    Math.round(type.idealMinTemperature()), Math.round(type.idealMaxTemperature()),
-                    Math.round(type.idealMinHumidity()), Math.round(type.idealMaxHumidity())).withStyle(ChatFormatting.DARK_GRAY));
-            BathSessionTracker.Session session = BathSessionTracker.active(player);
-            if (session != null && session.type() == type) {
-                player.sendSystemMessage(Component.translatable("bathhouse.report.session").withStyle(ChatFormatting.GRAY)
-                        .append(BathQuality.line(session.criteria(), SmokeVariant.WHITE)));
-            }
-            player.sendSystemMessage(Component.translatable("bathhouse.report.stay", BathConfig.SESSION_SECONDS.get(),
-                    BathRewards.describeParts(type, variant)).withStyle(ChatFormatting.DARK_GREEN));
-        } else {
-            BathType closest = assessment.closest();
-            player.sendSystemMessage(closest == null
-                    ? Component.translatable("bathhouse.report.not_ready").withStyle(ChatFormatting.YELLOW)
-                    : Component.translatable("bathhouse.report.closest",
-                    Component.translatable(closest.translationKey()).withStyle(closest.color())).withStyle(ChatFormatting.YELLOW));
-            for (Component problem : assessment.problems()) {
-                player.sendSystemMessage(Component.literal("   ✘ ").withStyle(ChatFormatting.RED).append(problem.copy().withStyle(ChatFormatting.GRAY)));
-            }
-            if (closest != null && BathConfig.FAILED_STEAM_DEBUFFS.get() && BathSessionTracker.isFailedAttempt(assessment, this)) {
-                int parts = BathRewards.penaltyParts(assessment.problemCount());
-                player.sendSystemMessage(Component.translatable("bathhouse.report.fail_warning",
-                        BathConfig.FAILED_STEAM_SECONDS.get(), Component.translatable(closest.translationKey()), parts)
-                        .withStyle(ChatFormatting.RED));
-            }
-        }
+        tappedAt = now;
+        tappedBy = player.getUUID();
+        level.blockEvent(worldPosition, getBlockState().getBlock(), TAPPED, 0);
+        level.playSound(null, worldPosition, ModSounds.GAUGE_TAP.get(), SoundSource.BLOCKS, 0.8F, 0.95F + level.random.nextFloat() * 0.1F);
+        new CluesPayload(worldPosition, clues(player)).sendTo(player);
     }
 
-    private static Component describe(HeatSource source, @Nullable RoomScan room) {
-        SourceInfo info = source.info(room);
-        if (info.kind() != SourceInfo.Kind.STOVE || info.firebox() == null) {
-            String key = info.kind() == SourceInfo.Kind.STEAM_GENERATOR ? "block.bathhouse.steam_generator" : "block.bathhouse.warm_lounger";
-            MutableComponent line = Component.translatable(key).withStyle(ChatFormatting.GOLD);
-            if (info.running()) {
-                line.append(Component.literal(" — ").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(Component.translatable("bathhouse.report.running").withStyle(ChatFormatting.GREEN));
-            }
-            return line;
+    /** What there is to say about the bath as it is at this moment. */
+    public List<Clue> clues(@Nullable ServerPlayer guest) {
+        rescan();
+        if (seconds == 0) {
+            simulate(0.0);
         }
-        MutableComponent line = Component.translatable(info.firebox().translationKey()).withStyle(ChatFormatting.GOLD);
-        if (info.chamber() != ChamberType.NONE) {
-            line.append(Component.literal(" + ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.translatable(info.chamber().translationKey()).withStyle(ChatFormatting.GOLD));
-        }
-        line.append(Component.literal(" — ").withStyle(ChatFormatting.DARK_GRAY));
-        MutableComponent parts = Component.empty();
-        if (info.woodFired()) {
-            parts.append(mark(info.ashPit(), "bathhouse.report.part.ash_pit")).append(" ");
-            parts.append(mark(info.chimney(), "bathhouse.report.part.chimney")).append(" ");
-        }
-        if (info.chamber().hasStones()) {
-            parts.append(Component.translatable("bathhouse.stove.stones", info.stones(), info.stoneCapacity(),
-                    Component.translatable(StoneQuality.translationKey(info.stoneQuality()))).withStyle(ChatFormatting.GRAY)).append(" ");
-        }
-        if (info.cladding() > 0) {
-            parts.append(Component.translatable("bathhouse.stove.cladding", info.cladding()).withStyle(ChatFormatting.GRAY)).append(" ");
-        }
-        if (source instanceof StoveBlockEntity stove) {
-            double core = stove.coreTemperature();
-            parts.append(Component.translatable("bathhouse.appliance.core", Double.isNaN(core) ? "?" : BathClassifier.fmt(core))
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        if (info.running()) {
-            parts.append(Component.literal(", ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.translatable("bathhouse.report.running").withStyle(ChatFormatting.GREEN));
-        }
-        if (info.smoky()) {
-            parts.append(Component.literal(", ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.translatable("bathhouse.report.smoky").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        return line.append(parts);
+        reassess();
+        return BathClues.of(this, guest);
     }
 
-    private static Component mark(boolean ok, String key) {
-        return Component.literal(ok ? "✔" : "✘").withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED)
-                .append(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+    @Override
+    public boolean triggerEvent(int id, int parameter) {
+        if (id != TAPPED) {
+            return super.triggerEvent(id, parameter);
+        }
+        if (level != null && level.isClientSide) {
+            tappedAt = level.getGameTime();
+        }
+        return true;
     }
 
     /** The bath criteria of the steam level for the given type in this room right now. */

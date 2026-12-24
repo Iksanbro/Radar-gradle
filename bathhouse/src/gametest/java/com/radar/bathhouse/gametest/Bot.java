@@ -1,6 +1,7 @@
 package com.radar.bathhouse.gametest;
 
 import com.mojang.authlib.GameProfile;
+import com.radar.bathhouse.clue.Clue;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
@@ -124,6 +125,14 @@ final class Bot {
             mod |= fromMod(sibling);
         }
         return mod;
+    }
+
+    /** Reads what the mod shows in the world. */
+    List<String> read(List<Clue> clues) {
+        return clues.stream().map(clue -> {
+            fromMod(clue.text());
+            return clue.text().getString();
+        }).toList();
     }
 
     boolean heard(String part) {

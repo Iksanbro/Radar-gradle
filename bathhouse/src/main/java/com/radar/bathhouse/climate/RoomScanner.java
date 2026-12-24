@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Flood-fills the air of a room starting at the gauge. Anything with a collision shape is a wall,
@@ -191,10 +192,25 @@ public final class RoomScanner {
         }
     }
 
-    private static boolean isOpenDoor(BlockState state) {
+    /** Doors, trapdoors and gates that let the air through. */
+    public static boolean isOpenDoor(BlockState state) {
         Block block = state.getBlock();
         return block instanceof DoorBlock && state.getValue(DoorBlock.OPEN) || block instanceof TrapDoorBlock && state.getValue(TrapDoorBlock.OPEN)
                 || block instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN);
+    }
+
+    /** What a block that borders a room counts as in its walls; null for what is no part of them: stoves, flues, windows, furniture. */
+    @Nullable
+    public static WallMaterial wall(Level level, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        if (isPassable(level, pos, state) || Flue.isFlue(state) || block instanceof SmokeVentBlock || block instanceof ApplianceBlock
+                || block instanceof WaterVesselBlock) {
+            return null;
+        }
+        if ((block instanceof FireboxBlock || block instanceof StovePartBlock) && StoveStructure.findCore(level, pos) != null) {
+            return null;
+        }
+        return WallMaterial.of(state);
     }
 
     /** Whether air (and heat) passes through this block. */

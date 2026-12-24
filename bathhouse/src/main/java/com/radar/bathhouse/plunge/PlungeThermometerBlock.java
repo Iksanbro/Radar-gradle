@@ -176,7 +176,7 @@ public class PlungeThermometerBlock extends BaseEntityBlock implements TakesItem
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof PlungeControllerBlockEntity plunge) {
-            plunge.sendReport(serverPlayer);
+            plunge.tap(serverPlayer);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

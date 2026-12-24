@@ -323,6 +323,9 @@ public class StressTests {
         int[] basaltIn = {0};
         everyTick(helper, tick -> {
             bot.tick();
+            if (tick % 40 == 0) { // hundreds of dropped things on a heap are what takes the time, not the mod
+                helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(4.0)).forEach(ItemEntity::discard);
+            }
             for (int i = 0; i < 12; i++) {
                 BlockPos pos = new BlockPos(1 + random.nextInt(6), 2 + random.nextInt(4), 1 + random.nextInt(6));
                 BlockState now = helper.getBlockState(pos);

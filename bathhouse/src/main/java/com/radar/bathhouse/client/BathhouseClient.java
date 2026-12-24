@@ -5,6 +5,7 @@ import com.radar.bathhouse.client.ponder.BathPonders;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.HandThermometerItem;
 import com.radar.bathhouse.item.LadleItem;
+import com.radar.bathhouse.network.CluesPayload;
 import com.radar.bathhouse.network.ReadingPayload;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModBlocks;
@@ -39,7 +40,9 @@ public final class BathhouseClient {
         NeoForge.EVENT_BUS.addListener(RoomAir::fog);
         NeoForge.EVENT_BUS.addListener(RoomAir::fogColor);
         NeoForge.EVENT_BUS.addListener(ReadingLabels::render);
+        NeoForge.EVENT_BUS.addListener(ClueLabels::render);
         ReadingPayload.receiveWith(ReadingLabels::show);
+        CluesPayload.receiveWith(ClueLabels::show);
     }
 
     private static void particles(RegisterParticleProvidersEvent event) {

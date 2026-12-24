@@ -2,10 +2,12 @@ package com.radar.bathhouse.plunge;
 
 import com.radar.bathhouse.BathConfig;
 import com.radar.bathhouse.climate.Ambient;
-import com.radar.bathhouse.climate.BathClassifier;
 import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.clue.PlungeClues;
+import com.radar.bathhouse.network.CluesPayload;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModParticles;
+import com.radar.bathhouse.registry.ModSounds;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
@@ -17,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -318,35 +321,14 @@ public class PlungeControllerBlockEntity extends BlockEntity {
         return line;
     }
 
-    public void sendReport(ServerPlayer player) {
-        if (scan == null) {
-            rescan();
-        }
-        player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.header").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        if (scan == null || !scan.valid()) {
-            player.sendSystemMessage(Component.literal("✘ ").withStyle(ChatFormatting.RED)
-                    .append(problem == null ? Component.literal("?") : problem.copy().withStyle(ChatFormatting.GRAY)));
+    /** Whoever taps the thermometer sees around them how it stands with the plunge. */
+    public void tap(ServerPlayer player) {
+        if (level == null) {
             return;
         }
-        player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.basin", scan.volume(), scan.water(), scan.sawdust(),
-                        scan.benches(), scan.stoves().size(), scan.chillers().size(),
-                        BathClassifier.fmt(scan.insulatedFraction() * 100.0))
-                .withStyle(ChatFormatting.GRAY));
-        if (kind == null) {
-            player.sendSystemMessage(Component.literal("✘ ").withStyle(ChatFormatting.RED)
-                    .append(problem == null ? Component.literal("?") : problem.copy().withStyle(ChatFormatting.GRAY)));
-            return;
-        }
-        player.sendSystemMessage(statusLine());
-        double settles = settles();
-        if (kind.heated() && settles < kind.minTemperature()) {
-            player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.weak_stove", BathClassifier.fmt(settles)).withStyle(ChatFormatting.YELLOW));
-        } else if (!kind.heated() && settles > kind.maxTemperature()) {
-            player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.too_warm", BathClassifier.fmt(settles)).withStyle(ChatFormatting.YELLOW));
-        }
-        player.sendSystemMessage(Component.translatable("bathhouse.plunge.report.rules." + kind.id(),
-                kind.idealMin(), kind.idealMax(), BathConfig.COLD_DIP_MIN_SECONDS.get(), BathConfig.COLD_DIP_MAX_SECONDS.get(),
-                BathConfig.HOT_SOAK_SECONDS.get()).withStyle(ChatFormatting.DARK_GREEN));
+        rescan();
+        level.playSound(null, worldPosition, ModSounds.GAUGE_TAP.get(), SoundSource.BLOCKS, 0.8F, 1.1F + level.random.nextFloat() * 0.1F);
+        new CluesPayload(worldPosition, PlungeClues.of(this)).sendTo(player);
     }
 
     // ------------------------------------------------------------------------------------------- accessors
