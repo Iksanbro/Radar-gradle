@@ -21,6 +21,7 @@ import net.createmod.ponder.api.scene.SceneBuilder;
 import net.createmod.ponder.api.scene.SceneBuildingUtil;
 import net.createmod.ponder.api.scene.Selection;
 import net.createmod.ponder.foundation.element.PonderElementBase;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -28,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Blocks;
@@ -48,6 +50,9 @@ final class Script {
     private static final int PAUSE = 10;
     /** A section fades in for so long. */
     private static final int FADE = 15;
+    /** The scenes are made for an interface of this height, that of 1080p on "auto". Where it is lower, they shrink along. */
+    private static final float HEIGHT = 270.0F;
+    private static final float LEAST_SIZE = 0.6F;
 
     final SceneBuilder scene;
     final SceneBuildingUtil util;
@@ -55,6 +60,7 @@ final class Script {
     private final Map<String, Air> air = new LinkedHashMap<>();
     private int left;
     private boolean aside;
+    private float scale = 1.0F;
 
     private record Air(Vec3 at, ParticleEmitter emitter, float perTick) {
     }
@@ -72,12 +78,15 @@ final class Script {
     }
 
     /**
-     * The ground comes up; the scene begins. On a common screen there is room for about 9 blocks of height and depth.
+     * The ground comes up; the scene begins. There is room for about 9 blocks of height and depth.
      *
      * @param up how much higher than usual the scene is on the screen, blocks
      */
     Script begin(float scale, float up) {
-        scene.scaleSceneView(scale);
+        Minecraft game = Minecraft.getInstance(); // null where only the texts of the scenes are gathered
+        float fit = game == null ? 1.0F : Mth.clamp(game.getWindow().getGuiScaledHeight() / HEIGHT, LEAST_SIZE, 1.0F);
+        this.scale = scale * fit;
+        scene.scaleSceneView(this.scale);
         scene.setSceneOffsetY(up);
         scene.showBasePlate();
         return idle(PAUSE);
@@ -227,7 +236,7 @@ final class Script {
 
     /** Shows a board a second time, large enough to read. */
     Script closeUp(BlockPos board) {
-        scene.addInstruction(stage -> stage.addElement(new CloseUp(board)));
+        scene.addInstruction(stage -> stage.addElement(new CloseUp(board, scale)));
         return this;
     }
 

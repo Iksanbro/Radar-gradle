@@ -17,21 +17,31 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** The board of a scene once more, from the front and large enough to read, in the free space to the left of the scene. */
+/**
+ * The board of a scene once more, from the front and large enough to read, in the free space to the left of the scene. Where the
+ * window is small, it stands in front of the bare end of the wall there.
+ */
 final class CloseUp extends AnimatedOverlayElementBase {
     private static final float FADE_PER_TICK = 0.125F;
-    /** Left of it are Ponder's own buttons. */
-    private static final int LEFT = 44;
-    /** What the scene itself needs to the left of the middle, and the most that a board gets. */
-    private static final int SCENE = 82;
+    private static final int MARGIN = 14;
+    /** How far a scene of scale 1 reaches to the left of the middle, and how much of that is nothing but wall. */
+    private static final float SCENE = 107.0F;
+    private static final float BARE_WALL = 38.0F;
+    private static final int NARROWEST = 60;
     private static final int WIDEST = 170;
-    /** Its middle, as a share of the height of the screen. */
+    /** Its middle, as a share of the height of the screen, but always below Ponder's own button there. */
     private static final float HEIGHT = 0.42F;
+    private static final int BUTTON = 108;
+    /** In front of everything in the scene. */
+    private static final float DEPTH = 500.0F;
 
     private final BlockPos pos;
+    private final float scale;
 
-    CloseUp(BlockPos pos) {
+    /** @param scale that of the scene */
+    CloseUp(BlockPos pos, float scale) {
         this.pos = pos;
+        this.scale = scale;
     }
 
     @Override
@@ -44,15 +54,18 @@ final class CloseUp extends AnimatedOverlayElementBase {
         if (fade <= 0.0F || !(scene.getWorld().getBlockEntity(pos) instanceof BathBoardBlockEntity board)) {
             return;
         }
-        float space = screen.width / 2.0F - SCENE - LEFT;
+        float free = screen.width / 2.0F - SCENE * scale - MARGIN;
+        float width = Mth.clamp(free + BARE_WALL * scale, NARROWEST, WIDEST);
+        float x = MARGIN + Math.max(free, width) / 2.0F;
+        float y = Math.max(screen.height * HEIGHT, BUTTON + width / 4.0F);
         float grown = 1.0F - (1.0F - fade) * (1.0F - fade);
-        float block = Mth.clamp(space, 60.0F, WIDEST) / 2.0F * grown;
+        float block = width / 2.0F * grown;
         Direction facing = board.getBlockState().getValue(BathBoardBlock.FACING);
         Direction right = facing.getCounterClockWise();
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(LEFT + Math.max(space, 60.0F) / 2.0F, screen.height * HEIGHT, 0.0F);
+        pose.translate(x, y, DEPTH);
         pose.scale(block, -block, block);
         pose.mulPose(Axis.YP.rotationDegrees(facing.toYRot()));
         // The middle of both halves comes to where the pose is now.

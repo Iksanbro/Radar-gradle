@@ -178,7 +178,7 @@ final class RoomScenes {
     }
 
     static void gray(SceneBuilder builder, SceneBuildingUtil util) {
-        Script s = new Script(builder, util, "gray", "Heated Gray", 1, 5).begin(0.9F, -0.8F);
+        Script s = new Script(builder, util, "gray", "Heated Gray", 1, 5).begin(0.83F, -1.0F);
         BlockPos ashPit = s.at(4, 1, 4);
         BlockPos firebox = s.at(4, 2, 4);
         BlockPos heater = s.at(4, 3, 4);
@@ -216,7 +216,7 @@ final class RoomScenes {
     }
 
     static void black(SceneBuilder builder, SceneBuildingUtil util) {
-        Script s = new Script(builder, util, "black", "Heated Black", 1, 5).begin(1.0F, -0.5F);
+        Script s = new Script(builder, util, "black", "Heated Black", 1, 5).begin(0.9F, -0.7F);
         BlockPos firebox = s.at(4, 2, 4);
         BlockPos heater = s.at(4, 3, 4);
         BlockPos gauge = s.at(2, 2, 4);
@@ -258,7 +258,7 @@ final class RoomScenes {
     }
 
     static void board(SceneBuilder builder, SceneBuildingUtil util) {
-        Script s = new Script(builder, util, "board", "The Bath Board", 1, 5).begin(1.05F, -0.3F);
+        Script s = new Script(builder, util, "board", "The Bath Board", 1, 5).begin(0.9F, -0.7F);
         BlockPos left = s.at(3, 2, 4);
         BlockPos right = s.at(2, 2, 4);
         BlockPos gauge = s.at(4, 2, 2);
