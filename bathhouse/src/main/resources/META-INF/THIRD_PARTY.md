@@ -5,7 +5,7 @@ Both are under the MIT licence.
 
 ## Ponder 1.0.69
 
-By simibubi, Pepper and zelophed. https://github.com/Creators-of-Create/Ponder
+Copyright (c) 2022 The Create Team. By simibubi, Pepper and zelophed. https://github.com/Creators-of-Create/Ponder
 
 ## Flywheel 1.0.6
 

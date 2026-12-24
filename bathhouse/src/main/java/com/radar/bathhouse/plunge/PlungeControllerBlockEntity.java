@@ -88,7 +88,7 @@ public class PlungeControllerBlockEntity extends BlockEntity {
                 && scan != null && scan.bounds() != null) {
             AABB box = scan.bounds();
             serverLevel.sendParticles(ModParticles.WISP.get(), box.getCenter().x, box.maxY, box.getCenter().z,
-                    3, box.getXsize() * 0.25, 0.05, box.getZsize() * 0.25, 0.004);
+                    Math.min(12, 2 + (int) (box.getXsize() * box.getZsize())), box.getXsize() * 0.25, 0.05, box.getZsize() * 0.25, 0.004);
         }
         if (!(Math.abs(temperature - savedTemperature) < SAVED_TOLERANCE)) {
             savedTemperature = temperature;
