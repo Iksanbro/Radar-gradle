@@ -309,6 +309,35 @@ public class ClimateTests {
         helper.succeed();
     }
 
+    /** How long it takes to go from one bath to the other in a small room, as the README has it: down in less than a minute, up in one to three. */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void movingTheMarkTakesMinutes(GameTestHelper helper) {
+        ServerPlayer guest = player(helper, new BlockPos(0, 9, 0), 0.0);
+        Hall hall = new Hall(3, 3, 3);
+        for (Block firebox : new Block[]{ModBlocks.STEEL_FIREBOX.get(), ModBlocks.CAST_IRON_FIREBOX.get(), ModBlocks.BRICK_FIREBOX.get(), ModBlocks.HEATING_ELEMENT.get()}) {
+            HeatTests.hall(helper, hall, Blocks.SPRUCE_PLANKS);
+            StoveBlockEntity stove = HeatTests.stove(helper, hall, 0, firebox, ModBlocks.CLOSED_HEATER.get());
+            BathGaugeBlockEntity gauge = HeatTests.gauge(helper, hall);
+            gauge.setHeatMark(95);
+            for (int s = 0; s < 15 * MINUTE; s++) {
+                second(gauge, List.of(stove));
+            }
+            gauge.setClimate(gauge.temperature(), 10, 0);
+            gauge.setHeatMark(70);
+            Steaming down = steam(helper, gauge, List.of(stove), BathType.STEAM, guest, 10 * MINUTE);
+            expect(helper, down.seconds >= 0 && down.seconds < MINUTE, name(firebox) + ", from 95 to 70: " + down + ", " + climate(gauge));
+            for (int s = 0; s < 5 * MINUTE; s++) {
+                second(gauge, List.of(stove));
+            }
+            gauge.setClimate(gauge.temperature(), 55, 0);
+            gauge.setHeatMark(95);
+            Steaming up = steam(helper, gauge, List.of(stove), BathType.EMBER, guest, 10 * MINUTE);
+            expect(helper, up.seconds > 0.75 * MINUTE && up.seconds < 3 * MINUTE && up.ladles == 0, name(firebox) + ", from 70 to 95: " + up + ", " + climate(gauge));
+        }
+        remove(helper, guest);
+        helper.succeed();
+    }
+
     private static String name(Block block) {
         return block.getDescriptionId().replace("block.bathhouse.", "");
     }
