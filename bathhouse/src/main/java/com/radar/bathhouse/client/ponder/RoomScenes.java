@@ -178,7 +178,7 @@ final class RoomScenes {
     }
 
     static void gray(SceneBuilder builder, SceneBuildingUtil util) {
-        Script s = new Script(builder, util, "gray", "Heated Gray", 1, 5).begin(0.82F, -0.9F);
+        Script s = new Script(builder, util, "gray", "Heated Gray", 1, 5).begin(0.9F, -0.8F);
         BlockPos ashPit = s.at(4, 1, 4);
         BlockPos firebox = s.at(4, 2, 4);
         BlockPos heater = s.at(4, 3, 4);
@@ -191,7 +191,7 @@ final class RoomScenes {
         s.show(back(s, 5), Direction.DOWN).show(s.box(4, 1, 4, 4, 3, 4), Direction.DOWN);
         s.tell(s.side(heater), "In a bath heated gray the stove has no flue of its own. Its smoke goes through the stones and into the room.");
 
-        s.next().show(s.box(2, 5, 4, 3, 5, 4), Direction.DOWN).show(s.box(4, 5, 4, 4, 6, 4), Direction.DOWN);
+        s.next().show(s.box(3, 5, 4, 3, 5, 4), Direction.DOWN).show(s.box(4, 5, 4, 4, 6, 4), Direction.DOWN);
         s.tell(s.side(hole), "Build a chimney into the ceiling instead: open to the room below, and outside above.");
         s.next().set(gap, chimney()).set(hole, chimney()).show(util.select().position(gap), Direction.EAST);
         s.warn(s.side(gap), "Leave a gap between the two. A chimney that stands on the stove makes it a bath heated white.");
@@ -216,7 +216,7 @@ final class RoomScenes {
     }
 
     static void black(SceneBuilder builder, SceneBuildingUtil util) {
-        Script s = new Script(builder, util, "black", "Heated Black", 1, 5).begin(0.82F, -0.9F);
+        Script s = new Script(builder, util, "black", "Heated Black", 1, 5).begin(1.0F, -0.5F);
         BlockPos firebox = s.at(4, 2, 4);
         BlockPos heater = s.at(4, 3, 4);
         BlockPos gauge = s.at(2, 2, 4);
@@ -224,7 +224,7 @@ final class RoomScenes {
         BlockPos sill = s.at(5, 1, 2);
         Vec3 ceiling = util.vector().of(3.5, 4.1, 3.5);
         Vec3 room = util.vector().of(3.5, 3.5, 3.5);
-        s.set(vent, Blocks.SPRUCE_PLANKS.defaultBlockState()).show(back(s, 5).add(s.box(2, 5, 4, 4, 5, 4)), Direction.DOWN);
+        s.set(vent, Blocks.SPRUCE_PLANKS.defaultBlockState()).show(back(s, 5).add(s.box(3, 5, 4, 4, 5, 4)), Direction.DOWN);
         s.show(s.box(4, 1, 4, 4, 3, 4), Direction.DOWN);
         s.tell(s.side(heater), "A bath heated black has no chimney at all. All the smoke of its stove stays in the room.");
         s.next().build(vent);
@@ -267,7 +267,7 @@ final class RoomScenes {
         s.show(util.select().position(gauge), Direction.EAST);
 
         s.next().click(s.top(right).add(0.5, 0, 0), ModBlocks.BATH_BOARD).write(left, pages.get(0));
-        s.show(util.select().position(left).add(util.select().position(right)), Direction.SOUTH);
+        s.show(util.select().position(left).add(util.select().position(right)), Direction.SOUTH).closeUp(left);
         s.tell(s.side(right), "A bath board tells in chalk how the bath is doing. It is two blocks wide.");
         s.tell(s.side(gauge), "Hang it in the steam room or in the room before it, no more than 12 blocks from the gauge.");
 

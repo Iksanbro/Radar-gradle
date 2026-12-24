@@ -117,9 +117,9 @@ def shell(stage, wall, floor, height):
                 del stage.blocks[(x, y, z)]
 
 
-def door(stage, x, z, facing='south'):
+def door(stage, x, z, wood='spruce', facing='south', hinge='left'):
     for y, half in ((1, 'lower'), (2, 'upper')):
-        stage.put(x, y, z, 'minecraft:spruce_door[facing=%s,half=%s,hinge=left,open=false]' % (facing, half))
+        stage.put(x, y, z, 'minecraft:%s_door[facing=%s,half=%s,hinge=%s,open=false]' % (wood, facing, half, hinge))
 
 
 def stove():
@@ -208,10 +208,10 @@ def gray():
 
 
 def black():
-    """No flue at all; the door is in a wall that one sees."""
+    """No flue at all; the door is in a wall that one sees, flush with it and of a lighter wood."""
     s = Stage('black', 7, 7, 7).plate()
     shell(s, PLANKS, PLANKS, 4)
-    door(s, 5, 2, 'west')
+    door(s, 5, 2, 'birch', 'east', 'right')
     s.column(4, 1, 4, 'ash_pit[facing=north,look=cast_iron]', 'cast_iron_firebox[facing=north]', 'closed_heater[facing=north,look=cast_iron,active=true]')
     s.put(2, 4, 5, 'smoke_vent[facing=north]')
     gauge(s, 2, 2, 4, 'north', 24, 40)

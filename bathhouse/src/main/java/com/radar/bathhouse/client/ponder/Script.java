@@ -225,6 +225,12 @@ final class Script {
         return this;
     }
 
+    /** Shows a board a second time, large enough to read. */
+    Script closeUp(BlockPos board) {
+        scene.addInstruction(stage -> stage.addElement(new CloseUp(board)));
+        return this;
+    }
+
     // ------------------------------------------------------------------------------------------------ hands
 
     /** A right click, shown above a place. */
