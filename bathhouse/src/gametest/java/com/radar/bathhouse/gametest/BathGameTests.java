@@ -460,6 +460,8 @@ public class BathGameTests {
         BathGaugeBlockEntity second = helper.getBlockEntity(otherPos);
         first.rescan();
         second.rescan();
+        first.simulate(0.0);
+        second.simulate(0.0);
         expect(helper, first.mainGauge() == second.mainGauge(), "both agree on which gauge runs the room");
         BathGaugeBlockEntity main = first.mainGauge();
         BathGaugeBlockEntity spare = main == first ? second : first;

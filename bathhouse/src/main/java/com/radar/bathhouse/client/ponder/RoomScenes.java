@@ -92,20 +92,20 @@ final class RoomScenes {
         s.praise(s.side(gauge), "Very hot and dry, with 5 to 15% humidity: that is an Ember Room. A ladle of water is enough.");
 
         s.next().sneakClick(s.top(gauge)).reading(gauge, 94, 6, 0, 0, 70).idle(10);
-        s.set(vent, SmokeVentBlock.OPEN, true).set(gauge, BathGaugeBlock.ACTIVE, false).reading(gauge, 82, 7, 0, 0, 70);
+        s.set(vent, SmokeVentBlock.OPEN, true).reading(gauge, 79, 8, 0, 0, 70).idle(20).set(gauge, BathGaugeBlock.ACTIVE, false);
         builder.special().changeBirbPose(guest, ParrotPose.FacePointOfInterestPose::new);
         s.tell(s.side(vent), "Now put the mark at 70 degrees. The room cools down by itself, and faster with an open smoke window.");
         s.idle(50).reading(gauge, 71, 9, 0, 0, 70);
         s.next().set(vent, SmokeVentBlock.OPEN, false);
-        for (int humidity = 18; humidity <= 45; humidity += 9) {
+        for (int humidity = 17; humidity <= 41; humidity += 8) {
             s.click(s.front(inner).add(0, 0.4, 0), LadleItem.filled(ModItems.LADLE.get())).steamInFront(inner).reading(gauge, 70, humidity, 0, 0, 70).idle(22);
         }
         s.set(gauge, BathGaugeBlock.ACTIVE, true);
         builder.special().changeBirbPose(guest, ParrotPose.DancePose::new);
         s.praise(s.side(gauge), "Milder, and with 40 to 70% humidity: the same room is a Steam Lodge now.");
 
-        s.next().tell(s.side(inner), "The hotter the air, the more water it takes. In a small room a ladle adds 28% at 45 degrees, 9% at 70 and only 3% at 97.");
-        s.tell(s.side(gauge), "Click the mark to take it off. Then every stove keeps its own heat: 72 degrees with an inner heater, 97 with an outer one.");
+        s.next().tell(s.side(inner), "The hotter the air, the more water it takes. In this room a ladle adds 24% at 45 degrees, 8% at 70 and only 3% at 97.");
+        s.tell(s.side(gauge), "Click the mark in the same way to take it off. Then every stove keeps its own heat: 72 degrees with an inner heater, 97 with an outer one.");
         s.end();
     }
 

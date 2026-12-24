@@ -9,7 +9,7 @@ import net.minecraft.util.StringRepresentable;
 public enum FireboxType implements StringRepresentable {
     //          id                    fuel   power mass transfer maxCore drying
     STEEL("steel_firebox", true, 30, 8, 0.14, 500, 0.0),
-    CAST_IRON("cast_iron_firebox", true, 34, 6, 0.17, 550, 0.01),
+    CAST_IRON("cast_iron_firebox", true, 34, 6, 0.17, 550, 0.002),
     BRICK("brick_firebox", true, 36, 20, 0.11, 500, 0.0),
     ELECTRIC("heating_element", false, 28, 6, 0.14, 420, 0.0);
 

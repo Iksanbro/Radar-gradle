@@ -14,9 +14,12 @@ import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.climate.BathAssessment;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
+import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
 import com.radar.bathhouse.climate.WallMaterial;
+import com.radar.bathhouse.item.WaterPortions;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeKind;
 import com.radar.bathhouse.registry.ModBlocks;
@@ -278,6 +281,36 @@ public class PonderTests {
         expect(helper, gauge.sources().stream().filter(info -> info.kind() == SourceInfo.Kind.STEAM_GENERATOR || info.chamber() == ChamberType.BOILER).count() == 2,
                 "two sources of steam: " + gauge.sources());
         expect(helper, gauge.scan().marbleFraction() >= 0.3 && gauge.scan().fraction(WallMaterial.STONE) >= 0.8, "it is of stone and marble");
+        helper.succeed();
+    }
+
+    /** What the scene shows in one and the same room is what the game makes of it. */
+    @GameTest(template = EMPTY)
+    public static void stageOfTwoBathsIsTwoBaths(GameTestHelper helper) {
+        build(helper, "two_baths");
+        // "Here one fire heats an inner and an outer heater."
+        StoveStructure.Assembly stove = stove(helper, at(4, 2, 4));
+        expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && helper.absolutePos(at(4, 4, 4)).equals(stove.second())
+                && stove.chimney(null) && stove.dressed(), "the stove: " + stove);
+        for (int y = 3; y <= 4; y++) {
+            helper.<StovePartBlockEntity>getBlockEntity(at(4, y, 4)).addStones(new ItemStack(Items.SMOOTH_BASALT, 16), 16);
+        }
+        BathGaugeBlockEntity gauge = gauge(helper, at(2, 2, 4));
+        expect(helper, gauge.scan().sources().size() == 1 && gauge.scan().closedVents().size() == 1, "a stove and a window: " + gauge.scan().sources());
+        // The gauge of the scene goes this way, and its lamp is lit in both of the baths.
+        for (int[] climate : new int[][]{{95, 3, 0}, {95, 6, 'E'}, {79, 8, 0}, {71, 9, 0}, {70, 33, 0}, {70, 41, 'S'}}) {
+            BathType type = assess(gauge, climate[0], climate[1], 0).type();
+            expect(helper, type == (climate[2] == 'E' ? BathType.EMBER : climate[2] == 'S' ? BathType.STEAM : null), climate[0] + " C, " + climate[1] + " %: " + type);
+        }
+        // "In this room a ladle adds 24% at 45 degrees, 8% at 70 and only 3% at 97."
+        int volume = gauge.scan().volume();
+        for (int[] says : new int[][]{{45, 24}, {70, 8}, {97, 3}}) {
+            double adds = Climate.humidityFrom(WaterPortions.LADLE_PORTION, volume, says[0]);
+            expect(helper, Math.round(adds) == says[1], "a ladle in " + volume + " blocks at " + says[0] + " C: " + adds);
+        }
+        // "72 degrees with an inner heater, 97 with an outer one."
+        expect(helper, ChamberType.CLOSED.holds() == 72 && ChamberType.OPEN.holds() == 97 && ChamberType.BOILER.holds() == 45, "what the stoves keep up");
+        expect(helper, HeatMark.valid(95) == 95 && HeatMark.valid(70) == 70, "there are marks at 95 and at 70");
         helper.succeed();
     }
 

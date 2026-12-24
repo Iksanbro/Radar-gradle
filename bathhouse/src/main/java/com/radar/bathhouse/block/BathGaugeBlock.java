@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -123,6 +124,14 @@ public class BathGaugeBlock extends BaseEntityBlock implements TakesItems {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BathGaugeBlockEntity(pos, state);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.getBlockEntity(pos) instanceof BathGaugeBlockEntity gauge) {
+            gauge.join();
+        }
     }
 
     @Nullable

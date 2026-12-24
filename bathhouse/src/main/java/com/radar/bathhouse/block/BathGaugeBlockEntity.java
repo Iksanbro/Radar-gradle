@@ -24,7 +24,9 @@ import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModSounds;
 import com.radar.bathhouse.session.BathSessionTracker;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -220,11 +222,36 @@ public class BathGaugeBlockEntity extends BlockEntity {
         return level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HeatSource source ? source : null;
     }
 
-    /** The gauge that runs this room: this one, unless there is another in the same room that comes first. */
+    /** The gauge that runs this room: this one, unless there is another in the same room that comes first and has begun. */
     public BathGaugeBlockEntity mainGauge() {
         BlockPos pos = scan == null ? null : scan.mainGauge();
         return pos == null || pos.equals(worldPosition) || level == null || !level.isLoaded(pos)
-                || !(level.getBlockEntity(pos) instanceof BathGaugeBlockEntity main) ? this : main;
+                || !(level.getBlockEntity(pos) instanceof BathGaugeBlockEntity main) || Double.isNaN(main.temperature) ? this : main;
+    }
+
+    /** It has just been hung up: all gauges of the room look around, to agree on which of them runs it from now on. */
+    public void join() {
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        rescan();
+        gaugesOfTheRoom().forEach(BathGaugeBlockEntity::rescan);
+        simulate(0.0);
+        reassess();
+        show(server);
+    }
+
+    /** This gauge, the main one, and all others that hang in the same room. */
+    private Set<BathGaugeBlockEntity> gaugesOfTheRoom() {
+        Set<BathGaugeBlockEntity> gauges = new LinkedHashSet<>(List.of(this, mainGauge()));
+        if (level != null && scan != null) {
+            for (BathGaugeBlockEntity other : Rooms.gauges(level)) {
+                if (scan.contains(other.worldPosition)) {
+                    gauges.add(other);
+                }
+            }
+        }
+        return gauges;
     }
 
     // ----------------------------------------------------------------------------------------------------------
@@ -236,9 +263,7 @@ public class BathGaugeBlockEntity extends BlockEntity {
         }
         BathGaugeBlockEntity main = mainGauge();
         if (main != this) {
-            if (!Double.isNaN(main.temperature)) {
-                takeOver(main);
-            }
+            takeOver(main);
             return;
         }
         if (Double.isNaN(temperature) && scan != null) { // it has just been hung up beside another one that ran the room so far
@@ -546,9 +571,9 @@ public class BathGaugeBlockEntity extends BlockEntity {
         main.heatMark = HeatMark.valid(mark);
         main.simulate(0.0);
         main.reassess();
-        main.setChanged();
-        heatMark = main.heatMark;
-        for (BathGaugeBlockEntity gauge : main == this ? List.of(this) : List.of(main, this)) {
+        for (BathGaugeBlockEntity gauge : gaugesOfTheRoom()) {
+            gauge.heatMark = main.heatMark;
+            gauge.setChanged();
             if (level instanceof ServerLevel server) {
                 gauge.show(server);
             }

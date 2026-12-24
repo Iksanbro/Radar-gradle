@@ -487,11 +487,10 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         }
         double steam = grams * efficiency;
         core -= steam * LATENT_HEAT * (hot ? 0.6 : 1.0) / mass();
-        if (!at.equals(assembly().second())) {
-            if (isLinked()) {
-                link.give(0.0, steam, 0.0, 0.0);
-            }
-        } else if (Rooms.at(level, at) instanceof BathGaugeBlockEntity gauge) { // it may stand in another room than the stove
+        RoomScan room = room();
+        if (room != null && (!at.equals(assembly().second()) || room.borders(at))) {
+            link.give(0.0, steam, 0.0, 0.0);
+        } else if (Rooms.at(level, at) instanceof BathGaugeBlockEntity gauge) { // the second heater may stand in another room than the stove
             gauge.addVapour(steam);
         }
         if (player instanceof ServerPlayer serverPlayer) {

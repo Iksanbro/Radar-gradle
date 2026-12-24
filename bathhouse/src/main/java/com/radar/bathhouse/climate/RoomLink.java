@@ -28,11 +28,12 @@ public final class RoomLink {
 
     /**
      * A gauge reports for the source. First come, first served — but a closed room takes the source over from a gauge
-     * that hangs in the open, such as one left behind by a demolished bath.
+     * that hangs in the open, such as one left behind by a demolished bath, and another gauge may come to run the same room.
      */
     public void accept(BlockPos gauge, @Nullable RoomScan room, double roomTemperature, boolean enclosed, Demand demand, long gameTime) {
         if (!gauge.equals(this.gauge)) {
-            if (isActive(gameTime) && (this.enclosed || !enclosed)) {
+            boolean sameRoom = enclosed && this.gauge != null && room != null && room.contains(this.gauge);
+            if (isActive(gameTime) && (this.enclosed || !enclosed) && !sameRoom) {
                 return;
             }
             this.gauge = gauge.immutable();
