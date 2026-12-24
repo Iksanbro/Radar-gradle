@@ -117,9 +117,9 @@ def shell(stage, wall, floor, height):
                 del stage.blocks[(x, y, z)]
 
 
-def door(stage, x, z):
+def door(stage, x, z, facing='south'):
     for y, half in ((1, 'lower'), (2, 'upper')):
-        stage.put(x, y, z, 'minecraft:spruce_door[facing=south,half=%s,hinge=left,open=false]' % half)
+        stage.put(x, y, z, 'minecraft:spruce_door[facing=%s,half=%s,hinge=left,open=false]' % (facing, half))
 
 
 def stove():
@@ -195,6 +195,42 @@ def smoke():
     return s
 
 
+def gray():
+    """A stove without a flue, and over it one that starts at the ceiling."""
+    s = Stage('gray', 7, 7, 7).plate()
+    shell(s, PLANKS, PLANKS, 4)
+    door(s, 3, 1)
+    s.column(4, 1, 4, 'ash_pit[facing=north,look=brick]', 'brick_firebox[facing=north]', 'closed_heater[facing=north,look=brick,active=true]')
+    s.column(4, 5, 4, 'chimney[built_in=true,down=false,top=false]', 'chimney[down=true]')
+    s.put(2, 4, 5, 'smoke_vent[facing=north]')
+    gauge(s, 2, 2, 4, 'north', 24, 40)
+    return s
+
+
+def black():
+    """No flue at all; the door is in a wall that one sees."""
+    s = Stage('black', 7, 7, 7).plate()
+    shell(s, PLANKS, PLANKS, 4)
+    door(s, 5, 2, 'west')
+    s.column(4, 1, 4, 'ash_pit[facing=north,look=cast_iron]', 'cast_iron_firebox[facing=north]', 'closed_heater[facing=north,look=cast_iron,active=true]')
+    s.put(2, 4, 5, 'smoke_vent[facing=north]')
+    gauge(s, 2, 2, 4, 'north', 24, 40)
+    return s
+
+
+def board():
+    """A steam lodge with a board beside its stove."""
+    s = Stage('board', 7, 6, 7).plate()
+    shell(s, PLANKS, PLANKS, 3)
+    door(s, 3, 1)
+    s.column(4, 1, 4, 'ash_pit[facing=north,look=brick]', 'brick_firebox[facing=north]', 'closed_heater[facing=north,look=brick,active=true]',
+             'chimney[built_in=true,%s]' % UP, 'chimney[down=true]')
+    s.put(3, 2, 4, 'bath_board[facing=north,half=left]')
+    s.put(2, 2, 4, 'bath_board[facing=north,half=right]')
+    gauge(s, 4, 2, 2, 'west', 71, 34)
+    return s
+
+
 def steam():
     """A stove and all the vessels."""
     s = Stage('steam', 5, 6, 5).plate()
@@ -255,7 +291,7 @@ def plunge_hot():
     return s
 
 
-STAGES = (stove, stove_parts, electric, flue, outer_heater, room, smoke, steam, broom, mist, plunge_cold, plunge_hot)
+STAGES = (stove, stove_parts, electric, flue, outer_heater, room, board, smoke, gray, black, steam, broom, mist, plunge_cold, plunge_hot)
 
 if __name__ == '__main__':
     for make in STAGES:

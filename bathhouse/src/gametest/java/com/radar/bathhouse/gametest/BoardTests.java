@@ -241,7 +241,7 @@ public class BoardTests {
             expectText(helper, turnTo(helper, board, "bathhouse.board.advice"), "Warming up", "What to Do");
             expectText(helper, turnTo(helper, board, "block.bathhouse.brick_firebox"), "20:00 left", "12 of 12, excellent", "ash 0 of 8", "goes up the flue", "72°");
             expectText(helper, turnTo(helper, board, "bathhouse.board.room"), "24 m³", "100% (needs 50%)");
-            expectText(helper, turnTo(helper, board, "bathhouse.board.level"), "Up to level 3: 3 + 3 points", "Massive stove, ash pit | +1", "Level 2, from 3 points", "40 min");
+            expectText(helper, turnTo(helper, board, "bathhouse.board.level"), "Points: bath 3, guest up to 3", "Massive stove, ash pit | +1", "Level 2, from 3 points", "40 min");
             expectText(helper, turnTo(helper, board, "bathhouse.board.rules"), "60 s", "broom ×3");
         });
     }

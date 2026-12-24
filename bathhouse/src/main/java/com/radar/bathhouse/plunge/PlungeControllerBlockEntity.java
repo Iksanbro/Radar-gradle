@@ -226,18 +226,25 @@ public class PlungeControllerBlockEntity extends BlockEntity {
         return power;
     }
 
-    /** Where the temperature is heading, °C: with every stove burning, or with the chillers that have power. */
+    /**
+     * Where the temperature is heading, °C: with every stove burning, or with the chillers that have power. Both stop by
+     * themselves when the water is right.
+     */
     public double settles() {
         if (scan == null || level == null) {
             return temperature();
         }
-        double heat = 0.0;
-        if (kind != null && kind.heated()) {
-            for (int sides : scan.stoves().values()) {
-                heat += stovePower(sides);
-            }
+        double outside = ambient.temperature(level, worldPosition);
+        double settles = scan.settles(outside, 0.0);
+        double cold = chillerPower();
+        if (cold > 0.0) {
+            settles = Math.max(scan.settles(outside, -cold), Math.min(settles, CHILLED));
         }
-        return scan.settles(ambient.temperature(level, worldPosition), heat - chillerPower());
+        if (kind != null && kind.heated()) {
+            double heat = scan.stoves().values().stream().mapToDouble(PlungeControllerBlockEntity::stovePower).sum();
+            settles = Math.max(settles, Math.min(scan.settles(outside, heat - cold), kind.holds()));
+        }
+        return scan.sawdust() == 0 ? Math.max(MIN_WATER_TEMPERATURE, settles) : settles;
     }
 
     // ------------------------------------------------------------------------------------------- players

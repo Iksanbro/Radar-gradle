@@ -3,6 +3,7 @@ package com.radar.bathhouse.client.ponder;
 import com.radar.bathhouse.block.ApplianceBlock;
 import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
 import com.radar.bathhouse.registry.ModBlocks;
@@ -11,6 +12,7 @@ import com.radar.bathhouse.registry.ModParticles;
 import com.radar.bathhouse.stove.FireboxBlock;
 import com.radar.bathhouse.stove.StovePartBlock;
 import com.radar.bathhouse.water.WaterVesselBlock;
+import java.util.List;
 import net.createmod.ponder.api.ParticleEmitter;
 import net.createmod.ponder.api.element.ElementLink;
 import net.createmod.ponder.api.element.EntityElement;
@@ -26,6 +28,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -34,6 +37,7 @@ final class RoomScenes {
     static void room(SceneBuilder builder, SceneBuildingUtil util) {
         Script s = new Script(builder, util, "room", "The Steam Room", 1, 5).begin(0.88F, -0.4F);
         BlockPos firebox = s.at(4, 2, 4);
+        BlockPos heater = s.at(4, 3, 4);
         BlockPos hole = s.at(4, 4, 4);
         BlockPos gauge = s.at(2, 2, 4);
         Selection front = s.box(1, 1, 1, 4, 3, 1).add(s.box(1, 1, 2, 1, 3, 4));
@@ -52,13 +56,14 @@ final class RoomScenes {
         s.idle(20).reading(gauge, 45, 30, 0, 0).idle(40).reading(gauge, 71, 34, 0, 0);
         s.tell(s.side(gauge), "The coloured arcs on the dials are the ranges of the three baths.");
 
-        s.next().click(s.top(s.at(4, 3, 4)), LadleItem.filled(ModItems.LADLE.get())).steam(s.at(4, 3, 4)).reading(gauge, 71, 55, 0, 0);
+        s.next().click(s.top(gauge), 30);
+        s.idle(12).mark(heater, 110);
+        s.tell(s.side(heater), "Tap the glass with a right-click, and what the bath lacks lights up in the room itself. Here the air is too dry.");
+
+        s.next().click(s.top(heater), LadleItem.filled(ModItems.LADLE.get())).steam(heater).reading(gauge, 71, 55, 0, 0);
         s.idle(15).set(gauge, BathGaugeBlock.ACTIVE, true);
         ElementLink<ParrotElement> guest = builder.special().createBirb(util.vector().of(2.5, 1.5, 3.3), ParrotPose.DancePose::new);
         s.praise(s.side(gauge), "The lamp turns green: the bath is ready. Stay for 60 seconds, and its effect lasts for 40 minutes.");
-
-        s.next().click(s.top(gauge), 30);
-        s.tell(s.side(gauge), "Right-click the gauge for a report: what the bath lacks, and what would raise its level.");
 
         s.next().set(gauge, BathGaugeBlock.ACTIVE, false).reading(gauge, 74, 18, 0, 0);
         builder.special().changeBirbPose(guest, ParrotPose.FacePointOfInterestPose::new);
@@ -168,16 +173,112 @@ final class RoomScenes {
         s.next().hide(util.select().position(end), Direction.UP).swap(hole, Blocks.SPRUCE_PLANKS.defaultBlockState()).calm("flue");
         s.puff(room, haze(1.2), 30).blow("haze", room, haze(1.2), 1.1F).reading(gauge, 72, 50, 85, 60);
         s.tell(s.side(flue), "Black: there is no flue at all, and the smoke stays inside. But such a bath gets a point more.");
-        s.warn(s.side(gauge), "While the wood burns, fumes gather. From 40% on they make you sick, later weak, and in the end they poison you.");
+        s.tell(s.side(gauge), "A bath is ready once there is little smoke left: up to 20% heated white, 35% gray and 10% black.");
+        s.end();
+    }
 
-        s.next().burnOut(firebox).calm("rising").blow("haze", room, haze(1.2), 0.7F).idle(20).click(s.top(vent), 30);
-        s.idle(12).set(vent, SmokeVentBlock.OPEN, true).blow("haze", ceiling, haze(0.6), 0.3F).reading(gauge, 72, 48, 30, 15);
-        s.blow("out", util.vector().of(2.5, 3.8, 6.3), Script.around(ParticleTypes.CAMPFIRE_COSY_SMOKE, 0.2, 0.1, 0.1, 0.05), 0.2F);
-        s.tell(s.side(vent), "Wait until the wood has burnt down. Then open a smoke window or the door.");
-        s.idle(50).calm("haze").calm("out").reading(gauge, 71, 46, 4, 1);
-        s.next().set(gauge, BathGaugeBlock.ACTIVE, true);
-        builder.special().createBirb(util.vector().of(3, 1, 2.7), ParrotPose.DancePose::new);
-        s.praise(s.side(gauge), "The stove is still hot and the air is clean: now it is time to steam.");
+    static void gray(SceneBuilder builder, SceneBuildingUtil util) {
+        Script s = new Script(builder, util, "gray", "Heated Gray", 1, 5).begin(0.82F, -0.9F);
+        BlockPos ashPit = s.at(4, 1, 4);
+        BlockPos firebox = s.at(4, 2, 4);
+        BlockPos heater = s.at(4, 3, 4);
+        BlockPos gap = s.at(4, 4, 4);
+        BlockPos hole = s.at(4, 5, 4);
+        BlockPos end = s.at(4, 6, 4);
+        BlockPos gauge = s.at(2, 2, 4);
+        BlockPos vent = s.at(2, 4, 5);
+        Vec3 ceiling = util.vector().of(3.5, 4.1, 3.5);
+        s.show(back(s, 5), Direction.DOWN).show(s.box(4, 1, 4, 4, 3, 4), Direction.DOWN);
+        s.tell(s.side(heater), "In a bath heated gray the stove has no flue of its own. Its smoke goes through the stones and into the room.");
+
+        s.next().show(s.box(2, 5, 4, 3, 5, 4), Direction.DOWN).show(s.box(4, 5, 4, 4, 6, 4), Direction.DOWN);
+        s.tell(s.side(hole), "Build a chimney into the ceiling instead: open to the room below, and outside above.");
+        s.next().set(gap, chimney()).set(hole, chimney()).show(util.select().position(gap), Direction.EAST);
+        s.warn(s.side(gap), "Leave a gap between the two. A chimney that stands on the stove makes it a bath heated white.");
+
+        s.next().hide(util.select().position(gap), Direction.WEST).clear(util.select().position(gap)).set(hole, Script.flue(ModBlocks.CHIMNEY.get(), true, false));
+        s.show(util.select().position(gauge), Direction.SOUTH).burn(firebox, end).blow("rising", s.top(heater), rising(), 0.3F).idle(20);
+        s.blow("haze", ceiling, haze(0.5), 0.35F).reading(gauge, 46, 38, 20, 12);
+        s.tell(s.side(gap), "Light the stove. The smoke gathers under the ceiling and leaves through the chimney.");
+        s.next().reading(gauge, 71, 50, 26, 16).idle(15).set(gauge, BathGaugeBlock.ACTIVE, true);
+        builder.special().createBirb(util.vector().of(2.5, 1, 2.7), ParrotPose.DancePose::new);
+        s.praise(s.side(gauge), "Up to 35% of smoke does this bath no harm: once the lamp is green you can steam, even while the wood burns.");
+
+        s.next().mark(ashPit, 120);
+        s.tell(s.side(ashPit), "Do not forget the ash pit. Without it there is half as much smoke again, and in a small room that is too much.");
+        s.next().click(s.top(vent).add(0, 0, -0.5), 30);
+        s.idle(12).set(vent, SmokeVentBlock.OPEN, true).blow("out", outside(vent), drift(), 0.15F).blow("haze", ceiling, haze(0.4), 0.15F).reading(gauge, 70, 48, 10, 6);
+        s.tell(s.side(vent), "Still too much smoke? Open a smoke window, or build a second chimney into the ceiling.");
+
+        s.next().praise(s.side(gauge), "It is worth it: the effect lasts one and a half times as long, 60 minutes instead of 40.");
+        s.tell(s.side(heater), "Steam Lodges and Ember Rooms can be heated gray. A Mist Hall can not.");
+        s.end();
+    }
+
+    static void black(SceneBuilder builder, SceneBuildingUtil util) {
+        Script s = new Script(builder, util, "black", "Heated Black", 1, 5).begin(0.82F, -0.9F);
+        BlockPos firebox = s.at(4, 2, 4);
+        BlockPos heater = s.at(4, 3, 4);
+        BlockPos gauge = s.at(2, 2, 4);
+        BlockPos vent = s.at(2, 4, 5);
+        BlockPos sill = s.at(5, 1, 2);
+        Vec3 ceiling = util.vector().of(3.5, 4.1, 3.5);
+        Vec3 room = util.vector().of(3.5, 3.5, 3.5);
+        s.set(vent, Blocks.SPRUCE_PLANKS.defaultBlockState()).show(back(s, 5).add(s.box(2, 5, 4, 4, 5, 4)), Direction.DOWN);
+        s.show(s.box(4, 1, 4, 4, 3, 4), Direction.DOWN);
+        s.tell(s.side(heater), "A bath heated black has no chimney at all. All the smoke of its stove stays in the room.");
+        s.next().build(vent);
+        s.tell(s.side(vent), "It gets out by the door and by a smoke window. Build one in, under the ceiling.");
+
+        s.next().click(s.top(vent).add(0, 0, -0.5), 30);
+        s.idle(12).set(vent, SmokeVentBlock.OPEN, true).show(util.select().position(gauge), Direction.SOUTH).light(firebox).blow("rising", s.top(heater), rising(), 0.3F).idle(15);
+        s.blow("haze", ceiling, haze(0.5), 0.35F).blow("out", outside(vent), drift(), 0.25F).reading(gauge, 45, 34, 19, 12);
+        s.tell(s.side(firebox), "Open the window, light the stove, and wait outside.");
+        s.next().set(vent, SmokeVentBlock.OPEN, false).calm("out").puff(room, haze(1.2), 30).blow("haze", room, haze(1.2), 1.1F).reading(gauge, 58, 36, 92, 72);
+        s.warn(s.side(gauge), "In a closed room fumes gather. After half a minute you feel sick, then weak, and in little more than a minute they are poison.");
+
+        s.next().set(vent, SmokeVentBlock.OPEN, true).blow("out", outside(vent), drift(), 0.25F).blow("haze", ceiling, haze(0.5), 0.35F).reading(gauge, 72, 40, 19, 12);
+        s.tell(s.side(firebox), "Even with an open window there is too much smoke for steaming while the wood burns. Let it burn down.");
+        s.next().burnOut(firebox).calm("rising").mark(heater, 90).reading(gauge, 72, 40, 14, 9);
+        s.tell(s.side(heater), "The stones keep the heat. The bath stays hot for minutes after the fire is out.");
+
+        s.next().set(sill, DoorBlock.OPEN, true).set(sill.above(), DoorBlock.OPEN, true).blow("door", util.vector().of(6.2, 2.4, 2.5), drift(), 0.2F);
+        s.tell(s.side(sill.above()), "Let the last of the smoke out. With an open window it takes 20 seconds, with the door open even less.");
+        s.idle(60).calm("haze").calm("out").calm("door").reading(gauge, 70, 38, 4, 2);
+        s.next().set(sill, DoorBlock.OPEN, false).set(sill.above(), DoorBlock.OPEN, false).set(vent, SmokeVentBlock.OPEN, false);
+        s.tell(s.side(vent), "Now shut the door and the window, or the heat follows the smoke.");
+
+        s.next().click(s.top(heater), LadleItem.filled(ModItems.LADLE.get())).steam(heater).reading(gauge, 71, 55, 3, 1);
+        s.idle(15).set(gauge, BathGaugeBlock.ACTIVE, true);
+        builder.special().createBirb(util.vector().of(2.5, 1, 2.7), ParrotPose.DancePose::new);
+        s.praise(s.side(gauge), "No more than 10% of smoke is left, and the lamp is green: throw water on the stones and steam.");
+        s.praise(s.side(gauge), "It is worth it: such a bath gets one point more for its steam level.");
+        s.tell(s.side(heater), "Steam Lodges and Ember Rooms can be heated black. A Mist Hall can not.");
+        s.end();
+    }
+
+    static void board(SceneBuilder builder, SceneBuildingUtil util) {
+        Script s = new Script(builder, util, "board", "The Bath Board", 1, 5).begin(1.05F, -0.3F);
+        BlockPos left = s.at(3, 2, 4);
+        BlockPos right = s.at(2, 2, 4);
+        BlockPos gauge = s.at(4, 2, 2);
+        List<BoardPage> pages = BoardPage.samples();
+        s.set(s.at(4, 4, 4), chimney()).show(back(s, 4), Direction.DOWN).show(s.box(4, 1, 4, 4, 5, 4), Direction.DOWN).burn(s.at(4, 2, 4), s.at(4, 5, 4));
+        s.show(util.select().position(gauge), Direction.EAST);
+
+        s.next().click(s.top(right).add(0.5, 0, 0), ModBlocks.BATH_BOARD).write(left, pages.get(0));
+        s.show(util.select().position(left).add(util.select().position(right)), Direction.SOUTH);
+        s.tell(s.side(right), "A bath board tells in chalk how the bath is doing. It is two blocks wide.");
+        s.tell(s.side(gauge), "Hang it in the steam room or in the room before it, no more than 12 blocks from the gauge.");
+
+        s.next().click(s.side(right).add(0.4, 0.2, 0.3), 30);
+        s.idle(12).write(left, pages.get(1));
+        s.tell(s.side(right), "Click its right half to turn the page, and its left half to go back. This page names everything the bath lacks.");
+        s.next().write(left, pages.get(2)).idle(40);
+        s.tell(s.side(right), "Every stove has a page: how long its wood will last, its stones, its ash, and where the smoke goes.");
+        s.next().write(left, pages.get(3)).idle(40);
+        s.tell(s.side(right), "Others tell about the room, the points for the steam level, and who is steaming how well.");
+        s.tell(s.side(right), "A plunge gets its own page, too, if it is no more than 12 blocks away.");
         s.end();
     }
 
@@ -241,6 +342,16 @@ final class RoomScenes {
     /** Smoke that hangs in the room, up to so far above and below the place. */
     private static ParticleEmitter haze(double height) {
         return Script.around(ModParticles.SMOKE.get(), 1.2, height, 1.2, 0.002);
+    }
+
+    /** Behind a window in the wall at the back. */
+    private static Vec3 outside(BlockPos vent) {
+        return Vec3.atCenterOf(vent).add(0, 0.1, 0.8);
+    }
+
+    /** Smoke on its way out through a window or a door. */
+    private static ParticleEmitter drift() {
+        return Script.around(ParticleTypes.CAMPFIRE_COSY_SMOKE, 0.2, 0.1, 0.1, 0.05);
     }
 
     /** Smoke that comes out of a stove without a flue. */

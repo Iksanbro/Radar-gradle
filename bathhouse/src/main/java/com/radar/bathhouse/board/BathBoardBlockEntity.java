@@ -6,6 +6,7 @@ import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.registry.ModBlockEntities;
 import com.radar.bathhouse.registry.ModSounds;
 import java.util.List;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
@@ -34,7 +35,8 @@ public class BathBoardBlockEntity extends BlockEntity {
     private static final double READING_DISTANCE = 16.0;
     /** A plunge has to be looked for among the block entities around: not every time. */
     private static final int SEARCH_INTERVAL = 5;
-    private static final long NEVER = Long.MIN_VALUE / 2;
+    private static final float MILLIS_PER_TICK = 50.0F;
+    private static final float LONG_AGO = 1.0E6F;
 
     private final int phase;
     private BoardWriter.Topic topic = BoardWriter.Topic.FIRST;
@@ -42,8 +44,8 @@ public class BathBoardBlockEntity extends BlockEntity {
     @Nullable
     private BlockPos plungeAt;
     private int updates;
-    /** When this page was begun, on clients. */
-    private long writtenAt = NEVER;
+    /** When this page was begun, on clients; in real time, because the game may stand still behind a teaching scene. */
+    private long writtenAt;
 
     public BathBoardBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BATH_BOARD.get(), pos, state);
@@ -160,14 +162,14 @@ public class BathBoardBlockEntity extends BlockEntity {
     /** On a client: puts a page on the board. A new one is written out before one's eyes. */
     public void show(BoardPage shown) {
         if (level != null && !shown.isSamePage(page)) {
-            writtenAt = level.getGameTime();
+            writtenAt = Util.getMillis();
         }
         page = shown;
     }
 
     /** Ticks since this page was begun. */
-    public float age(float partialTick) {
-        return level == null ? 0.0F : Math.min(level.getGameTime() - writtenAt, 1_000_000L) + partialTick;
+    public float age() {
+        return writtenAt == 0L ? LONG_AGO : (Util.getMillis() - writtenAt) / MILLIS_PER_TICK;
     }
 
     // ------------------------------------------------------------------------------------------------ saving

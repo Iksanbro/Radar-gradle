@@ -97,7 +97,7 @@ final class BoardRenderer implements BlockEntityRenderer<BathBoardBlockEntity> {
         pose.mulPose(Axis.YP.rotationDegrees(-board.getBlockState().getValue(BathBoardBlock.FACING).toYRot()));
         pose.translate(-0.5F, -0.5F, -0.5F);
         pose.scale(1 / 16.0F, 1 / 16.0F, 1 / 16.0F); // from here on: pixels, x to the right, y up, z away from the wall
-        write(layout, (int) Math.min(100_000.0F, board.age(partialTick) * LETTERS_PER_TICK), pose, buffers, light);
+        write(layout, (int) Math.min(100_000.0F, board.age() * LETTERS_PER_TICK), pose, buffers, light);
         foot(page, pose, buffers.getBuffer(GaugeRenderer.PLAIN), light);
         pose.popPose();
     }

@@ -378,6 +378,9 @@ public class HeatTests {
                             if (enough != good && Math.abs(settles - kind.minTemperature()) > 1.5) {
                                 wrong.add(what + ": forecast " + Math.round(settles) + ", " + run);
                             }
+                            if (Math.abs(run.last - settles) > 1.0) {
+                                wrong.add(what + ": the board says it will reach " + Math.round(settles) + ", " + run);
+                            }
                             if (!enough && size.width <= 3) {
                                 wrong.add(what + ": one stove must do, forecast " + Math.round(settles));
                             }
@@ -411,7 +414,7 @@ public class HeatTests {
                         Run run = fire(plunge, null, 0, 2 * HOUR);
                         boolean mustBeCold = chiller || biome == Biomes.FROZEN_PEAKS || (biome == Biomes.PLAINS && wall == ModBlocks.PLUNGE_WALL_TILE.get());
                         boolean cold = PlungeKind.COLD.inRange(run.last) && run.reached >= 0 && run.lowest >= PlungeKind.COLD.minTemperature() && run.highest <= PlungeKind.COLD.maxTemperature();
-                        if (cold != mustBeCold || cold != settles <= PlungeKind.COLD.maxTemperature()) {
+                        if (cold != mustBeCold || cold != settles <= PlungeKind.COLD.maxTemperature() || Math.abs(run.last - settles) > 1.0) {
                             wrong.add(what + ": forecast " + Math.round(settles) + ", " + run);
                         }
                     }

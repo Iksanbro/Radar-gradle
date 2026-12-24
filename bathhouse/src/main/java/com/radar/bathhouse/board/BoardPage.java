@@ -39,6 +39,11 @@ public record BoardPage(Component title, List<Line> lines, int number, int count
         }
     }
 
+    /** Pages of a steam lodge that is still too dry, to show what a board looks like where there is no bath to write about. */
+    public static List<BoardPage> samples() {
+        return BoardWriter.samples();
+    }
+
     public boolean isBlank() {
         return count == 0;
     }

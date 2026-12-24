@@ -20,6 +20,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -139,6 +142,41 @@ public class SmokyBathTests {
         pass(helper, gauge, 180);
         expect(helper, clear(gauge) && gauge.temperature() >= 60, "and stay so for minutes with the window shut: " + air(gauge));
         helper.succeed();
+    }
+
+    /** "With an open window it takes 20 seconds, with the door open even less." */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void blackIsAiredFastestThroughTheDoor(GameTestHelper helper) {
+        int window = airing(helper, false);
+        int door = airing(helper, true);
+        expect(helper, window <= 20 && door < window, "the window takes " + window + " s, the door " + door + " s");
+        helper.succeed();
+    }
+
+    /** Seconds until a room is clear that has been shut for as long as the wood burnt. */
+    private static int airing(GameTestHelper helper, boolean door) {
+        BathGaugeBlockEntity gauge = room(helper, 4, true, 0);
+        BlockPos sill = CORNER.offset(1, 0, 3);
+        BlockState state = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
+        helper.setBlock(sill, state);
+        helper.setBlock(sill.above(), state.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        gauge.rescan();
+        pass(helper, gauge, FIRE + 10);
+        expect(helper, !gauge.leaky() && gauge.smoke() > 90, "full of smoke: " + air(gauge));
+        if (door) {
+            helper.setBlock(sill, state.setValue(DoorBlock.OPEN, true));
+            helper.setBlock(sill.above(), state.setValue(DoorBlock.OPEN, true).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            gauge.rescan();
+            expect(helper, gauge.leaky(), "the door is open");
+        } else {
+            window(helper, gauge, true);
+        }
+        int seconds = 0;
+        while (!clear(gauge) && seconds < 300) {
+            pass(helper, gauge, 1);
+            seconds++;
+        }
+        return seconds;
     }
 
     /** With the window open from the start one survives, but the bath is not ready while the wood burns. */

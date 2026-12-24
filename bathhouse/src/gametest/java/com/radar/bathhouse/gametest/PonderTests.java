@@ -9,6 +9,8 @@ import com.radar.bathhouse.Bathhouse;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.board.BathBoardBlockEntity;
+import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.climate.BathAssessment;
 import com.radar.bathhouse.climate.BathQuality;
 import com.radar.bathhouse.climate.BathType;
@@ -45,6 +47,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -59,8 +62,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Bathhouse.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class PonderTests {
-    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "smoke",
-            "steam", "broom", "mist", "plunge_cold", "plunge_hot");
+    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "board", "smoke",
+            "gray", "black", "steam", "broom", "mist", "plunge_cold", "plunge_hot");
     private static final BlockPos CORNER = new BlockPos(2, 1, 2);
     private static final int AS_IT_IS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -186,10 +189,15 @@ public class PonderTests {
         stove = stove(helper, at(2, 1, 2));
         expect(helper, stove.firebox() == FireboxType.ELECTRIC && stove.chamber() == ChamberType.OPEN && stove.dressed(), "the electric stove: " + stove);
 
-        for (String stage : new String[]{"steam", "smoke", "room"}) {
+        for (String stage : new String[]{"steam", "smoke", "room", "board"}) {
             build(helper, stage);
             stove = stove(helper, stage.equals("steam") ? at(1, 2, 3) : at(4, 2, 4));
             expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && stove.chimney(null) && stove.dressed(), stage + ": " + stove);
+        }
+        for (String stage : new String[]{"gray", "black"}) {
+            build(helper, stage);
+            stove = stove(helper, at(4, 2, 4));
+            expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.CLOSED && !stove.chimney(null) && stove.dressed(), stage + " has no flue of its own: " + stove);
         }
         helper.succeed();
     }
@@ -292,15 +300,79 @@ public class PonderTests {
         gauge.rescan();
         bath = assess(gauge, 72, 50, 85);
         expect(helper, bath.type() == null && bath.variant() == SmokeVariant.BLACK, "without a flue, full of smoke: " + describe(bath));
+        // "Up to 20% heated white, 35% gray and 10% black."
+        expect(helper, SmokeVariant.WHITE.maxSmoke() == 20 && SmokeVariant.GRAY.maxSmoke() == 35 && SmokeVariant.BLACK.maxSmoke() == 10, "how much smoke is little");
+        helper.succeed();
+    }
 
-        // Aired through the smoke window, it is ready with the window still open.
-        BlockPos vent = at(2, 3, 5);
+    @GameTest(template = EMPTY)
+    public static void stageOfGrayIsGray(GameTestHelper helper) {
+        build(helper, "gray");
+        BathGaugeBlockEntity gauge = gauge(helper, at(2, 2, 4));
+        BathAssessment bath = assess(gauge, 71, 50, 26);
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.GRAY, "smoke of 26% does it no harm: " + describe(bath));
+        expect(helper, assess(gauge, 71, 50, 36).type() == null, "more than 35% does: " + describe(bath));
+
+        // "A chimney that stands on the stove makes it a bath heated white."
+        ChimneyBlock chimney = ModBlocks.CHIMNEY.get();
+        put(helper, at(4, 4, 4), flue(chimney, true, true));
+        put(helper, at(4, 5, 4), flue(chimney, true, true).setValue(ChimneyBlock.BUILT_IN, true));
+        natural(helper, "the chimney in the gap", at(4, 4, 4));
+        natural(helper, "the chimney above it", at(4, 5, 4));
+        gauge.rescan();
+        bath = assess(gauge, 71, 50, 0);
+        expect(helper, bath.variant() == SmokeVariant.WHITE, "without the gap: " + describe(bath));
+
+        build(helper, "gray");
+        gauge = gauge(helper, at(2, 2, 4));
+        BlockPos vent = at(2, 4, 5);
         put(helper, vent, helper.getBlockState(vent).setValue(SmokeVentBlock.OPEN, true));
         gauge.rescan();
-        bath = assess(gauge, 71, 46, 4);
-        expect(helper, gauge.scan().openVents().size() == 1, "the smoke window belongs to the room");
-        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.BLACK, "aired: " + describe(bath));
+        expect(helper, gauge.scan().openVents().size() == 1 && !gauge.leaky(), "the smoke window belongs to the room");
         helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stageOfBlackIsBlack(GameTestHelper helper) {
+        build(helper, "black");
+        BathGaugeBlockEntity gauge = gauge(helper, at(2, 2, 4));
+        BathAssessment bath = assess(gauge, 72, 40, 14);
+        expect(helper, bath.type() == null && bath.variant() == SmokeVariant.BLACK, "14% of smoke is too much: " + describe(bath));
+        bath = assess(gauge, 71, 55, 3);
+        expect(helper, bath.type() == BathType.STEAM && bath.variant() == SmokeVariant.BLACK, "aired: " + describe(bath));
+
+        BlockPos vent = at(2, 4, 5);
+        put(helper, vent, helper.getBlockState(vent).setValue(SmokeVentBlock.OPEN, true));
+        natural(helper, "the open window", vent);
+        gauge.rescan();
+        expect(helper, gauge.scan().openVents().size() == 1 && !gauge.leaky(), "the smoke window belongs to the room");
+        BlockPos sill = at(5, 1, 2);
+        for (BlockPos half : new BlockPos[]{sill, sill.above()}) {
+            put(helper, half, helper.getBlockState(half).setValue(DoorBlock.OPEN, true));
+        }
+        natural(helper, "the open door", sill);
+        gauge.rescan();
+        expect(helper, gauge.leaky(), "the door leads outside");
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY)
+    public static void stageOfTheBoardHasABoard(GameTestHelper helper) {
+        build(helper, "board");
+        helper.runAfterDelay(2, () -> {
+            BathGaugeBlockEntity gauge = gauge(helper, at(4, 2, 2));
+            BathAssessment bath = assess(gauge, 71, 34, 0);
+            expect(helper, bath.type() == null && bath.closest() == BathType.STEAM && bath.variant() == SmokeVariant.WHITE, "a lodge that is too dry: " + describe(bath));
+            BathBoardBlockEntity board = helper.getBlockEntity(at(3, 2, 4));
+            expect(helper, board.gauge() == gauge, "it finds the gauge");
+            board.write();
+            List<BoardPage> samples = BoardPage.samples();
+            expect(helper, samples.size() == 4 && samples.getFirst().title().equals(board.page().title()), "the scene shows what the game would write: " + board.page());
+            for (int i = 0; i < samples.size(); i++) {
+                expect(helper, samples.get(i).number() == i && samples.get(i).count() == samples.size() && !samples.get(i).lines().isEmpty(), "sample " + i + ": " + samples.get(i));
+            }
+            helper.succeed();
+        });
     }
 
     // ------------------------------------------------------------------------------------------------ plunges

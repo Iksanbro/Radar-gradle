@@ -23,6 +23,7 @@ import com.radar.bathhouse.plunge.PlungeScan;
 import com.radar.bathhouse.session.BathRewards;
 import com.radar.bathhouse.session.BathSessionTracker;
 import com.radar.bathhouse.stove.ChamberType;
+import com.radar.bathhouse.stove.FireboxType;
 import com.radar.bathhouse.stove.Flue;
 import com.radar.bathhouse.stove.StoneQuality;
 import com.radar.bathhouse.stove.StoveBlockEntity;
@@ -37,6 +38,8 @@ import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -204,11 +207,15 @@ final class BoardWriter {
     /** All but the headline. */
     private void clues(List<Clue> clues) {
         clues.stream().skip(1).forEach(clue -> sentence(switch (clue.tone()) {
-                case GOOD -> GREEN;
-                case TIP -> BLUE;
-                case SOON -> YELLOW;
-                case BAD -> RED;
-            }, Component.empty().append(clue.sign().component()).append(" ").append(withPlace(clue.text()))));
+            case GOOD -> GREEN;
+            case TIP -> BLUE;
+            case SOON -> YELLOW;
+            case BAD -> RED;
+        }, remark(clue.sign(), withPlace(clue.text()))));
+    }
+
+    private static Component remark(Pictogram sign, Component text) {
+        return Component.empty().append(sign.component()).append(" ").append(text);
     }
 
     private static Component withPlace(Component remark) {
@@ -336,7 +343,7 @@ final class BoardWriter {
                     paint(Component.translatable(effects.get(i).value().getDescriptionId()), color)));
         }
         row(Pictogram.HOURGLASS, "lasts", CHALK, text("minutes", BathRewards.duration(variant) / TICKS_PER_MINUTE));
-        return text("level", most, points, GUEST_POINTS);
+        return text("level", points, GUEST_POINTS);
     }
 
     private Component guests(BathGaugeBlockEntity gauge, BathType type) {
@@ -421,6 +428,45 @@ final class BoardWriter {
         }
         clues(PlungeClues.of(plunge).stream().filter(clue -> clue.tone() != Clue.Tone.TIP || clue.sign() == Pictogram.CLOCK).toList());
         return paint(Component.translatable(kind.translationKey()), kind.inRange(t) ? GREEN : YELLOW);
+    }
+
+    // ------------------------------------------------------------------------------------------------ samples
+
+    static List<BoardPage> samples() {
+        BathType type = BathType.STEAM;
+        List<BoardWriter> pages = Stream.generate(() -> new BoardWriter(null, null, null)).limit(4).toList();
+        BoardWriter page = pages.get(0);
+        page.row(Pictogram.THERMOMETER, "temperature", GREEN, text("degrees_of", 71, type.minTemperature(), type.maxTemperature()));
+        page.row(Pictogram.DROP, "humidity", YELLOW, text("percent_of", 34, type.minHumidity(), type.maxHumidity()));
+        page.row(Pictogram.SMOKE, "smoke", GREEN, text("percent_up_to", 2, fmt(SmokeVariant.WHITE.maxSmoke())));
+        page.row(Pictogram.SKULL, "fumes", GREEN, text("percent", 0));
+        page.row(Pictogram.ARROW, "settles", CHALK, text("degrees", 72));
+        page.row(Pictogram.SNOW, "outside", CHALK, text("degrees", 14));
+
+        page = pages.get(1);
+        page.sentence(RED, remark(Pictogram.LADLE, Component.translatable(CLUE + "too_dry", 34, type.minHumidity())));
+        page.sentence(BLUE, remark(Pictogram.STONES, Component.translatable(CLUE + "more_stones", 7, 9)));
+
+        page = pages.get(2);
+        page.row(Pictogram.LOG, "fire", GREEN, text("fire.burns", "12:40"));
+        page.row(Pictogram.STONES, "stones", YELLOW, text("stones.value", 7, 12, Component.translatable(StoneQuality.translationKey(3.0))));
+        page.row(Pictogram.FIRE, "heat_both", CHALK, text("heat_both.value", 480, 430));
+        page.row(Pictogram.ASH, "ash", GREEN, text("ash.value", 2, StovePartBlockEntity.MAX_ASH));
+        page.row(Pictogram.FLUE, "flue", GREEN, text("flue.out"));
+
+        page = pages.get(3);
+        page.row(Pictogram.TICK, "criterion.canon.steam", GREEN, text("bonus", 1));
+        page.row(Pictogram.TICK, "criterion.finish.steam", GREEN, text("bonus", 1));
+        page.row(Pictogram.CROSS, "criterion.stones", RED, text("bonus", 1));
+        List<Holder<MobEffect>> effects = type.effects();
+        for (int i = 0; i < effects.size(); i++) {
+            page.lines.add(new Line(sign(Pictogram.STAR, i == 0 ? text("level.first") : text("level.next", i + 1, 1 + 2 * i), YELLOW),
+                    paint(Component.translatable(effects.get(i).value().getDescriptionId()), YELLOW)));
+        }
+
+        List<Component> titles = List.of(paint(text("title", Component.translatable(type.translationKey()), Component.translatable(SmokeVariant.WHITE.translationKey())), YELLOW),
+                text("advice"), Component.translatable(FireboxType.BRICK.translationKey()), text("level", 2, GUEST_POINTS));
+        return IntStream.range(0, pages.size()).mapToObj(i -> new BoardPage(titles.get(i), List.copyOf(pages.get(i).lines), i, pages.size())).toList();
     }
 
     // ------------------------------------------------------------------------------------------------ chalk

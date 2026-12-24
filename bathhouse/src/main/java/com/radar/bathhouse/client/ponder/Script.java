@@ -2,6 +2,8 @@ package com.radar.bathhouse.client.ponder;
 
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.block.ChimneyBlock;
+import com.radar.bathhouse.board.BathBoardBlockEntity;
+import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.registry.ModParticles;
 import com.radar.bathhouse.stove.FireboxBlock;
@@ -209,6 +211,18 @@ final class Script {
             state = state.setValue(ChimneyBlock.joint(side), true);
         }
         return state;
+    }
+
+    /** A frame around a block, like the one a tap on the gauge puts there. */
+    Script mark(BlockPos pos, int ticks) {
+        scene.overlay().showOutline(PonderPalette.BLUE, pos, util.select().position(pos), ticks);
+        return this;
+    }
+
+    /** What stands on the board from now on. */
+    Script write(BlockPos board, BoardPage page) {
+        scene.world().modifyBlockEntity(board, BathBoardBlockEntity.class, written -> written.show(page));
+        return this;
     }
 
     // ------------------------------------------------------------------------------------------------ hands

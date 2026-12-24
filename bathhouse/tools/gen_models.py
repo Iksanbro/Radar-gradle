@@ -720,11 +720,11 @@ def bath_board():
         m.pull(x, 2, x + 1, 15, -15.2, -14.6, front, sides=('front', 'left', 'right'))
         m.pull(0, 0, 16, 2, -15.2, -13.4, front, sides=('front', 'up', 'down', end))
         if left:
-            m.swatch((3, 2, -14.9), (6, 2.8, -14.1), things, 0, 0, sides=('front', 'left', 'right', 'up'))
-            m.swatch((7.2, 2, -14.7), (9.2, 2.7, -14.0), things, 8, 0, sides=('front', 'left', 'right', 'up'))
+            m.swatch((4.5, 2, -14.9), (7.5, 2.8, -14.1), things, 0, 0, sides=('front', 'left', 'right', 'up'))
+            m.swatch((8.7, 2, -14.7), (10.7, 2.7, -14.0), things, 8, 0, sides=('front', 'left', 'right', 'up'))
         else:
-            m.swatch((8, 2, -15.1), (12, 2.6, -13.8), things, 0, 8, sides=('front', 'left', 'right', 'up'))
-            m.swatch((8.4, 2.6, -14.9), (11.6, 3.2, -14.0), things, 8, 8, sides=('front', 'left', 'right', 'up'))
+            m.swatch((7, 2, -15.1), (11, 2.6, -13.8), things, 0, 8, sides=('front', 'left', 'right', 'up'))
+            m.swatch((7.4, 2.6, -14.9), (10.6, 3.2, -14.0), things, 8, 8, sides=('front', 'left', 'right', 'up'))
         model('bath_board_' + half, m)
     states('bath_board', {'facing': FACINGS, 'half': ('left', 'right')}, lambda facing, half: variant('bath_board_' + half, FACINGS[facing]))
     flat_item('bath_board')

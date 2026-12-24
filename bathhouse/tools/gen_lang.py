@@ -426,7 +426,7 @@ L = {
     "bathhouse.board.signal": ("Редстоун-сигнал", "Redstone signal"),
     "bathhouse.board.signal.value": ("%s из 15", "%s of 15"),
     "bathhouse.board.signal.some": ("не у всех", "not for all"),
-    "bathhouse.board.level": ("До уровня %s: очков %s + %s", "Up to level %s: %s + %s points"),
+    "bathhouse.board.level": ("Очки: баня %s, гость до %s", "Points: bath %s, guest up to %s"),
     "bathhouse.board.level.first": ("Уровень 1", "Level 1"),
     "bathhouse.board.level.next": ("Уровень %s, от %s очков", "Level %s, from %s points"),
     "bathhouse.board.lasts": ("Действует", "Lasts"),
