@@ -18,6 +18,7 @@ import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.Thermometer;
+import com.radar.bathhouse.climate.WallMaterial;
 import com.radar.bathhouse.item.HandThermometerItem;
 import com.radar.bathhouse.network.ReadingPayload;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
@@ -99,6 +100,39 @@ public class AirTests {
     }
 
     // ------------------------------------------------------------------------------------------------ fumes
+
+    /** A lantern on the ceiling is neither a wall nor a reason to call a wooden room less wooden; but it does not stop up a hole either. */
+    @GameTest(template = EMPTY)
+    public static void furnitureIsNoWall(GameTestHelper helper) {
+        shell(helper, Blocks.OAK_PLANKS);
+        BathGaugeBlockEntity gauge = gauge(helper);
+        expect(helper, gauge.scan().volume() == 27 && gauge.scan().fraction(WallMaterial.WOOD) == 1.0, "an empty wooden room: " + gauge.scan().volume());
+        List<Block> things = List.of(Blocks.LANTERN, Blocks.CANDLE, Blocks.POTTED_FERN, Blocks.STONE_BRICK_WALL, Blocks.IRON_BARS, Blocks.CHAIN, Blocks.SKELETON_SKULL);
+        for (Block thing : things) {
+            helper.setBlock(new BlockPos(3, 3, 3), thing);
+            gauge.rescan();
+            expect(helper, gauge.scan().volume() == 27 && gauge.scan().fraction(WallMaterial.WOOD) == 1.0,
+                    thing + " in the middle: " + gauge.scan().volume() + " blocks of air, wood " + gauge.scan().fraction(WallMaterial.WOOD));
+        }
+        helper.setBlock(new BlockPos(3, 3, 3), Blocks.STONE);
+        gauge.rescan();
+        expect(helper, gauge.scan().volume() == 26 && gauge.scan().fraction(WallMaterial.WOOD) < 1.0, "a stone pillar is something else");
+        helper.setBlock(new BlockPos(3, 3, 3), Blocks.AIR);
+
+        BlockPos hole = new BlockPos(1, 3, 3);
+        helper.setBlock(hole, Blocks.LANTERN);
+        gauge.rescan();
+        expect(helper, gauge.leaky(), "the air gets out around a lantern in the wall");
+        // the thin parts of a bath are noticed all the same
+        helper.setBlock(hole, Blocks.OAK_PLANKS);
+        for (int y = 5; y <= 6; y++) {
+            helper.setBlock(new BlockPos(3, y, 3), ModBlocks.STOVE_PIPE.get());
+        }
+        gauge.rescan();
+        expect(helper, !gauge.leaky() && gauge.scan().volume() == 27 && gauge.scan().draftFlues().size() == 1,
+                "a pipe in the ceiling closes the room and draws: " + gauge.scan());
+        helper.succeed();
+    }
 
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void fumesMakeOneSick(GameTestHelper helper) {

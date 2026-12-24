@@ -3,6 +3,7 @@ package com.radar.bathhouse.registry;
 import com.radar.bathhouse.Bathhouse;
 import com.radar.bathhouse.block.ApplianceBlockEntity;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
+import com.radar.bathhouse.board.BathBoardBlockEntity;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
 import com.radar.bathhouse.plunge.PlungeStoveBlockEntity;
 import com.radar.bathhouse.stove.StoveBlockEntity;
@@ -39,6 +40,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BathGaugeBlockEntity>> BATH_GAUGE =
             BLOCK_ENTITIES.register("bath_gauge", () -> BlockEntityType.Builder.of(BathGaugeBlockEntity::new,
                     ModBlocks.BATH_GAUGE.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BathBoardBlockEntity>> BATH_BOARD =
+            BLOCK_ENTITIES.register("bath_board", () -> BlockEntityType.Builder.of(BathBoardBlockEntity::new,
+                    ModBlocks.BATH_BOARD.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PlungeStoveBlockEntity>> PLUNGE_STOVE =
             BLOCK_ENTITIES.register("plunge_stove", () -> BlockEntityType.Builder.of(PlungeStoveBlockEntity::new,

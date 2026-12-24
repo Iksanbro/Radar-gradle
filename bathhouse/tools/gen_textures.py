@@ -596,6 +596,38 @@ def gauge_lamp():
         out.save(q.over(p), 'block/bath_gauge_lamp' + ('_on' if on else ''))
 
 
+SLATE = ramp('#14191b', '#1f2629', '#2b3437', '#3a4649', '#525f61')
+FELT = ramp('#3a1513', '#5a221d', '#7c332a', '#9b4a3b', '#bb6a54')
+
+
+def bath_board():
+    """A slate in a wooden frame with a ledge for the chalk, two blocks wide. BoardRenderer writes on it."""
+    p = Paint(SLATE, 4.1, 32, 16)
+    whole, ledge = (0, 0, 31, 15), (0, 14, 31, 15)
+    p.clouds(whole, 0.7, 7, 3, 241).clouds(whole, 0.5, 11, 1.3, 242)
+    for x0, x1, y in ((4, 11, 4), (6, 9, 5), (17, 25, 8), (19, 28, 9), (9, 13, 11)):  # wiped, not washed
+        p.hline(x0, x1, y, 0.45)
+    p.hline(1, 30, 1, -1.5).vline(1, 1, 13, -1.0).hline(2, 30, 2, -0.4)  # the frame throws a shadow
+    p.fill((0, 0, 31, 0), OAK, 5.6).clouds((0, 0, 31, 0), 0.9, 5, 1, 243)
+    for x, d in ((0, 0.7), (31, -0.9)):
+        p.fill((x, 0, x, 15), OAK, 5.2).clouds((x, 0, x, 15), 0.9, 1, 4, 244 + x).vline(x, 0, 15, d)
+    p.fill(ledge, OAK, 5.4).clouds(ledge, 0.9, 6, 1, 246).hline(0, 31, 14, 0.9).hline(0, 31, 15, -1.3)
+    for x, y in ((0, 0), (31, 0), (0, 14), (31, 14)):  # the corners are joined
+        p.add(x, y, -1.6)
+    out.save(p.crop((0, 0, 15, 15)), 'block/bath_board_left')
+    out.save(p.crop((16, 0, 31, 15)), 'block/bath_board_right')
+
+    p = Paint(OAK, 4.6)  # sides and back
+    boards(p, FULL, OAK, 247, size=4, tone=4.6)
+    out.save(p, 'block/bath_board_wood')
+    p = Paint()  # what lies on the ledge: chalk, and a felt to wipe with
+    p.fill((0, 0, 7, 7), IVORY, 7.0).clouds((0, 0, 7, 7), 0.8, 2, 2, 248)
+    p.fill((8, 0, 15, 7), AMBER, 6.6).clouds((8, 0, 15, 7), 0.8, 2, 2, 249)
+    p.fill((0, 8, 7, 15), FELT, 4.6).clouds((0, 8, 7, 15), 1.0, 2, 2, 250)
+    boards(p, (8, 8, 15, 15), BIRCH, 251, size=4, tone=5.0)
+    out.save(p, 'block/bath_board_chalk')
+
+
 def smoke_vent():
     p = Paint(SPRUCE)
     boards(p, FULL, SPRUCE, 231, size=4, tone=4.6)
@@ -1465,6 +1497,20 @@ def items():
             p.hline(x, x + n - 1, y + dy, 1.8)
     out.save(p, 'item/ladle_water')
 
+    # ---- the bath board: a slate with three lines of chalk on it
+    p = Paint()
+    p.plate((0, 2, 15, 13), OAK, 5.2, 1.3, -1.6, seed=621)
+    p.fill((1, 3, 14, 11), SLATE, 4.0).clouds((1, 3, 14, 11), 0.7, 5, 2, 622).hline(1, 14, 3, -1.4).vline(1, 3, 11, -0.9)
+    p.hline(0, 15, 12, 1.0).hline(0, 15, 13, -0.6)
+    for y, words, tone in ((5, ((4, 11),), 7.4), (7, ((3, 6), (10, 12)), 6.4), (9, ((3, 5), (7, 8), (11, 12)), 6.0)):
+        for x0, x1 in words:
+            for x in range(x0, x1 + 1):
+                p.put(x, y, IVORY, tone)
+    p.put(10, 7, AMBER, 6.6).put(11, 7, AMBER, 6.6).put(12, 7, AMBER, 6.2).put(11, 9, GREEN, 6.4).put(12, 9, GREEN, 6.0)
+    p.put(3, 11, IVORY, 7.6).put(4, 11, IVORY, 7.0).put(3, 12, OAK, 3.4).put(4, 12, OAK, 3.4)
+    p.put(11, 11, FELT, 5.4).put(12, 11, FELT, 4.8).put(11, 12, OAK, 3.4).put(12, 12, OAK, 3.4)
+    out.save(p, 'item/bath_board')
+
     # ---- broom: a bundle of birch twigs, leaves pointing up
     p = Paint()
     handle(p, 2, 14, 6, OAK, 4.8)
@@ -1585,6 +1631,7 @@ if __name__ == '__main__':
     warm_lounger()
     bath_gauge()
     gauge_lamp()
+    bath_board()
     smoke_vent()
     plunge_walls()
     plunge_machines()

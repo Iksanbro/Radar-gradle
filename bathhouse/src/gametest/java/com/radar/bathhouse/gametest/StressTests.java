@@ -65,6 +65,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -651,7 +652,9 @@ public class StressTests {
                 BlockPos above = pistons.get(k).above();
                 boolean stayed = helper.getBlockState(above).is(block);
                 boolean moved = helper.getBlockState(above.above()).is(block);
-                if (block.defaultBlockState().hasBlockEntity()) {
+                if (block.defaultBlockState().getPistonPushReaction() == PushReaction.DESTROY) {
+                    expect(helper, !stayed && !moved, block + " is only hung up, a push takes it off the wall");
+                } else if (block.defaultBlockState().hasBlockEntity()) {
                     boolean keeps = ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(above, block.defaultBlockState()) != null;
                     expect(helper, stayed && keeps == (helper.getLevel().getBlockEntity(helper.absolutePos(above)) != null),
                             block + " must not move, or its contents would be lost");

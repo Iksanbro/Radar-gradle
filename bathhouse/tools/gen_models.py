@@ -705,6 +705,31 @@ def bath_gauge():
         hand_thermometer(i)
 
 
+def bath_board():
+    """A slate in a wooden frame, one model for either half, with chalk on the ledge of one and a felt on the other's."""
+    wood, things = tex('bath_board_wood'), tex('bath_board_chalk')
+    for half in ('left', 'right'):
+        left = half == 'left'
+        front = tex('bath_board_' + half)
+        m = Model(wood)
+        m.box((0, 0, -16), (16, 16, -15.2), {'front': (front, None), 'back': (wood, None), 'up': (wood, [0, 0, 16, 1]), 'down': (wood, [0, 1, 16, 2]),
+                                              ('left' if left else 'right'): (wood, [0, 0, 1, 16])})
+        end = 'left' if left else 'right'
+        m.pull(0, 15, 16, 16, -15.2, -14.6, front, sides=('front', 'up', 'down', end))
+        x = 0 if left else 15
+        m.pull(x, 2, x + 1, 15, -15.2, -14.6, front, sides=('front', 'left', 'right'))
+        m.pull(0, 0, 16, 2, -15.2, -13.4, front, sides=('front', 'up', 'down', end))
+        if left:
+            m.swatch((3, 2, -14.9), (6, 2.8, -14.1), things, 0, 0, sides=('front', 'left', 'right', 'up'))
+            m.swatch((7.2, 2, -14.7), (9.2, 2.7, -14.0), things, 8, 0, sides=('front', 'left', 'right', 'up'))
+        else:
+            m.swatch((8, 2, -15.1), (12, 2.6, -13.8), things, 0, 8, sides=('front', 'left', 'right', 'up'))
+            m.swatch((8.4, 2.6, -14.9), (11.6, 3.2, -14.0), things, 8, 8, sides=('front', 'left', 'right', 'up'))
+        model('bath_board_' + half, m)
+    states('bath_board', {'facing': FACINGS, 'half': ('left', 'right')}, lambda facing, half: variant('bath_board_' + half, FACINGS[facing]))
+    flat_item('bath_board')
+
+
 def hand_thermometer(i):
     """A picture in the inventory, a solid thing in the hand: the same picture, with the glass standing out of the board."""
     t = f'{NS}:item/hand_thermometer_{i}'
@@ -1090,6 +1115,7 @@ if __name__ == '__main__':
     steam_generator()
     warm_lounger()
     bath_gauge()
+    bath_board()
     smoke_vent()
     plunge_walls()
     plunge_bench()

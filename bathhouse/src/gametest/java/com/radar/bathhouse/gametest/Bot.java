@@ -135,6 +135,11 @@ final class Bot {
         }).toList();
     }
 
+    String read(Component text) {
+        fromMod(text);
+        return text.getString();
+    }
+
     boolean heard(String part) {
         return chat.stream().anyMatch(line -> line.contains(part));
     }

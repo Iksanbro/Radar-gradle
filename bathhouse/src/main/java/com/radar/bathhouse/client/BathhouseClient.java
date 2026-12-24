@@ -53,6 +53,7 @@ public final class BathhouseClient {
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.BATH_GAUGE.get(), GaugeRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.BATH_BOARD.get(), BoardRenderer::new);
     }
 
     private static void setup(FMLClientSetupEvent event) {

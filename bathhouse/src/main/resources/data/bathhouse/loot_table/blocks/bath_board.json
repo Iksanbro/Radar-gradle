@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "bathhouse:bath_board",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "bathhouse:bath_board",
+              "properties": {
+                "half": "left"
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "bathhouse:blocks/bath_board"
+}

@@ -1,6 +1,7 @@
 {
   "values": [
     "bathhouse:bath_gauge",
+    "bathhouse:bath_board",
     "bathhouse:smoke_vent",
     "bathhouse:water_barrel",
     "bathhouse:wooden_basin",

@@ -1,0 +1,320 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "bathhouse:block/bath_board_wood",
+  "bath_board_right": "bathhouse:block/bath_board_right",
+  "bath_board_wood": "bathhouse:block/bath_board_wood",
+  "bath_board_chalk": "bathhouse:block/bath_board_chalk"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    15.2
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_right",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#bath_board_wood",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "cullface": "south"
+    },
+    "up": {
+     "texture": "#bath_board_wood",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ],
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#bath_board_wood",
+     "uv": [
+      0,
+      1,
+      16,
+      2
+     ],
+     "cullface": "down"
+    },
+    "west": {
+     "texture": "#bath_board_wood",
+     "uv": [
+      0,
+      0,
+      1,
+      16
+     ],
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    15,
+    14.6
+   ],
+   "to": [
+    16,
+    16,
+    15.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_right",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#bath_board_right",
+     "uv": [
+      16,
+      0,
+      0,
+      0.6
+     ],
+     "cullface": "up"
+    },
+    "down": {
+     "texture": "#bath_board_right",
+     "uv": [
+      16,
+      0.4,
+      0,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#bath_board_right",
+     "uv": [
+      15.4,
+      0,
+      16,
+      1
+     ],
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    2,
+    14.6
+   ],
+   "to": [
+    1,
+    15,
+    15.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_right",
+     "uv": [
+      15,
+      1,
+      16,
+      14
+     ]
+    },
+    "east": {
+     "texture": "#bath_board_right",
+     "uv": [
+      15,
+      1,
+      15.6,
+      14
+     ]
+    },
+    "west": {
+     "texture": "#bath_board_right",
+     "uv": [
+      15.4,
+      1,
+      16,
+      14
+     ],
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    13.4
+   ],
+   "to": [
+    16,
+    2,
+    15.2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_right",
+     "uv": [
+      0,
+      14,
+      16,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#bath_board_right",
+     "uv": [
+      16,
+      14,
+      0,
+      15.8
+     ]
+    },
+    "down": {
+     "texture": "#bath_board_right",
+     "uv": [
+      16,
+      14.2,
+      0,
+      16
+     ],
+     "cullface": "down"
+    },
+    "west": {
+     "texture": "#bath_board_right",
+     "uv": [
+      14.2,
+      14,
+      16,
+      16
+     ],
+     "cullface": "west"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    2,
+    13.8
+   ],
+   "to": [
+    8,
+    2.6,
+    15.1
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      0,
+      8,
+      4,
+      8.6
+     ]
+    },
+    "east": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      0,
+      8,
+      1.3,
+      8.6
+     ]
+    },
+    "west": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      0,
+      8,
+      1.3,
+      8.6
+     ]
+    },
+    "up": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      0,
+      8,
+      4,
+      9.3
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    4.4,
+    2.6,
+    14
+   ],
+   "to": [
+    7.6,
+    3.2,
+    14.9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      8,
+      8,
+      11.2,
+      8.6
+     ]
+    },
+    "east": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      8,
+      8,
+      8.9,
+      8.6
+     ]
+    },
+    "west": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      8,
+      8,
+      8.9,
+      8.6
+     ]
+    },
+    "up": {
+     "texture": "#bath_board_chalk",
+     "uv": [
+      8,
+      8,
+      11.2,
+      8.9
+     ]
+    }
+   }
+  }
+ ]
+}

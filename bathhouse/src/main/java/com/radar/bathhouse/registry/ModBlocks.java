@@ -6,6 +6,7 @@ import com.radar.bathhouse.block.ApplianceType;
 import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.ChimneyBlock;
 import com.radar.bathhouse.block.SmokeVentBlock;
+import com.radar.bathhouse.board.BathBoardBlock;
 import com.radar.bathhouse.plunge.PlungeBenchBlock;
 import com.radar.bathhouse.plunge.PlungeChillerBlock;
 import com.radar.bathhouse.plunge.PlungeMaterial;
@@ -60,6 +61,14 @@ public final class ModBlocks {
                     .sound(SoundType.WOOD)
                     .noCollission()
                     .lightLevel(state -> state.getValue(BathGaugeBlock.ACTIVE) ? 4 : 0)));
+
+    public static final DeferredBlock<BathBoardBlock> BATH_BOARD = BLOCKS.register("bath_board",
+            () -> new BathBoardBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(0.8F)
+                    .sound(SoundType.WOOD)
+                    .noCollission()
+                    .pushReaction(PushReaction.DESTROY)));
 
     public static final DeferredBlock<SmokeVentBlock> SMOKE_VENT = BLOCKS.register("smoke_vent",
             () -> new SmokeVentBlock(BlockBehaviour.Properties.of()

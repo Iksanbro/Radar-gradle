@@ -23,7 +23,7 @@ import net.minecraft.util.Mth;
 
 /** The scales and needles of the gauge, the numbers on its plates and the red lamp that warns of fumes. The rest is the block's model. */
 final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
-    private static final RenderType PLAIN = RenderType.entitySolid(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
+    static final RenderType PLAIN = RenderType.entitySolid(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
     /** Centres of the two dials and of the plates below them, in pixels of the block; see bath_gauge() in tools/gen_models.py. */
     private static final float[] DIAL_X = {4.25F, 11.75F};
     private static final float DIAL_Y = 10.5F;
@@ -139,7 +139,7 @@ final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
     }
 
     /** A box of one colour, open towards the wall. */
-    private static void box(PoseStack.Pose pose, VertexConsumer buffer, float x0, float y0, float z0, float x1, float y1, float z1, int color, int light) {
+    static void box(PoseStack.Pose pose, VertexConsumer buffer, float x0, float y0, float z0, float x1, float y1, float z1, int color, int light) {
         quad(pose, buffer, color, light, 0, 0, 1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
         quad(pose, buffer, color, light, 0, 1, 0, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
         quad(pose, buffer, color, light, 0, -1, 0, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
@@ -147,7 +147,7 @@ final class GaugeRenderer implements BlockEntityRenderer<BathGaugeBlockEntity> {
         quad(pose, buffer, color, light, -1, 0, 0, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
     }
 
-    private static void quad(PoseStack.Pose pose, VertexConsumer buffer, int color, int light, float nx, float ny, float nz, float... corners) {
+    static void quad(PoseStack.Pose pose, VertexConsumer buffer, int color, int light, float nx, float ny, float nz, float... corners) {
         for (int i = 0; i < 12; i += 3) {
             buffer.addVertex(pose, corners[i], corners[i + 1], corners[i + 2])
                     .setColor(color)

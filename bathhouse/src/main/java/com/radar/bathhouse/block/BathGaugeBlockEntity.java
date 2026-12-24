@@ -408,6 +408,11 @@ public class BathGaugeBlockEntity extends BlockEntity {
         return Double.isNaN(temperature) ? 0 : Mth.clamp((int) Math.round(temperature / 8.0), 0, 15);
     }
 
+    /** The temperature outside, °C. */
+    public double outside() {
+        return level == null ? temperature() : ambient.temperature(level, worldPosition);
+    }
+
     /** The temperature the closed room comes to with all its stoves and appliances at full power, °C. */
     public double settles() {
         if (scan == null || level == null) {

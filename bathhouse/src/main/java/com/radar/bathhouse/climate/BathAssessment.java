@@ -109,7 +109,7 @@ public final class BathAssessment {
         }
         if (has(WALLS)) {
             list.add(Component.translatable("bathhouse.problem.walls", Component.translatable(closest.walls().translationKey()),
-                    BathClassifier.fmt(scan.fraction(closest.walls()) * 100.0), BathClassifier.fmt(BathType.REQUIRED_WALL_FRACTION * 100.0)));
+                    BathClassifier.fmt(Math.floor(scan.fraction(closest.walls()) * 100.0)), BathClassifier.fmt(BathType.REQUIRED_WALL_FRACTION * 100.0)));
         }
         if (has(VARIANT)) {
             list.add(Component.translatable("bathhouse.problem.variant", Component.translatable(closest.translationKey()),

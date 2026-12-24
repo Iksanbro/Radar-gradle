@@ -23,16 +23,19 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Flood-fills the air of a room starting at the gauge. Anything with a collision shape is a wall,
- * except open doors, trapdoors and fence gates, through which the fill escapes.
+ * except open doors, trapdoors and fence gates, through which the fill escapes, and things like lanterns, which the air
+ * goes round.
  * <p>Every gauge does this every other second, so the fill works on packed positions and reads blocks straight from
  * their chunk instead of making an object for every block it looks at.</p>
  */
 public final class RoomScanner {
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final double THIN = 2.0 / 16.0;
 
     private RoomScanner() {
     }
@@ -231,6 +234,23 @@ public final class RoomScanner {
         if (block instanceof BathGaugeBlock || block instanceof WaterVesselBlock vessel && vessel.type().low()) {
             return true;
         }
-        return state.getCollisionShape(level, pos).isEmpty();
+        if (state.isCollisionShapeFullBlock(level, pos)) {
+            return false;
+        }
+        VoxelShape shape = state.getCollisionShape(level, pos);
+        return shape.isEmpty() || isThin(shape) && !isFixture(state);
+    }
+
+    /** The parts of a bath: however thin a flue is, the fill has to notice it. */
+    private static boolean isFixture(BlockState state) {
+        Block block = state.getBlock();
+        return Flue.isFlue(state) || block instanceof FireboxBlock || block instanceof StovePartBlock || block instanceof ApplianceBlock
+                || block instanceof SmokeVentBlock || block instanceof WaterVesselBlock;
+    }
+
+    /** A lantern, a candle, a flower pot, a lone post: it reaches to none of the blocks beside it. */
+    private static boolean isThin(VoxelShape shape) {
+        return shape.min(Direction.Axis.X) >= THIN && shape.max(Direction.Axis.X) <= 1.0 - THIN
+                && shape.min(Direction.Axis.Z) >= THIN && shape.max(Direction.Axis.Z) <= 1.0 - THIN;
     }
 }

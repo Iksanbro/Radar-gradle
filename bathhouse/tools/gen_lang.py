@@ -9,7 +9,8 @@ import ponder_ru
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', 'src', 'main', 'resources', 'assets', 'bathhouse', 'lang')
-PONDER = os.path.join(HERE, '..', 'src', 'main', 'java', 'com', 'radar', 'bathhouse', 'client', 'ponder')
+JAVA = os.path.join(HERE, '..', 'src', 'main', 'java', 'com', 'radar', 'bathhouse')
+PONDER = os.path.join(JAVA, 'client', 'ponder')
 
 # key: (russian, english)
 L = {
@@ -53,7 +54,10 @@ L = {
     "block.bathhouse.warm_lounger.tooltip": ("Подогреваемый мрамор (редстоун). В туманнице на нём парение идёт вдвое быстрее.", "Heated marble (redstone). In a mist hall sessions go twice as fast on it."),
     "block.bathhouse.bath_gauge": ("Банный термогигрометр", "Bath Thermo-hygrometer"),
     "block.bathhouse.bath_gauge.tooltip": ("Повесьте на стену закрытой парной: он определит тип бани, уровень парения и выдаст эффекты.", "Hang it in a closed steam room: it decides the bath type, the steam level and grants the buffs."),
-    "block.bathhouse.bath_gauge.tooltip2": ("Левый циферблат — температура, правый — влажность. Зелёная лампа — баня готова, красная мигает — угар! ПКМ — подробный отчёт, компаратор — температура.", "Left dial: temperature, right dial: humidity. A green lamp means the bath is ready, a blinking red one means fumes! Right-click for a report; comparators read the temperature."),
+    "block.bathhouse.bath_gauge.tooltip2": ("Левый циферблат — температура, правый — влажность. Зелёная лампа — баня готова, красная мигает — угар! Постучите по стеклу (ПКМ): прямо в парной станет видно, чего не хватает. Компаратор — температура.", "Left dial: temperature, right dial: humidity. A green lamp means the bath is ready, a blinking red one means fumes! Tap the glass (right-click) and the room itself shows what is missing. Comparators read the temperature."),
+    "block.bathhouse.bath_board": ("Банная доска", "Bath Board"),
+    "block.bathhouse.bath_board.tooltip": ("Повесьте в парной или рядом, не дальше %s блоков от прибора: на ней мелом написано всё о бане, печи, уровне парения, гостях и купели.", "Hang it in the steam room or within %s blocks of the gauge: the bath, its stove, steam level and guests, and the plunge, all written in chalk."),
+    "block.bathhouse.bath_board.tooltip2": ("Шириной в два блока. Щелчок по правой половине — следующая страница, по левой — предыдущая.", "Two blocks wide. Click the right half for the next page, the left half to go back."),
     "block.bathhouse.smoke_vent": ("Волоковое окно", "Smoke Window"),
     "block.bathhouse.smoke_vent.tooltip": ("ПКМ — открыть или закрыть. Открытое выпускает дым, пар и немного тепла.", "Right-click to open or close. Open, it lets out smoke, steam and some heat."),
     # ---- water
@@ -83,7 +87,7 @@ L = {
     "block.bathhouse.plunge_chiller": ("Охладитель купели", "Plunge Chiller"),
     "block.bathhouse.plunge_chiller.tooltip": ("От редстоун-сигнала остужает воду студёной купели даже в жарких краях.", "Powered by redstone, cools a cold plunge even in hot lands."),
     "block.bathhouse.plunge_thermometer": ("Термометр купели", "Plunge Thermometer"),
-    "block.bathhouse.plunge_thermometer.tooltip": ("Ставится в стенку купели на уровне края: находит чашу, держит температуру, отчёт по ПКМ.", "Goes into the plunge wall at rim height: finds the basin, keeps the temperature, right-click for a report."),
+    "block.bathhouse.plunge_thermometer.tooltip": ("Ставится в стенку купели на уровне края: находит чашу и держит температуру. ПКМ — подсказки у самой купели.", "Goes into the plunge wall at rim height: finds the basin and keeps the temperature. Right-click for hints at the plunge itself."),
     "block.bathhouse.plunge_thermometer.tooltip2": ("Лёд или снег по термометру — остудить воду; цветок — заварить травы.", "Ice or snow on the thermometer chills the water; a flower steeps herbs."),
     "block.bathhouse.sawdust": ("Опилки", "Sawdust"),
     "block.bathhouse.sawdust.tooltip": ("Кедровые и липовые опилки — среда опилочной купели. В них вязнешь.", "Cedar and linden shavings: the medium of a sawdust plunge. You sink into them."),
@@ -272,7 +276,7 @@ L = {
     "bathhouse.clue.door": ("Открыто: сюда уходит жар", "Open: the heat gets out here"),
     "bathhouse.clue.opening": ("Здесь дыра", "There is a hole here"),
     "bathhouse.clue.too_large": ("Слишком просторно: %s блоков из %s", "Too large: %s blocks of %s"),
-    "bathhouse.clue.no_walls": ("Повесьте прибор на стену закрытой комнаты, до %s блоков", "Hang it on the wall of a closed room of up to %s blocks"),
+    "bathhouse.clue.no_walls": ("Повесьте прибор на стену закрытой комнаты, до %s блоков", "Hang the gauge on the wall of a closed room of up to %s blocks"),
     "bathhouse.clue.too_small": ("Слишком тесно: %s блоков, нужно %s", "Too small: %s blocks, it needs %s"),
     "bathhouse.clue.smoke_leaves": ("Дым уходит: %s%%, нужно до %s%%", "The smoke leaves: %s%%, needs %s%%"),
     "bathhouse.clue.let_smoke_out": ("Откройте: дыма %s%%, а нужно до %s%%", "Open it: %s%% smoke, needs %s%%"),
@@ -335,6 +339,132 @@ L = {
     "bathhouse.clue.plunge.too_warm": ("Сама остынет только до %s°: бросьте льда или снега", "By itself it only cools to %s°: toss in ice or snow"),
     "bathhouse.clue.plunge.cooling": ("Остывает; со льдом быстрее", "Cooling down; ice makes it faster"),
 
+    # ---- the bath board
+    "bathhouse.board.none.title": ("Банная доска", "Bath Board"),
+    "bathhouse.board.none": ("Рядом нет ни бани, ни купели. Повесьте доску не дальше %s блоков от термогигрометра или термометра купели.", "No bath and no plunge nearby. Hang the board within %s blocks of a bath gauge or a plunge thermometer."),
+    "bathhouse.board.bath": ("Баня", "Bath"),
+    "bathhouse.board.title": ("%s %s", "%s %s"),
+    "bathhouse.board.no_room": ("Парная не закрыта, и жар уходит. Закройте двери, люки и дыры; воздуха в ней может быть до %s блоков.", "The steam room is not closed and loses its heat. Shut doors, hatches and holes; it may have up to %s blocks of air."),
+    "bathhouse.board.open": ("Парная открыта, жар уходит наружу", "The steam room is open and loses its heat"),
+    "bathhouse.board.degrees": ("%s°", "%s°"),
+    "bathhouse.board.degrees_of": ("%s° (%s–%s°)", "%s° (%s–%s°)"),
+    "bathhouse.board.degrees_from_to": ("%s–%s°", "%s–%s°"),
+    "bathhouse.board.percent": ("%s%%", "%s%%"),
+    "bathhouse.board.percent_of": ("%s%% (%s–%s%%)", "%s%% (%s–%s%%)"),
+    "bathhouse.board.percent_up_to": ("%s%% (до %s%%)", "%s%% (up to %s%%)"),
+    "bathhouse.board.percent_from": ("%s%% (от %s%%)", "%s%% (needs %s%%)"),
+    "bathhouse.board.blocks": ("%s м³", "%s m³"),
+    "bathhouse.board.blocks_count": ("%s бл.", "%s blocks"),
+    "bathhouse.board.buckets": ("%s из %s вёдер", "%s of %s buckets"),
+    "bathhouse.board.seconds": ("%s с", "%s s"),
+    "bathhouse.board.minutes": ("%s мин", "%s min"),
+    "bathhouse.board.bonus": ("+%s", "+%s"),
+    "bathhouse.board.yes": ("да", "yes"),
+    "bathhouse.board.no": ("нет", "no"),
+    "bathhouse.board.nothing": ("нет", "none"),
+    "bathhouse.board.temperature": ("Температура", "Temperature"),
+    "bathhouse.board.humidity": ("Влажность", "Humidity"),
+    "bathhouse.board.smoke": ("Дым", "Smoke"),
+    "bathhouse.board.fumes": ("Угарный газ", "Fumes"),
+    "bathhouse.board.settles": ("Прогреется до", "Warms up to"),
+    "bathhouse.board.outside": ("Снаружи", "Outside"),
+    "bathhouse.board.advice": ("Что сделать", "What to Do"),
+    "bathhouse.board.advice.nothing": ("Всё как надо: парьтесь на здоровье!", "All is well: enjoy your bath!"),
+    "bathhouse.board.clue.door": ("Закройте дверь или люк: уходит жар", "Close the door or hatch: the heat gets out"),
+    "bathhouse.board.clue.opening": ("Заделайте дыру: уходит жар", "Fill the hole: the heat gets out"),
+    "bathhouse.board.clue.let_smoke_out": ("Откройте волоковое окно или дверь: дыма %s%%, нужно до %s%%", "Open a smoke window or a door: %s%% smoke, needs %s%%"),
+    "bathhouse.board.clue.flue_blocked": ("Труба упёрлась в блок: освободите её конец", "A block stops the flue: clear its end"),
+    "bathhouse.board.clue.chamber.mist": ("На топку нужен котёл", "The firebox needs a boiler on top"),
+    "bathhouse.board.clue.chamber.steam": ("На топку нужна внутренняя каменка", "The firebox needs an inner heater on top"),
+    "bathhouse.board.clue.chamber.ember": ("На топку нужна внешняя каменка", "The firebox needs an outer heater on top"),
+    "bathhouse.board.clue.no_signal": ("Прибор не работает: подайте сигнал редстоуна", "A device is off: give it a redstone signal"),
+    "bathhouse.board.clue.no_water": ("Залейте воду в котёл или парогенератор", "Pour water into the boiler or the generator"),
+    "bathhouse.board.clue.no_ash_pit": ("Под топку нужен зольник: без него огонь горит вполсилы", "The firebox needs an ash pit below: without it the fire is weak"),
+    "bathhouse.board.clue.window_open": ("Закройте волоковое окно: уходит жар", "Shut the smoke window: the heat gets out"),
+    "bathhouse.board.clue.too_hot": ("Жарко: %s°, нужно до %s°. Откройте дверь или окно", "Too hot: %s°, needs %s°. Open a door or a window"),
+    "bathhouse.board.clue.walls.wood": ("Дерева %s%%, а нужно %s%%: обшейте стены деревом", "%s%% wood, needs %s%%: line the walls with wood"),
+    "bathhouse.board.clue.walls.stone": ("Камня %s%%, а нужно %s%%: обложите стены камнем", "%s%% stone, needs %s%%: line the walls with stone"),
+    "bathhouse.board.clue.ash_pit": ("Зольник под топкой даст +1 очко уровня", "An ash pit below the firebox adds a point"),
+    "bathhouse.board.clue.plunge.gap": ("Стенка купели прервана: поставьте недостающий блок", "The plunge wall is broken: put in the missing block"),
+    "bathhouse.board.room": ("Парная", "Steam Room"),
+    "bathhouse.board.air": ("Воздух", "Air"),
+    "bathhouse.board.material.wood": ("Стены: дерево", "Walls: wood"),
+    "bathhouse.board.material.stone": ("Стены: камень", "Walls: stone"),
+    "bathhouse.board.material.glass": ("Стены: стекло", "Walls: glass"),
+    "bathhouse.board.material.insulation": ("Стены: войлок", "Walls: felt"),
+    "bathhouse.board.material.other": ("Стены: прочее", "Walls: other"),
+    "bathhouse.board.windows": ("Волоковые окна", "Smoke windows"),
+    "bathhouse.board.windows.open": ("открыто %s из %s", "%s of %s open"),
+    "bathhouse.board.draft_flues": ("Вытяжки в парной", "Room flues"),
+    "bathhouse.board.fire": ("Дрова", "Firewood"),
+    "bathhouse.board.fire.burns": ("ещё %s", "%s left"),
+    "bathhouse.board.fire.out": ("не топится", "not lit"),
+    "bathhouse.board.heater": ("Каменка", "Heater"),
+    "bathhouse.board.heat": ("Жар топки", "Firebox"),
+    "bathhouse.board.heat_both": ("Топка и камни", "Firebox and stones"),
+    "bathhouse.board.heat_both.value": ("%s°, %s°", "%s°, %s°"),
+    "bathhouse.board.boiler": ("Вода в котле", "Boiler water"),
+    "bathhouse.board.stones": ("Камни", "Stones"),
+    "bathhouse.board.stones.value": ("%s из %s, %s", "%s of %s, %s"),
+    "bathhouse.board.pipe": ("Труба до каменки", "Pipe to the heater"),
+    "bathhouse.board.ash": ("Зольник", "Ash pit"),
+    "bathhouse.board.ash.value": ("зола %s из %s", "ash %s of %s"),
+    "bathhouse.board.flue": ("Дым", "Smoke"),
+    "bathhouse.board.flue.out": ("уходит в трубу", "goes up the flue"),
+    "bathhouse.board.flue.none": ("идёт в парную", "goes into the room"),
+    "bathhouse.board.flue.inside": ("труба кончается в парной", "the flue ends inside"),
+    "bathhouse.board.flue.blocked": ("труба перекрыта", "the flue is blocked"),
+    "bathhouse.board.flue.damper": ("шибер закрыт", "the damper is shut"),
+    "bathhouse.board.flue.pull": ("труба тянет на %s%%", "the flue draws %s%%"),
+    "bathhouse.board.cladding": ("Облицовка", "Cladding"),
+    "bathhouse.board.holds": ("Держит в парной", "Keeps the room at"),
+    "bathhouse.board.several": ("%s ×%s", "%s ×%s"),
+    "bathhouse.board.works": ("Работает", "Works"),
+    "bathhouse.board.works.some": ("%s из %s", "%s of %s"),
+    "bathhouse.board.water": ("Вода", "Water"),
+    "bathhouse.board.marble_heat": ("Мрамор", "Marble"),
+    "bathhouse.board.signal": ("Редстоун-сигнал", "Redstone signal"),
+    "bathhouse.board.signal.value": ("%s из 15", "%s of 15"),
+    "bathhouse.board.signal.some": ("не у всех", "not for all"),
+    "bathhouse.board.level": ("До уровня %s: очков %s + %s", "Up to level %s: %s + %s points"),
+    "bathhouse.board.level.first": ("Уровень 1", "Level 1"),
+    "bathhouse.board.level.next": ("Уровень %s, от %s очков", "Level %s, from %s points"),
+    "bathhouse.board.lasts": ("Действует", "Lasts"),
+    "bathhouse.board.criterion.canon.steam": ("Массивная печь с зольником", "Massive stove, ash pit"),
+    "bathhouse.board.criterion.canon.ember": ("Внешняя каменка с зольником", "Outer heater, ash pit"),
+    "bathhouse.board.criterion.canon.mist": ("Тёплый мраморный лежак", "Warm marble lounger"),
+    "bathhouse.board.criterion.finish.steam": ("Дерева от 80%%", "Wood: 80%% or more"),
+    "bathhouse.board.criterion.finish.ember": ("Дерева от 80%%", "Wood: 80%% or more"),
+    "bathhouse.board.criterion.finish.mist": ("Камня от 80%%", "Stone: 80%% or more"),
+    "bathhouse.board.criterion.marble": ("Мрамора от 30%%", "Marble: 30%% or more"),
+    "bathhouse.board.criterion.stones": ("Каменка полна хороших камней", "Heater full of good stones"),
+    "bathhouse.board.criterion.black": ("Топится по-чёрному", "Heated black"),
+    "bathhouse.board.guests": ("Кто парится", "In the Steam"),
+    "bathhouse.board.guests.more": ("и ещё %s", "and %s more"),
+    "bathhouse.board.guest.steams": ("%s из %s с, уровень %s", "%s of %s s, level %s"),
+    "bathhouse.board.guest.fails": ("неудачно: %s из %s с", "failing: %s of %s s"),
+    "bathhouse.board.guest.waits": ("ждёт, баня не готова", "waiting: not ready yet"),
+    "bathhouse.board.rules": ("Как париться", "How to Steam"),
+    "bathhouse.board.rules.stay": ("Пробыть в парной", "Stay inside for"),
+    "bathhouse.board.rules.steady": ("Ровный климат", "Steady climate"),
+    "bathhouse.board.rules.steady.value": ("%s–%s°, %s–%s%%", "%s–%s°, %s–%s%%"),
+    "bathhouse.board.rules.ritual": ("Ритуал", "Ritual"),
+    "bathhouse.board.rules.unbroken": ("Без перерывов", "No breaks"),
+    "bathhouse.board.rules.unbroken.value": ("не выходить", "do not step out"),
+    "bathhouse.board.rules.points": ("Климат, ритуал и парение без перерывов дают по очку к уровню.", "The climate, the ritual and no breaks are worth one point each."),
+    "bathhouse.board.rules.fails": ("Баня неправильная: через %s с она ослабит (%s).", "This bath is wrong: after %s s it weakens (%s)."),
+    "bathhouse.board.plunge": ("Купель", "Plunge"),
+    "bathhouse.board.plunge.none": ("Чаши не видно", "No basin in sight"),
+    "bathhouse.board.plunge.water": ("Вода", "Water"),
+    "bathhouse.board.plunge.sawdust": ("Опилки", "Sawdust"),
+    "bathhouse.board.plunge.best": ("Лучше всего", "Best"),
+    "bathhouse.board.plunge.settles": ("Дойдёт до", "Will reach"),
+    "bathhouse.board.plunge.basin": ("Чаша", "Basin"),
+    "bathhouse.board.plunge.basin.heated": ("%s м³, скамей %s, печей %s", "%s m³, benches %s, stoves %s"),
+    "bathhouse.board.plunge.basin.cold": ("%s м³, охладителей %s", "%s m³, chillers %s"),
+    "bathhouse.board.plunge.insulated": ("Тёплые стенки", "Insulated walls"),
+    "bathhouse.board.plunge.herbs": ("Травы", "Herbs"),
+
     # ---- rewards and action bar
     "bathhouse.reward": ("Славно пропарились: %s %s — %s! Получено: %s", "A fine steam: %s %s — %s! Received: %s"),
     "bathhouse.reward.plunge": ("%s — %s! Получено: %s", "%s — %s! Received: %s"),
@@ -387,6 +517,19 @@ L = {
 }
 
 
+def check_board():
+    """What the board says in other words: the same remarks as in BoardWriter, with the same numbers in them."""
+    with open(os.path.join(JAVA, 'board', 'BoardWriter.java'), encoding='utf-8') as f:
+        here = set(re.findall(r'"([a-z_.]+)"', re.search(r'HERE = Set\.of\((.*?)\);', f.read(), re.S).group(1)))
+    assert here == {k[len('bathhouse.board.clue.'):] for k in L if k.startswith('bathhouse.board.clue.')}
+    for key in here:
+        for clue, board in zip(L['bathhouse.clue.' + key], L['bathhouse.board.clue.' + key]):
+            assert clue.count('%s') == board.count('%s'), key
+    for key, (_, en) in L.items():
+        if key.startswith('bathhouse.clue.') and re.search(r'\b(here|this blocks|these blocks)\b', en, re.I):
+            assert key[len('bathhouse.clue.'):] in here, key + ' makes no sense on the board'
+
+
 def ponder():
     """The texts of the teaching scenes: the English ones out of the scenes, the Russian ones out of ponder_ru.py."""
     scenes = {}
@@ -417,6 +560,7 @@ def ponder():
 
 
 if __name__ == '__main__':
+    check_board()
     L.update(ponder())
     os.makedirs(ROOT, exist_ok=True)
     for index, name in ((0, 'ru_ru'), (1, 'en_us')):

@@ -52,6 +52,8 @@ public final class BathClues {
     /** Stones give steam from here on, °C. */
     private static final double STEAMING = 100.0;
     private static final int ENOUGH_CLADDING = 2;
+    /** Squared distance in blocks from which on something is no longer right beside the gauge. */
+    private static final double BESIDE = 5.0;
 
     private final BathGaugeBlockEntity gauge;
     private final Level level;
@@ -435,6 +437,10 @@ public final class BathClues {
             marked.add(nearest.get(i));
             missing -= wrong.get(nearest.get(i));
         }
+        marked.stream().filter(pos -> pos.distSqr(at) >= BESIDE).findFirst().ifPresent(pos -> { // the label hangs here, not right over the gauge
+            marked.remove(pos);
+            marked.addFirst(pos);
+        });
         addAll(tone, Pictogram.WALL, key, marked.isEmpty() ? List.of(at) : marked, fmt(Math.floor(share * 100.0)), fmt(needed * 100.0));
     }
 

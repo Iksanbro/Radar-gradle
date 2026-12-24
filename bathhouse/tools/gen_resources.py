@@ -59,11 +59,21 @@ def data():
             }],
             'random_sequence': f'{NS}:blocks/{name}',
         })
+    write(f'data/{NS}/loot_table/blocks/bath_board.json', {  # two blocks, one board
+        'type': 'minecraft:block',
+        'pools': [{
+            'rolls': 1.0, 'bonus_rolls': 0.0,
+            'entries': [{'type': 'minecraft:item', 'name': f'{NS}:bath_board', 'conditions': [
+                {'condition': 'minecraft:block_state_property', 'block': f'{NS}:bath_board', 'properties': {'half': 'left'}}]}],
+            'conditions': [{'condition': 'minecraft:survives_explosion'}],
+        }],
+        'random_sequence': f'{NS}:blocks/bath_board',
+    })
 
     write('data/minecraft/tags/block/mineable/pickaxe.json', {'values': [f'{NS}:{n}' for n in
           FIREBOXES + STOVE_PARTS + FLUES + APPLIANCES + ['copper_basin', 'plunge_stove', 'plunge_chiller', 'plunge_wall_tile']]})
     write('data/minecraft/tags/block/mineable/axe.json', {'values': [f'{NS}:{n}' for n in
-          ['bath_gauge', 'smoke_vent', 'water_barrel', 'wooden_basin', 'plunge_wall_wood', 'plunge_wall_composite', 'plunge_bench', 'plunge_thermometer']]})
+          ['bath_gauge', 'bath_board', 'smoke_vent', 'water_barrel', 'wooden_basin', 'plunge_wall_wood', 'plunge_wall_composite', 'plunge_bench', 'plunge_thermometer']]})
     write('data/minecraft/tags/block/mineable/shovel.json', {'values': [f'{NS}:sawdust']})
 
     def opt(values):
@@ -125,6 +135,7 @@ def data():
     # recipes: gauge and appliances
     shaped('bath_gauge', ['PGP', 'CRC'], {'P': '#minecraft:planks', 'G': 'minecraft:glass_pane',
                                           'C': 'minecraft:copper_ingot', 'R': 'minecraft:redstone'})
+    shaped('bath_board', ['PPP', 'SCS', 'PPP'], {'P': '#minecraft:planks', 'S': 'minecraft:cobbled_deepslate', 'C': 'minecraft:bone_meal'})
     shaped('steam_generator', ['IGI', 'ICI', 'IRI'], {'I': 'minecraft:iron_ingot', 'G': 'minecraft:glass',
                                                       'C': 'minecraft:cauldron', 'R': 'minecraft:redstone'})
     shaped('warm_lounger', ['QQQ', 'CRC'], {'Q': 'minecraft:calcite', 'C': 'minecraft:copper_ingot', 'R': 'minecraft:redstone'})
