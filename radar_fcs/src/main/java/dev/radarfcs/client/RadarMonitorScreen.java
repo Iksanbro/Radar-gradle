@@ -341,8 +341,12 @@ public final class RadarMonitorScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         RadarMonitorBlockEntity m = monitor();
         if (m == null) return;
-        g.drawString(font, Component.translatable("radar_fcs.monitor_gui.targets", m.blips().size(), m.radarCount(),
-                m.mapSide()), left + 8, top + H - 16, 0x7FD4FF, false);
+        int beyond = 0;
+        for (Blip b : m.blips()) if (!m.onScreen(b.dx(), b.dz())) beyond++;
+        int onMap = m.blips().size() - beyond;
+        g.drawString(font, beyond == 0 ? Component.translatable("radar_fcs.monitor_gui.targets", onMap, m.radarCount(), m.mapSide())
+                : Component.translatable("radar_fcs.monitor_gui.targets_beyond", onMap, beyond, m.radarCount(), m.mapSide()),
+                left + 8, top + H - 16, 0x7FD4FF, false);
         if (sideLabel != null) g.drawString(font, Component.translatable("radar_fcs.monitor_gui.side"), sideLabel[0], sideLabel[1], 0xC0C0C0, false);
         switch (tab) {
             case SCOPE -> renderScope(g, m, mouseX, mouseY);
@@ -455,7 +459,7 @@ public final class RadarMonitorScreen extends Screen {
             if (always && !mk.name().isEmpty()) labels.add(label(mk.name(), p[0] + 6, p[1], col, LabelLayout.RANK_MINOR));
         }
         for (Blip b : m.blips()) {
-            float[] p = map.toScreen(b.dx(), b.dz());
+            float[] p = RadarMonitorRenderer.place(map, b);              // назначенная цель вне вида карты - у её края
             if (p == null) continue;
             int ic = m.icon(b.category());
             float sz = 3.5f * MonitorIcons.SIZES[MonitorIcons.size(ic)];
@@ -463,7 +467,8 @@ public final class RadarMonitorScreen extends Screen {
             icon(g, MonitorIcons.shape(ic), p[0], p[1], sz, col);
             if ((b.flags() & RadarMonitorBlockEntity.FLAG_EXCLUDED) != 0) RadarMonitorRenderer.crossOut(map, p[0], p[1], sz);
             if ((b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) != 0) {
-                g.renderOutline((int) (p[0] - sz - 3), (int) (p[1] - sz - 3), (int) (2 * sz + 7), (int) (2 * sz + 7), 0xFFFFFF40);
+                g.renderOutline((int) (p[0] - sz - 3), (int) (p[1] - sz - 3), (int) (2 * sz + 7), (int) (2 * sz + 7), RadarMonitorRenderer.DESIGNATED);
+                if (map.toScreen(b.dx(), b.dz()) == null) map.arrowOut(b.dx(), b.dz(), p, sz + 4, 8, 2, RadarMonitorRenderer.DESIGNATED);
             }
             double d = Math.hypot(p[0] - mouseX, p[1] - mouseY);
             if (d < best) {
@@ -482,7 +487,7 @@ public final class RadarMonitorScreen extends Screen {
         // наведённая отметка: рамка, подпись (в режиме «при наведении») и сведения справа
         List<Component> info = List.of();
         if (hovered != null) {
-            float[] p = map.toScreen(hovered.dx(), hovered.dz());
+            float[] p = RadarMonitorRenderer.place(map, hovered);
             if (p != null) g.renderOutline((int) p[0] - 6, (int) p[1] - 6, 13, 13, 0xFFFFFFFF);
             if (!always && !hovered.tag().isEmpty() && p != null) labels.add(label(hovered.tag(), p[0] + 8, p[1], 0xFFFFFFFF, LabelLayout.RANK_HOVER));
             info = describe(m, hovered);
@@ -595,11 +600,11 @@ public final class RadarMonitorScreen extends Screen {
             if (excl) g.fill(lx + 14, y + 6, lx + 14 + Math.min(150, font.width(b.name())), y + 7, 0xFFFF5A5A);
             Track.Kind[] kinds = Track.Kind.values();
             String kind = b.kind() >= 0 && b.kind() < kinds.length ? kinds[b.kind()].name().toLowerCase(Locale.ROOT) : "external";
-            g.drawString(font, Component.translatable("radar_fcs.monitor_gui.kind." + kind), lx + 170, y + 2, 0xA0A0A0, false);
+            g.drawString(font, kindText(m, b, kind), lx + 170, y + 2, 0xA0A0A0, false);
             String dist = Component.translatable("radar_fcs.monitor_gui.dist", String.format(Locale.ROOT, "%.0f", Math.hypot(b.dx(), b.dz())))
                     .getString();
             String spd = Component.translatable("radar_fcs.monitor_gui.speed", String.format(Locale.ROOT, "%.0f", b.speed())).getString();
-            g.drawString(font, dist, lx + 300 - font.width(dist), y + 2, 0xC0C0C0, false);
+            g.drawString(font, dist, lx + 345 - font.width(dist), y + 2, 0xC0C0C0, false);
             g.drawString(font, spd, lx + lw - 4 - font.width(spd), y + 2, 0xC0C0C0, false);
         }
         g.drawString(font, Component.translatable("radar_fcs.monitor_gui.list_hint").withStyle(ChatFormatting.GRAY), lx, top + 30, 0xA0A0A0, false);
@@ -655,6 +660,12 @@ public final class RadarMonitorScreen extends Screen {
         }
     }
 
+    /** Тип цели; у цели, которую радары видят за краем карты, - с пометкой «за картой». */
+    private static net.minecraft.network.chat.MutableComponent kindText(RadarMonitorBlockEntity m, Blip b, String kind) {
+        var c = Component.translatable("radar_fcs.monitor_gui.kind." + kind);
+        return m.onScreen(b.dx(), b.dz()) ? c : c.append(", ").append(Component.translatable("radar_fcs.monitor_gui.beyond"));
+    }
+
     /** Две строки о цели: имя, состояние, тип; координаты, дальность, высота, скорость. */
     static List<Component> describe(RadarMonitorBlockEntity m, Blip b) {
         Vec3 c = m.center();
@@ -669,7 +680,7 @@ public final class RadarMonitorScreen extends Screen {
                 .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
                 .append(Component.translatable("radar_fcs.monitor_gui.state." + state).withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(", ").withStyle(ChatFormatting.GRAY))
-                .append(Component.translatable("radar_fcs.monitor_gui.kind." + kind).withStyle(ChatFormatting.GRAY));
+                .append(kindText(m, b, kind).withStyle(ChatFormatting.GRAY));
         Component l2 = Component.translatable("radar_fcs.monitor_gui.coords",
                 String.format(Locale.ROOT, "%.0f", c.x + b.dx()), String.format(Locale.ROOT, "%.0f", c.y + b.dy()),
                 String.format(Locale.ROOT, "%.0f", c.z + b.dz()), String.format(Locale.ROOT, "%.0f", Math.hypot(b.dx(), b.dz())),

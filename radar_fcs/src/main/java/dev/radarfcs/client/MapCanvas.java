@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.radarfcs.block.MonitorIcons;
+import dev.radarfcs.block.RadarMonitorBlockEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -118,6 +119,42 @@ final class MapCanvas {
     float[] toScreen(float dx, float dz) {
         float[] p = project(dx, dz);
         return inside(p[0], p[1]) ? p : null;
+    }
+
+    /**
+     * Точка экрана для отметки: на карте - её место; за краем карты - у края в её стороне, если edge (так видна
+     * назначенная цель, см. {@link RadarMonitorBlockEntity#atEdge}), иначе null - не рисуется.
+     */
+    float[] place(float dx, float dz, boolean edge) {
+        float[] p = project(dx, dz);
+        if (inside(p[0], p[1])) return p;
+        if (!edge) return null;
+        float mx = (x0 + x1) / 2, my = (y0 + y1) / 2, hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+        double[] e = RadarMonitorBlockEntity.atEdge(p[0] - mx, p[1] - my, hw, hh, RadarMonitorBlockEntity.edgeInset(Math.min(hw, hh)));
+        return new float[]{mx + (float) e[0], my + (float) e[1]};
+    }
+
+    /**
+     * Стрелка от отметки p у края карты к краю - в сторону самой цели (dx, dz), которая за картой: начинается за
+     * квадратной рамкой отметки полуразмером o, head - длина наконечника, th - толщина линии.
+     *
+     * @return прямоугольник отметки со стрелкой {x0, y0, x1, y1} - на него не ставят подписи
+     */
+    float[] arrowOut(float dx, float dz, float[] p, float o, float head, float th, int argb) {
+        float[] t = project(dx, dz), r = {p[0] - o, p[1] - o, p[0] + o, p[1] + o};
+        float ax = t[0] - p[0], ay = t[1] - p[1], d = (float) Math.hypot(ax, ay);
+        if (d < 1e-6f) return r;
+        ax /= d;
+        ay /= d;
+        float edgeX = Math.abs(ax) < 1e-6f ? Float.MAX_VALUE : ((ax > 0 ? x1 : x0) - p[0]) / ax;
+        float edgeY = Math.abs(ay) < 1e-6f ? Float.MAX_VALUE : ((ay > 0 ? y1 : y0) - p[1]) / ay;
+        float from = o / Math.max(Math.abs(ax), Math.abs(ay)) + th * 0.5f, to = Math.min(edgeX, edgeY) - th * 0.5f;
+        float h = Math.min(head, to - from), half = h * 0.6f;
+        if (h <= 0) return r;
+        float bx = p[0] + ax * (to - h), by = p[1] + ay * (to - h), tx = p[0] + ax * to, ty = p[1] + ay * to;
+        line(p[0] + ax * from, p[1] + ay * from, bx, by, th, argb);
+        poly(new float[]{bx - ay * half, tx, bx + ay * half}, new float[]{by + ax * half, ty, by - ax * half}, 3, argb);
+        return new float[]{Math.min(r[0], tx - half), Math.min(r[1], ty - half), Math.max(r[2], tx + half), Math.max(r[3], ty + half)};
     }
 
     /** Направление на экране для мирового курса a (градусы: 0 - на юг, +Z; 90 - на восток, +X). */

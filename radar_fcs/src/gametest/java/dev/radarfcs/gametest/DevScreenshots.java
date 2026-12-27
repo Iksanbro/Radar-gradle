@@ -66,7 +66,11 @@ public final class DevScreenshots {
         // каждый запуск - на новом месте плоского мира, чтобы сцены прошлых запусков не попадали в кадр
         if (tick == 2) server.execute(() -> {
             ServerPlayer p = server.getPlayerList().getPlayers().get(0);
-            p.teleportTo(server.overworld(), p.getX() + 640, p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+            // высота - по поверхности: прошлая съёмка могла закончиться под землёй (игрок висел у экрана)
+            BlockPos to = BlockPos.containing(p.getX() + 640, 0, p.getZ());
+            server.overworld().getChunk(to);
+            int top = server.overworld().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, to.getX(), to.getZ());
+            p.teleportTo(server.overworld(), p.getX() + 640, top, p.getZ(), p.getYRot(), p.getXRot());
         });
         if (Boolean.getBoolean("radar_fcs.screenshot.noses")) {
             noseShots(mc, server);
@@ -81,7 +85,7 @@ public final class DevScreenshots {
             return;
         }
         if (tick == 20) server.execute(() -> build(server.overworld(), server.getPlayerList().getPlayers().get(0)));
-        if (husk != null && tick > 20) {
+        if (husk != null && tick > 20 && tick < 7000) {
             final int t = tick;
             server.execute(() -> {
                 int ph = t % 96;
@@ -297,6 +301,11 @@ public final class DevScreenshots {
         if (tick == 60 && Boolean.getBoolean("radar_fcs.screenshot.swivel")) tick = 1100;  // только подшипник-шарнир
         if (tick == 60 && Boolean.getBoolean("radar_fcs.screenshot.limits")) tick = 2000;  // только пределы поворота
         if (tick == 60 && Boolean.getBoolean("radar_fcs.screenshot.bridge")) tick = 3000;  // только мост автопилота
+        if (tick == 60 && Boolean.getBoolean("radar_fcs.screenshot.beyond")) tick = 7000;  // только монитор: цели за картой
+        if (tick > 7000) {
+            beyondMap(mc, server);
+            return;
+        }
         if (tick == 60 && Boolean.getBoolean("radar_fcs.screenshot.flight")) tick = 5000;  // полёт корабля Flight Control
         if (tick >= 5000) {
             flight(mc, server);
@@ -368,6 +377,82 @@ public final class DevScreenshots {
                 lastFrame == 0 ? 0 : (now - lastFrame) / 1e6, hd, step, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         lastFrame = now;
         lastLogged = hd;
+    }
+
+    /** Куда по очереди уходит назначенная цель за карту 64 блока (смещения от сцены): вверх, угол, влево, вниз, вправо. */
+    private static final int[][] BEYOND = {{36, -6}, {44, -48}, {4, -60}, {-60, 6}, {2, 58}};
+
+    /**
+     * Назначенная цель за краем карты монитора: отметка со стрелкой у края экрана с каждой стороны и в углу, взгляд на
+     * неё, окно монитора (карта, приближение, список, где видны и остальные цели за картой).
+     */
+    private static void beyondMap(Minecraft mc, net.minecraft.server.MinecraftServer server) {
+        int t = tick - 7000;
+        BlockPos at = base.offset(-3, 0, -3), small = base.offset(-3, 0, -7);
+        if (t == 20 && mc.screen != null) {                                   // мир ещё грузится
+            tick--;
+            return;
+        }
+        if (t == 1) server.execute(() -> {
+            ServerLevel level = server.overworld();
+            monitorScale(server, 64);
+            // ещё монитор из одного блока: отметка у края и строка состояния на самом маленьком экране
+            level.setBlock(small, FcsRegistry.RADAR_MONITOR.get().defaultBlockState()
+                    .setValue(dev.radarfcs.block.RadarMonitorBlock.FACING, Direction.WEST), 3);
+            placeLink(level, small, Direction.UP, base);
+            if (level.getBlockEntity(small) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) mon.setSide(64);
+            // соседи: две цели на карте и две за ней
+            int[][] where = {{14, 8}, {-12, -14}, {52, 20}, {40, 34}};
+            EntityType<?>[] types = {EntityType.ZOMBIE, EntityType.COW, EntityType.CREEPER, EntityType.PIG};
+            for (int i = 0; i < where.length; i++) {
+                if (!(types[i].create(level) instanceof Mob m)) continue;
+                m.setNoAi(true);
+                m.setPersistenceRequired();
+                m.setPos(base.getX() + where[i][0] + 0.5, base.getY(), base.getZ() + where[i][1] + 0.5);
+                level.addFreshEntity(m);
+            }
+            // взгляд - в пустое место карты: сведения - о назначенной цели
+            look(server, at.getCenter().add(-0.5, 0.8, 1.55), new Vec3(at.getX() - 2.6, at.getY() + 1.0, at.getZ() + 1.5));
+        });
+        for (int i = 0; i < BEYOND.length; i++) {
+            int[] to = BEYOND[i];
+            int s = 90 + i * 30;
+            if (t == s) server.execute(() -> {
+                husk.setPos(base.getX() + to[0] + 0.5, base.getY(), base.getZ() + to[1] + 0.5);
+                if (server.overworld().getBlockEntity(at) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) {
+                    boolean ok = mon.designateTracked(husk.getUUID(), server.getPlayerList().getPlayers().get(0));
+                    FcsMod.LOG.info("[radar_fcs dev] beyond: designated {} at {} {}, blips {}", ok, to[0], to[1], mon.master().blips().size());
+                }
+            });
+            if (t == s + 25) shot(mc, "beyond_" + i);
+        }
+        int g = 90 + BEYOND.length * 30;
+        if (t == g) server.execute(() -> {                                    // взгляд на отметку у края (цель снова наверху)
+            husk.setPos(base.getX() + BEYOND[1][0] + 0.5, base.getY(), base.getZ() + BEYOND[1][1] + 0.5);
+            if (server.overworld().getBlockEntity(at) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) {
+                look(server, mon.master().screenPointFor(husk.getBoundingBox().getCenter()), new Vec3(at.getX() - 2.6, at.getY() + 1.0, at.getZ() + 1.5));
+            }
+        });
+        // между действием и снимком - больше 10 тиков: столько клиент прокручивает за один кадр, когда отрисовка отстаёт
+        if (t == g + 25) shot(mc, "beyond_hover");
+        if (t == g + 26) server.execute(() -> {
+            if (server.overworld().getBlockEntity(small) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) {
+                mon.designateTracked(husk.getUUID(), server.getPlayerList().getPlayers().get(0));
+            }
+            look(server, small.getCenter().add(-0.5, -0.25, 0.25), new Vec3(small.getX() - 1.1, small.getY() + 0.5, small.getZ() + 0.5));
+        });
+        if (t == g + 51) shot(mc, "beyond_small");
+        g += 26;
+        if (t == g + 26) dev.radarfcs.client.FcsClientHooks.openMonitor(at);
+        if (t == g + 41) shot(mc, "beyond_gui");
+        if (mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) {
+            if (t == g + 42) ms.zoomForShot(0.3, 0.7, 2);
+            if (t == g + 57) shot(mc, "beyond_gui_zoom");
+            if (t == g + 58) ms.resetView();
+            if (t == g + 58) ms.showTab(1);
+            if (t == g + 73) shot(mc, "beyond_gui_list");
+        }
+        if (t == g + 78) mc.stop();
     }
 
     private static void monitorScale(net.minecraft.server.MinecraftServer server, int side) {

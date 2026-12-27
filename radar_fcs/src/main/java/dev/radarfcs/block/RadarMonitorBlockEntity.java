@@ -84,6 +84,28 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         double k = mapK(w, h, halfSide);
         return Math.abs(u * k) <= w / 2.0 - BEZEL && Math.abs(v * k) <= h / 2.0 - BEZEL;
     }
+
+    /**
+     * Отступ отметки назначенной цели, которая за картой, от края карты: доля половины короткой стороны half - между
+     * отметкой и краем помещаются её рамка и стрелка наружу. На мониторе из одного блока - не меньше 0.16 блока: там
+     * строка состояния у края занимает большую часть этой доли.
+     */
+    public static double edgeInset(double half) {
+        return Math.max(0.16, 0.26 * half);
+    }
+
+    /**
+     * Где у края карты нарисовать точку (u, v), которая за ним: на луче из середины карты к ней, не ближе inset к краям.
+     * Точка внутри остаётся на месте.
+     *
+     * @param halfW половина ширины карты, halfH - высоты (единицы те же, что у u, v и inset)
+     * @return {u, v}
+     */
+    public static double[] atEdge(double u, double v, double halfW, double halfH, double inset) {
+        double t = Math.min((halfW - inset) / Math.max(1e-9, Math.abs(u)), (halfH - inset) / Math.max(1e-9, Math.abs(v)));
+        return t >= 1 ? new double[]{u, v} : new double[]{u * t, v * t};
+    }
+
     private static final int MAX_BLIPS = 64;
 
     public static final int FLAG_ENGAGED = 1, FLAG_DESIGNATED = 2, FLAG_SHIP = 4, FLAG_FRIENDLY = 8, FLAG_INACTIVE = 16,
@@ -179,6 +201,11 @@ public class RadarMonitorBlockEntity extends BlockEntity {
 
     private record Target(UUID id, String name, double dx, double dz, double dist) {}
 
+    /** Порядок отметок: назначенная, активные, остальные (внутри - по дальности). */
+    private static final Comparator<Blip> ORDER = Comparator.<Blip>comparingInt(b -> (b.flags() & FLAG_DESIGNATED) != 0 ? 0
+                    : (b.flags() & (FLAG_INACTIVE | FLAG_FRIENDLY)) == 0 ? 1 : 2)
+            .thenComparingDouble(b -> Math.hypot(b.dx(), b.dz()));
+
     @Nullable private UUID owner;
     private String ownerTeam = "";
     private int mapSide = DEFAULT_SIDE;
@@ -200,7 +227,13 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     private boolean powered = true;
     private List<Blip> blips = List.of();
     private List<Site> sites = List.of();
+    /** Чужие цели, нарисованные на карте: по ним кликают на экране. */
     private List<Target> targets = List.of();
+    /**
+     * Все чужие цели, которые видят радары сети монитора, - и за краем карты, и скрытые фильтрами показа: масштаб и
+     * фильтры решают только, что рисовать. Назначить (целеуказателем, из списка в окне) и исключить можно любую из них.
+     */
+    private Map<UUID, Target> known = Map.of();
     private CompoundTag lastSent = new CompoundTag();
     private long lastCluster = Long.MIN_VALUE / 2;
     /** Сопровождение целей с радаров на линках (как у вычислителя). */
@@ -302,6 +335,10 @@ public class RadarMonitorBlockEntity extends BlockEntity {
 
     public int radarCount() { return radarCount; }
 
+    /**
+     * Отметки целей: назначенная, на карте, затем - за её краем (их рисует только список окна, а на карте у края -
+     * назначенную); на карте ли отметка - {@link #onScreen}.
+     */
     public List<Blip> blips() { return blips; }
 
     public List<Site> sites() { return sites; }
@@ -501,6 +538,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
             marks = List.of();
             sites = List.of();
             targets = List.of();
+            known = Map.of();
             designatedName = "";
             return;
         }
@@ -543,8 +581,11 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         excluded.removeIf(id -> sensor.get(id.toString()) == null);
         designatedName = "";
         engaged.values().removeIf(until -> until < now);
+        // карта: сторона - выбранный масштаб; рисуется только то, что на карте
+        displayRange = mapSide / 2f;
         List<Target> tl = new ArrayList<>();
-        List<Blip> bl = new ArrayList<>();
+        Map<UUID, Target> all = new HashMap<>();
+        List<Blip> bl = new ArrayList<>(), beyond = new ArrayList<>();
         for (Track t : sensor.all()) {
             UUID id;
             try {
@@ -554,15 +595,17 @@ public class RadarMonitorBlockEntity extends BlockEntity {
             }
             boolean des = id.equals(designated);
             if (des) designatedName = t.name;
-            if (!des && !shows(show, t)) continue;
             double dx = t.pos.x() - center.x, dz = t.pos.z() - center.z;
-            double dist = Math.hypot(dx, dz);
-            if (!t.friendly) tl.add(new Target(id, t.name, dx, dz, dist));
+            Target target = t.friendly ? null : new Target(id, t.name, dx, dz, Math.hypot(dx, dz));
+            if (target != null) all.put(id, target);
+            if (!des && !shows(show, t)) continue;
+            boolean onMap = onScreen(dx, dz);
+            if (target != null && onMap) tl.add(target);
             int flags = (engaged.containsKey(id) ? FLAG_ENGAGED : 0) | (des ? FLAG_DESIGNATED : 0)
                     | (t.kind == Track.Kind.SHIP ? FLAG_SHIP : 0) | (t.friendly ? FLAG_FRIENDLY : 0)
                     | (!t.active && !t.friendly ? FLAG_INACTIVE : 0) | (isThreat(t) ? FLAG_HOSTILE : 0)
                     | (excluded.contains(id) ? FLAG_EXCLUDED : 0);
-            bl.add(new Blip((float) dx, (float) dz, (float) (t.pos.y() - center.y), t.kind.ordinal(), flags, t.id,
+            (onMap ? bl : beyond).add(new Blip((float) dx, (float) dz, (float) (t.pos.y() - center.y), t.kind.ordinal(), flags, t.id,
                     t.name == null ? "?" : t.name, (float) (t.speedPerTick() * 20), t.tagName == null ? "" : t.tagName));
         }
         // наземные транспондеры (метки с именами); транспондеры кораблей подписывают отметку своего корабля
@@ -574,18 +617,17 @@ public class RadarMonitorBlockEntity extends BlockEntity {
                 ml.add(new Mark((float) dx, (float) dz, info.name(), iff.accepts(info.code())));
             }
         }
-        // карта: сторона - выбранный масштаб; на экран - только то, что на карте
-        displayRange = mapSide / 2f;
-        tl.removeIf(t -> !onScreen(t.dx(), t.dz()));
         ml.removeIf(m -> !onScreen(m.dx(), m.dz()));
         marks = ml.size() > MAX_BLIPS ? List.copyOf(ml.subList(0, MAX_BLIPS)) : ml;
-        bl.removeIf(b -> !onScreen(b.dx(), b.dz()));
         tl.sort(Comparator.comparingDouble(Target::dist));
-        // назначенная и активные - первыми (на экран идёт не больше MAX_BLIPS)
-        bl.sort(Comparator.<Blip>comparingInt(b -> (b.flags() & FLAG_DESIGNATED) != 0 ? 0
-                        : (b.flags() & (FLAG_INACTIVE | FLAG_FRIENDLY)) == 0 ? 1 : 2)
-                .thenComparingDouble(b -> Math.hypot(b.dx(), b.dz())));
+        // клиенту - не больше MAX_BLIPS: назначенная цель, где бы она ни была, отметки карты, затем цели за её краем (они
+        // есть в списке окна; на самой карте из них видна только назначенная - у края)
+        bl.sort(ORDER);
+        beyond.sort(ORDER);
+        if (!beyond.isEmpty() && (beyond.get(0).flags() & FLAG_DESIGNATED) != 0) bl.add(0, beyond.remove(0));
+        bl.addAll(beyond);
         targets = tl;
+        known = all;
         blips = bl.size() > MAX_BLIPS ? List.copyOf(bl.subList(0, MAX_BLIPS)) : bl;
         sites = siteList;
     }
@@ -625,15 +667,26 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         return onMap(width, height, displayRange, u, v);
     }
 
+    /**
+     * Где на карте отметка с мировым смещением (dx, dz) от центра монитора: {вправо, вверх} от середины экрана, блоков
+     * мира. За краем карты - место у края в сторону цели (там стоит назначенная).
+     */
+    private double[] mapPoint(double dx, double dz) {
+        Direction f = facing(), right = f.getCounterClockWise();
+        double u = dx * right.getStepX() + dz * right.getStepZ();
+        double v = -(dx * f.getStepX() + dz * f.getStepZ());
+        if (onMap(width, height, displayRange, u, v)) return new double[]{u, v};
+        double k = mapK(width, height, displayRange), hw = width / 2.0 - BEZEL, hh = height / 2.0 - BEZEL;
+        return atEdge(u, v, hw / k, hh / k, edgeInset(Math.min(hw, hh)) / k);
+    }
+
     /** Мировая точка на экране, где рисуется отметка цели в мировой точке world (для тестов и отладки). */
     public Vec3 screenPointFor(Vec3 world) {
         Direction f = facing(), right = f.getCounterClockWise();
         Vec3 center = screenCenter(level);
-        double dx = world.x - center.x, dz = world.z - center.z;
-        double u = dx * right.getStepX() + dz * right.getStepZ();
-        double v = -(dx * f.getStepX() + dz * f.getStepZ());
+        double[] p = mapPoint(world.x - center.x, world.z - center.z);
         double k = mapK(width, height, displayRange);
-        double x = (width - 1) / 2.0 + u * k, y = (height - 1) / 2.0 + v * k;
+        double x = (width - 1) / 2.0 + p[0] * k, y = (height - 1) / 2.0 + p[1] * k;
         return Vec3.atCenterOf(worldPosition).add(Vec3.atLowerCornerOf(right.getNormal()).scale(x)).add(0, y, 0)
                 .add(Vec3.atLowerCornerOf(f.getNormal()).scale(0.5));
     }
@@ -658,7 +711,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl)) return;
         long now = sl.getGameTime();
-        Target t = id == null ? null : m.targets.stream().filter(x -> x.id().equals(id)).findFirst().orElse(null);
+        Target t = id == null ? null : m.known.get(id);
         if (t != null) {
             m.excluded.remove(t.id());                                     // назначенная цель снова не исключена
             m.setDesignation(t, now, p, point);
@@ -672,9 +725,10 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     }
 
     /**
-     * Назначить цель, если она есть среди чужих целей экрана (лазерный целеуказатель): как ПКМ по её отметке.
+     * Назначить цель, если её видят радары сети монитора (лазерный целеуказатель): как ПКМ по её отметке. Цель может быть
+     * и за краем карты, и скрыта фильтрами показа.
      *
-     * @return false - экран эту цель не видит (не на радарах сети, своя или монитор без питания); назначение не меняется
+     * @return false - монитор эту цель не видит (не на радарах сети, своя или монитор без питания); назначение не меняется
      */
     public boolean designateTracked(UUID id, @Nullable Player p) {
         return designateTracked(id, p, null);
@@ -687,7 +741,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     public boolean designateTracked(UUID id, @Nullable Player p, @Nullable Vec3 point) {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl) || !m.powered) return false;
-        if (m.targets.stream().noneMatch(x -> x.id().equals(id))) return false;
+        if (!m.known.containsKey(id)) return false;
         designate(id, p, point);
         return true;
     }
@@ -714,7 +768,7 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl) || !m.powered) return;
         long now = sl.getGameTime();
-        Target t = m.targets.stream().filter(x -> x.id().equals(id)).findFirst().orElse(null);
+        Target t = m.known.get(id);
         if (m.excluded.remove(id)) {
             if (p != null) p.displayClientMessage(Component.translatable("radar_fcs.msg.exclusion_cleared",
                     t == null ? "?" : t.name()).withStyle(ChatFormatting.GREEN), true);
@@ -729,14 +783,15 @@ public class RadarMonitorBlockEntity extends BlockEntity {
     }
 
     /**
-     * Исключить или вернуть цель, если экран её видит (лазерный целеуказатель): как нажатие колеса по её отметке.
+     * Исключить или вернуть цель, если её видят радары сети монитора (лазерный целеуказатель), - и за краем карты: как
+     * нажатие колеса по её отметке.
      *
-     * @return false - экран эту цель не видит и она не исключена (монитор без питания - тоже false)
+     * @return false - монитор эту цель не видит и она не исключена (монитор без питания - тоже false)
      */
     public boolean toggleExclusionTracked(UUID id, @Nullable Player p) {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel) || !m.powered) return false;
-        if (!m.excluded.contains(id) && m.targets.stream().noneMatch(x -> x.id().equals(id))) return false;
+        if (!m.excluded.contains(id) && !m.known.containsKey(id)) return false;
         toggleExclusion(id, p);
         return true;
     }
@@ -790,7 +845,10 @@ public class RadarMonitorBlockEntity extends BlockEntity {
         sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
-    /** Клик по экрану: назначить ближайшую к точке клика цель или снять назначение. */
+    /**
+     * Клик по экрану: назначить ближайшую к точке клика цель карты или снять назначение. Назначенная цель за картой
+     * нарисована у её края - клик по этой отметке тоже по ней.
+     */
     public void click(Player p, BlockHitResult hit) {
         RadarMonitorBlockEntity m = masterBe();
         if (m == null || !(level instanceof ServerLevel sl)) return;
@@ -819,6 +877,12 @@ public class RadarMonitorBlockEntity extends BlockEntity {
             }
         }
         long now = sl.getGameTime();
+        UUID des = m.localDesignation(now);
+        Target far = des == null ? null : m.known.get(des);
+        if (far != null && !m.onScreen(far.dx(), far.dz())) {
+            double[] e = m.mapPoint(far.dx(), far.dz());
+            if (Math.hypot(e[0] - u, e[1] - v) < bestD) best = far;
+        }
         if (best != null) {
             // назначение - вычислителям сети этого экрана (исключение с цели снимается)
             m.excluded.remove(best.id());

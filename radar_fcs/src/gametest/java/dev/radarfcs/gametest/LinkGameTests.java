@@ -70,6 +70,10 @@ public class LinkGameTests {
     @AfterBatch(batch = "monitor_pins") public static void a6(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "link_designator") public static void b9(ServerLevel l) { FcsGameTests.beforeRadar(l); }
     @AfterBatch(batch = "link_designator") public static void a9(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "link_designator_beyond") public static void b11(ServerLevel l) { FcsGameTests.beforeRadar(l); }
+    @AfterBatch(batch = "link_designator_beyond") public static void a11(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "link_beyond_fire") public static void b12(ServerLevel l) { FcsGameTests.beforeRadar(l); }
+    @AfterBatch(batch = "link_beyond_fire") public static void a12(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "link_designator_camera") public static void b10(ServerLevel l) { FcsGameTests.beforeRadar(l); }
     @AfterBatch(batch = "link_designator_camera") public static void a10(ServerLevel l) { FcsGameTests.cleanup(l); }
     @AfterBatch(batch = "link_sticky") public static void a7(ServerLevel l) { FcsGameTests.cleanup(l); }
@@ -488,6 +492,136 @@ public class LinkGameTests {
     }
 
     /**
+     * Цель за краем карты монитора (карта 64 блока, цель в 41 блоке от него), которую видит радар сети. Пушка бьёт
+     * ближнюю; дальнюю назначили лазерным целеуказателем - пушка переводится на неё и попадает. На экране она у края:
+     * клик по этой отметке назначения не снимает, клик мимо - снимает, а по карте такую цель без назначения не выбрать.
+     * Из списка окна монитора (пакеты «назначить», «исключить») с ней работают как с любой другой. Скрытая фильтром
+     * показа тоже назначается; своя (транспондер) - нет.
+     */
+    @GameTest(template = ARENA, batch = "link_beyond_fire", timeoutTicks = 700)
+    public static void targetBeyondMapIsEngaged(GameTestHelper h) {
+        floor(h);
+        BlockPos mount = new BlockPos(10, 1, 32), fcsPos = new BlockPos(6, 1, 28), radar = new BlockPos(8, 1, 40);
+        autocannon(h, mount, Direction.EAST, 4, 64);
+        FireControlBlockEntity be = fcsBare(h, fcsPos);
+        linkMount(h, mount, fcsPos);
+        h.setBlock(radar, block("create_radar:plane_radar").defaultBlockState()
+                .trySetValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
+        FcsGameTests.CREATED.add(h.absolutePos(radar));
+        link(h, radar, Direction.UP, fcsPos);
+        BlockState mon = FcsRegistry.RADAR_MONITOR.get().defaultBlockState().setValue(RadarMonitorBlock.FACING, Direction.SOUTH);
+        for (int x = 2; x <= 3; x++) for (int y = 2; y <= 3; y++) {
+            h.setBlock(new BlockPos(x, y, 44), mon);
+            FcsGameTests.CREATED.add(h.absolutePos(new BlockPos(x, y, 44)));
+        }
+        link(h, new BlockPos(3, 3, 44), Direction.UP, fcsPos);
+        Player p = h.makeMockPlayer(GameType.CREATIVE);
+        ItemStack stack = new ItemStack(FcsRegistry.LASER_DESIGNATOR.get());
+        p.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var item = FcsRegistry.LASER_DESIGNATOR.get();
+        Mob near = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(26.5, 1, 30.5), 0.05, 4));
+        Mob far = SettingsGameTests.tough(movingTarget(h, EntityType.HUSK, new Vec3(44.5, 1, 36.5), 0.1, 6));
+        AtomicInteger nearHits = countHits(h, near), farHits = countHits(h, far);
+        logEvery(h, be, "link_beyond_fire", 40);
+        UUID id = far.getUUID();
+        AtomicInteger phase = new AtomicInteger(), since = new AtomicInteger(), nearAt = new AtomicInteger(), nearLate = new AtomicInteger();
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            if (!(h.getLevel().getBlockEntity(h.absolutePos(new BlockPos(2, 2, 44))) instanceof RadarMonitorBlockEntity m0)) {
+                h.fail("monitor missing");
+                return;
+            }
+            RadarMonitorBlockEntity m = m0.master();
+            long now = h.getLevel().getGameTime();
+            switch (phase.get()) {
+                case 0 -> {                                                     // привязка, карта 64 блока
+                    if (t < 5) return;
+                    p.setShiftKeyDown(true);
+                    BlockPos mp = h.absolutePos(new BlockPos(2, 3, 44));
+                    item.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(mp), Direction.SOUTH, mp, false)));
+                    p.setShiftKeyDown(false);
+                    m.setSide(64);
+                    phase.set(1);
+                }
+                case 1 -> {                                                     // пушка на ближней: луч на дальнюю за картой
+                    if (nearHits.get() == 0) return;
+                    String nid = near.getUUID().toString();
+                    if (m.blips().stream().noneMatch(b -> b.id().equals(nid) && m.onScreen(b.dx(), b.dz()))) h.fail("near target is not on the map - test setup");
+                    look(p, h.absoluteVec(new Vec3(14.5, 3.5, 44.5)), far.getBoundingBox().getCenter());
+                    if (!aimAndFire(h, p, item, stack)) h.fail("the designator refused a target beyond the map");
+                    if (!id.equals(m.localDesignation(now))) h.fail("designated " + m.localDesignation(now) + ", expected the target beyond the map");
+                    checkBlip(h, m, far, false);
+                    nearAt.set(nearHits.get());
+                    since.set(t);
+                    phase.set(2);
+                }
+                case 2 -> {                                                     // пушка переведена и попадает
+                    if (t == since.get() + 30) nearLate.set(nearHits.get());     // выпущенное раньше долетело
+                    if (t <= since.get() + 30 || farHits.get() < 2) return;
+                    if (nearHits.get() > nearLate.get()) h.fail("kept firing at the near target: " + nearLate.get() + " -> " + nearHits.get());
+                    MountState ms = be.mountStates().isEmpty() ? null : be.mountStates().get(0);
+                    if (ms == null || !id.toString().equals(ms.targetId)) h.fail("mount is not on the designated target");
+                    // клик по отметке у края - как по обычной; мимо - снять; без назначения цели на карте нет
+                    Vec3 mark = m.screenPointFor(far.getBoundingBox().getCenter());
+                    clickScreen(h, m, p, mark);
+                    if (!id.equals(m.localDesignation(now))) h.fail("a click on the mark at the map edge lost the designation");
+                    clickScreen(h, m, p, Vec3.atCenterOf(m.getBlockPos()).add(1.2, 1.2, 0.5));
+                    if (m.localDesignation(now) != null) h.fail("a click on an empty spot did not clear the designation");
+                    clickScreen(h, m, p, mark);
+                    if (m.localDesignation(now) != null) h.fail("a click picked a target that is not drawn on the map");
+                    // окно монитора, список целей: назначить, исключить (назначение снято), вернуть
+                    if (m.blips().stream().noneMatch(b -> b.id().equals(id.toString()))) h.fail("target beyond the map is not in the window list");
+                    m.designate(id, p);
+                    if (!id.equals(m.localDesignation(now))) h.fail("the window list did not designate the target beyond the map");
+                    m.toggleExclusion(id, p);
+                    if (!m.exclusions().contains(id) || m.localDesignation(now) != null) h.fail("the window list did not exclude the target beyond the map");
+                    m.toggleExclusion(id, p);
+                    if (!m.exclusions().isEmpty()) h.fail("the exclusion was not cleared");
+                    // фильтр показа прячет мобов с карты, но радары их видят
+                    int show = m.show();
+                    m.setShow(show & ~RadarMonitorBlockEntity.Show.HOSTILE.bit);
+                    if (m.blips().stream().anyMatch(b -> b.id().equals(id.toString()))) h.fail("filtered target is still shown");
+                    if (!m.designateTracked(id, p)) h.fail("a target hidden by the display filter was refused");
+                    checkBlip(h, m, far, false);
+                    m.setShow(show);
+                    m.designate(null, p);
+                    // транспондер из белого списка у цели: своя
+                    IffGameTests.transponder(h, new BlockPos(46, 1, 46), "1234", dev.radarfcs.iff.TransponderMode.RADIUS, 12);
+                    SettingsGameTests.configure(be, s -> {
+                        s.iffWhitelist = true;
+                        s.iffCodes.add("1234");
+                    });
+                    since.set(t);
+                    phase.set(3);
+                }
+                case 3 -> {                                                     // свою назначить нельзя
+                    var tr = m.sensor().get(id.toString());
+                    if (tr == null || !tr.friendly || t < since.get() + 20) {
+                        if (t > since.get() + 100) h.fail("target near the transponder did not become friendly: " + tr);
+                        return;
+                    }
+                    if (m.designateTracked(id, p) || m.toggleExclusionTracked(id, p)) h.fail("a friendly target was accepted");
+                    if (m.localDesignation(now) != null || !m.exclusions().isEmpty()) h.fail("a friendly target was designated or excluded");
+                    FcsMod.LOG.info("[radar_fcs test] link_beyond_fire: near hit {} before the beam, far (beyond a {}-block map) hit {} after it",
+                            nearAt.get(), m.mapSide(), farHits.get());
+                    h.succeed();
+                }
+                default -> { }
+            }
+        });
+    }
+
+    /** ПКМ по экрану монитора в мировой точке pt его лицевой стороны. */
+    private static void clickScreen(GameTestHelper h, RadarMonitorBlockEntity m, Player p, Vec3 pt) {
+        BlockPos at = BlockPos.containing(pt.subtract(0, 0, 0.01));
+        if (!(h.getLevel().getBlockEntity(at) instanceof RadarMonitorBlockEntity clicked) || clicked.master() != m) {
+            h.fail("point " + pt + " is not on the monitor");
+            return;
+        }
+        clicked.click(p, new BlockHitResult(pt, Direction.SOUTH, at, false));
+    }
+
+    /**
      * Исключение цели с монитора (нажатие колеса): пушка перестаёт по ней стрелять; повторное нажатие - огонь снова.
      * Исключённая цель ушла из зоны радара и вернулась - исключение снято само, огонь снова.
      */
@@ -746,6 +880,19 @@ public class LinkGameTests {
      */
     @GameTest(template = ARENA, batch = "link_designator", timeoutTicks = 400)
     public static void laserDesignatorDesignates(GameTestHelper h) {
+        laserDesignator(h, RadarMonitorBlockEntity.DEFAULT_SIDE);
+    }
+
+    /**
+     * То же при карте монитора 16 блоков: обе цели за её краем, но на радарах сети - целеуказатель назначает, снимает,
+     * исключает и возвращает их так же.
+     */
+    @GameTest(template = ARENA, batch = "link_designator_beyond", timeoutTicks = 400)
+    public static void laserDesignatorBeyondMap(GameTestHelper h) {
+        laserDesignator(h, RadarMonitorBlockEntity.MIN_SIDE);
+    }
+
+    private static void laserDesignator(GameTestHelper h, int side) {
         floor(h);
         BlockPos fcsPos = new BlockPos(6, 1, 28), radar = new BlockPos(8, 1, 40);
         fcsBare(h, fcsPos);
@@ -783,6 +930,7 @@ public class LinkGameTests {
                             new BlockHitResult(Vec3.atCenterOf(mp), Direction.SOUTH, mp, false)));
                     p.setShiftKeyDown(false);
                     if (!r.consumesAction()) h.fail("designator did not bind: " + r);
+                    m.setSide(side);
                     phase.set(1);
                 }
                 case 1 -> {                                                     // издалека по дальней цели
@@ -791,6 +939,7 @@ public class LinkGameTests {
                     boolean ok = aimAndFire(h, p, item, stack);
                     if (far.getUUID().equals(m.master().localDesignation(now))) {
                         if (!ok) h.fail("designated, but fire() reported no designation");
+                        checkBlip(h, m.master(), far, side == RadarMonitorBlockEntity.DEFAULT_SIDE);
                         // ЛКМ по твёрдому блоку (пол) - назначение снято
                         look(p, eye, eye.add(2, -2.4, 0));
                         if (aimAndFire(h, p, item, stack)) h.fail("beam into a block reported a designation");
@@ -889,6 +1038,16 @@ public class LinkGameTests {
      */
     @GameTest(template = ARENA, batch = "link_designator_camera", timeoutTicks = 400)
     public static void designatorCameraDesignates(GameTestHelper h) {
+        designatorCamera(h, RadarMonitorBlockEntity.DEFAULT_SIDE);
+    }
+
+    /** То же при карте монитора 16 блоков: обе цели за её краем, но на радарах сети. */
+    @GameTest(template = ARENA, batch = "link_designator_beyond", timeoutTicks = 400)
+    public static void designatorCameraBeyondMap(GameTestHelper h) {
+        designatorCamera(h, RadarMonitorBlockEntity.MIN_SIDE);
+    }
+
+    private static void designatorCamera(GameTestHelper h, int side) {
         floor(h);
         BlockPos fcsPos = new BlockPos(6, 1, 28), radar = new BlockPos(8, 1, 40), camPos = new BlockPos(14, 2, 40);
         FireControlBlockEntity fcs = fcsBare(h, fcsPos);
@@ -918,6 +1077,7 @@ public class LinkGameTests {
                 return;
             }
             if (!cam.designator()) h.fail("designator camera block is not a designator");
+            if (t == 5) m.setSide(side);
             long now = h.getLevel().getGameTime();
             Vec3 eye = cam.eye();
             if (t < 10) return;
@@ -929,6 +1089,7 @@ public class LinkGameTests {
                     boolean ok = cam.designate(null, false);
                     if (far.getUUID().equals(m.master().localDesignation(now))) {
                         if (!ok) h.fail("designated, but designate() reported no designation");
+                        checkBlip(h, m.master(), far, side == RadarMonitorBlockEntity.DEFAULT_SIDE);
                         lookFrom(cam, who, eye, eye.add(0, 50, 5), true);       // в небо - снять
                         if (cam.designate(null, false)) h.fail("empty beam reported a designation");
                         if (m.master().localDesignation(now) != null) h.fail("left-click in the air did not clear the designation");
@@ -950,6 +1111,18 @@ public class LinkGameTests {
                 default -> { }
             }
         });
+    }
+
+    /** Назначенная цель есть среди отметок экрана - и на карте (onMap), и за её краем (клиент рисует её у края). */
+    private static void checkBlip(GameTestHelper h, RadarMonitorBlockEntity m, Mob target, boolean onMap) {
+        String id = target.getUUID().toString();
+        var mine = m.blips().stream().filter(b -> b.id().equals(id)).toList();
+        if (mine.size() != 1 || (mine.get(0).flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) == 0) {
+            h.fail("designated target is not among the blips sent to the screen: " + mine + " of " + m.blips().size());
+        }
+        if (m.onScreen(mine.get(0).dx(), mine.get(0).dz()) != onMap) {
+            h.fail("target is " + (onMap ? "off" : "on") + " the map of " + m.mapSide() + " blocks - test setup");
+        }
     }
 
     /** Камера смотрит из eye на точку target (управление тестом; fire - зажата ЛКМ). */

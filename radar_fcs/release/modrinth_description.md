@@ -37,7 +37,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 - **Right-click a Radar Link or Gun Link on a CBC cannon mount** with an empty hand to assemble or disassemble the cannon; computers do not reassemble a cannon disassembled this way.
 - Multiblock **Radar Monitor**: a live **map** with radar beams synced to the radar's rotation, target icons, names, friendly/hostile colors, player pins, range scale and a full GUI (designate a target, exclude a target, filters, scale up to 1,000,000 blocks; the mouse wheel zooms the map in the window towards the cursor, up to ×32).
 - Pick a target on your monitor (or on a Create: Radars monitor) — the guns engage it out of turn.
-- **Laser Target Designator**: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar — on a Sable ship the guns and rockets aim at **the exact block you pointed at**, and the point moves and turns with the ship. A mouse wheel click excludes the target from fire; left-click on an ordinary block or the sky clears the designation.
+- **Laser Target Designator**: bind it to a monitor, aim like a spyglass (zoom, laser beam, target name and range) and designate a mob, projectile or ship block from afar, even one beyond the monitor's map if a radar sees it — on a Sable ship the guns and rockets aim at **the exact block you pointed at**, and the point moves and turns with the ship. A mouse wheel click excludes the target from fire; left-click on an ordinary block or the sky clears the designation.
 - **Memory Blocks** extend list capacity and network size.
 
 </details>
@@ -206,7 +206,7 @@ From anti-aircraft autocannon batteries to big guns firing at airships, custom t
 - **ПКМ пустой рукой по передатчику** (радарному или орудийному) **на станке CBC** собирает и разбирает пушку; разобранную так пушку вычислитель сам не собирает.
 - Монитор-мультиблок: живая **карта** с лучами радаров (синхронно с вращением радара), значки целей, имена, цвета свой/чужой, метки игрока, шкала дальности и окно (назначение цели, исключение цели, фильтры, масштаб до 1 000 000 блоков; колесо мыши приближает карту в окне к курсору, до ×32).
 - Цель, выбранная на своём мониторе (или на мониторе Create: Radars), — вне очереди для всех пушек.
-- **Лазерный целеуказатель**: привяжите к монитору, цельтесь, как в подзорную трубу (приближение, лазерный луч, имя цели и дальность), и назначайте издалека моба, снаряд или блок корабля — по кораблю Sable пушки и ракеты целятся **в тот блок, в который ткнули**, точка движется и поворачивается вместе с кораблём. Нажатие колеса мыши исключает цель из огня; ЛКМ по обычному блоку или в небо снимает назначение.
+- **Лазерный целеуказатель**: привяжите к монитору, цельтесь, как в подзорную трубу (приближение, лазерный луч, имя цели и дальность), и назначайте издалека моба, снаряд или блок корабля, даже за картой монитора, если цель видят радары, — по кораблю Sable пушки и ракеты целятся **в тот блок, в который ткнули**, точка движется и поворачивается вместе с кораблём. Нажатие колеса мыши исключает цель из огня; ЛКМ по обычному блоку или в небо снимает назначение.
 - **Блоки памяти** расширяют списки и сеть.
 
 </details>

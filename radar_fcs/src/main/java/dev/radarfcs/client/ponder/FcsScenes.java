@@ -682,7 +682,7 @@ final class FcsScenes {
         sayAt(s, 120, target, true);                                                              // 3 назначить
         s.overlay().showControls(eye, Pointing.UP, 40).leftClick().withItem(des);
         sayAt(s, 100, eye, true);                                                                 // 4 снять
-        sayAt(s, 100, face(u, 5, 1, 1, Direction.SOUTH), false);                                  // 5 видна радарам
+        sayAt(s, 120, face(u, 5, 1, 1, Direction.SOUTH), false);                                  // 5 видна радарам
         s.markAsFinished();
     }
 }

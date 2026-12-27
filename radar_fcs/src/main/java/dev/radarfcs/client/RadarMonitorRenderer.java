@@ -51,7 +51,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
     private static final int INACTIVE = 0xFF7A847A;
     private static final int HOVER = 0xFFFFFFFF;
     private static final int ENGAGED = 0xFFFF3030;
-    private static final int DESIGNATED = 0xFFFFFF40;
+    static final int DESIGNATED = 0xFFFFFF40;
     /** Крест исключённой цели. */
     static final int EXCLUDED = 0xE0FF5A5A;
     private static final int TEXT = 0xFF70FF90;
@@ -175,13 +175,15 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
             if (always && !mk.name().isEmpty()) labels.add(label(c, p[0], ms * 1.4f, p[1], mk.name(), col, LabelLayout.RANK_MINOR, ls));
         }
         // неактивные и свои - снизу, активные - поверх
+        Blip out = null;                                                  // назначенная цель за картой и её рамка у края
+        float outFrame = 0;
         for (int pass = 0; pass < 2; pass++) {
             c.layer();
             for (Blip b : blips) {
                 boolean minor = (b.flags() & (RadarMonitorBlockEntity.FLAG_INACTIVE | RadarMonitorBlockEntity.FLAG_FRIENDLY
                         | RadarMonitorBlockEntity.FLAG_EXCLUDED)) != 0 && (b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) == 0;
                 if (minor != (pass == 0)) continue;
-                float[] p = c.toScreen(b.dx(), b.dz());
+                float[] p = place(c, b);
                 if (p == null) continue;
                 if (!minor) count++;
                 int ic = be.icon(b.category());
@@ -192,6 +194,10 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
                 if ((b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) != 0) {
                     float o = bs * 2.2f, t = bs * 0.45f;
                     frame(c, p[0] - o, p[1] - o, p[0] + o, p[1] + o, t, DESIGNATED);
+                    if (!be.onScreen(b.dx(), b.dz())) {                    // за картой - отметка у края
+                        out = b;
+                        outFrame = o;
+                    }
                 }
                 if (look != null) {
                     float d = (float) Math.hypot(p[0] - look[0], p[1] - look[1]);
@@ -216,7 +222,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
             hoverId = null;
         }
         RadarMonitorBlockEntity.Pin hPin = hoveredPin >= 0 ? be.pins().get(hoveredPin) : null;
-        float[] hp = hovered != null ? c.toScreen(hovered.dx(), hovered.dz())
+        float[] hp = hovered != null ? place(c, hovered)
                 : hoveredMark != null ? c.toScreen(hoveredMark.dx(), hoveredMark.dz())
                 : hPin != null ? c.toScreen(pinDx(be, hPin), pinDz(be, hPin)) : null;
         c.layer();
@@ -238,7 +244,7 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         float[] ip = hp;
         if (info == null && hoveredMark == null && hPin == null) {
             for (Blip b : blips) if ((b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) != 0) info = b;
-            if (info != null) ip = c.toScreen(info.dx(), info.dz());
+            if (info != null) ip = place(c, info);
         }
         List<Component> lines = info != null ? RadarMonitorScreen.describe(be, info)
                 : hoveredMark != null ? RadarMonitorScreen.describeMark(be, hoveredMark)
@@ -249,6 +255,8 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         List<LabelLayout.Placed> placed = new ArrayList<>(LabelLayout.place(labels));
         float lh = font.lineHeight * ls;
         if (ib != null) placed.removeIf(pl -> overlaps(ib, pl.label().x(), pl.y() - lh / 2 - ls, pl.label().x() + pl.label().w(), pl.y() + lh / 2));
+        // стрелка к назначенной цели за картой - под подложками подписей: в углу экрана строка состояния читается
+        float[] outRect = out == null ? null : c.arrowOut(out.dx(), out.dz(), place(c, out), outFrame, r * 0.1f, r * 0.025f, DESIGNATED);
         c.layer();
         for (LabelLayout.Placed pl : placed) {
             LabelLayout.Label lb = pl.label();
@@ -281,7 +289,8 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
             frame(c, ib[0], ib[1], ib[2], ib[3], s * 0.15f, 0x80FFFFFF);
             blocked.add(new float[]{ib[0], ib[1], ib[2], ib[3]});
         }
-        // шкала дальности на обеих осях: не налезает на север, строки состояния, сведения и подписи целей
+        // шкала дальности на обеих осях: не налезает на север, строки состояния, сведения, подписи целей и отметку у края
+        if (outRect != null) blocked.add(outRect);
         blocked.add(new float[]{nx - 1.5f * ls, ny - 1.5f * ls, nx + nw + 1.5f * ls, ny + lh + 0.5f * ls});
         for (LabelLayout.Placed pl : placed) {
             LabelLayout.Label lb = pl.label();
@@ -578,6 +587,11 @@ public class RadarMonitorRenderer implements BlockEntityRenderer<RadarMonitorBlo
         float o = size * 1.5f, th = Math.max(size * 0.3f, 0.004f);
         c.line(x - o, y - o, x + o, y + o, th, EXCLUDED);
         c.line(x - o, y + o, x + o, y - o, th, EXCLUDED);
+    }
+
+    /** Место отметки на карте c; за её краем видна только назначенная цель - у края в её стороне; null - не рисуется. */
+    static float[] place(MapCanvas c, Blip b) {
+        return c.place(b.dx(), b.dz(), (b.flags() & RadarMonitorBlockEntity.FLAG_DESIGNATED) != 0);
     }
 
     /** Цвет значка отметки: по состоянию или постоянный из настроек типа. */

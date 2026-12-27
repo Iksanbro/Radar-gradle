@@ -543,8 +543,10 @@ SCENES['designator'] = (('Лазерный целеуказатель', 'Laser D
      'цель под перекрестием из огня вычислителей сети (повторно — вернуть)',
      'Left-click a solid block or the air (or Shift+right-click the air) to clear the designation. Press the mouse wheel '
      'to exclude the target under the reticle from the network computers\' fire (again to return it)'),
-    ('Цель должна быть видна радарам сети монитора, иначе назначить её нельзя',
-     'The target must be seen by the radars of the monitor network, otherwise it cannot be designated'),
+    ('Цель должна быть видна радарам сети монитора, иначе назначить её нельзя. Цель за краем карты тоже подходит: на экране '
+     'она будет у края, со стрелкой в её сторону',
+     'The target must be seen by the radars of the monitor network, otherwise it cannot be designated. A target beyond the '
+     "monitor's map works too: the screen shows it at the edge with an arrow towards it"),
 ])
 
 # ---------------------------------------------------------------- 1.5-beta: привод с выходной шестернёй (Aeronautics)
