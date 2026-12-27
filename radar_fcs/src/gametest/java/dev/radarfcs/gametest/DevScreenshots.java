@@ -381,6 +381,8 @@ public final class DevScreenshots {
 
     /** Куда по очереди уходит назначенная цель за карту 64 блока (смещения от сцены): вверх, угол, влево, вниз, вправо. */
     private static final int[][] BEYOND = {{36, -6}, {44, -48}, {4, -60}, {-60, 6}, {2, 58}};
+    /** Место за краем карты в секторе плоского радара (остальные места, кроме первого, - вне радаров: назначенная цель ведётся и там). */
+    private static final int[] SEEN = {44, -30};
 
     /**
      * Назначенная цель за краем карты монитора: отметка со стрелкой у края экрана с каждой стороны и в углу, взгляд на
@@ -435,14 +437,22 @@ public final class DevScreenshots {
         });
         // между действием и снимком - больше 10 тиков: столько клиент прокручивает за один кадр, когда отрисовка отстаёт
         if (t == g + 25) shot(mc, "beyond_hover");
+        // монитор из одного блока: у него эта цель ещё не назначена, поэтому она должна стоять в секторе радара
         if (t == g + 26) server.execute(() -> {
-            if (server.overworld().getBlockEntity(small) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) {
-                mon.designateTracked(husk.getUUID(), server.getPlayerList().getPlayers().get(0));
-            }
+            husk.setPos(base.getX() + SEEN[0] + 0.5, base.getY(), base.getZ() + SEEN[1] + 0.5);
             look(server, small.getCenter().add(-0.5, -0.25, 0.25), new Vec3(small.getX() - 1.1, small.getY() + 0.5, small.getZ() + 0.5));
         });
-        if (t == g + 51) shot(mc, "beyond_small");
-        g += 26;
+        if (t == g + 66) server.execute(() -> {
+            if (server.overworld().getBlockEntity(small) instanceof dev.radarfcs.block.RadarMonitorBlockEntity mon) {
+                boolean ok = mon.designateTracked(husk.getUUID(), server.getPlayerList().getPlayers().get(0));
+                FcsMod.LOG.info("[radar_fcs dev] beyond: small monitor designated {}, blips {}", ok, mon.blips().size());
+            }
+        });
+        if (t == g + 91) shot(mc, "beyond_small");
+        if (t == g + 92) server.execute(() -> husk.setPos(base.getX() + BEYOND[3][0] + 0.5, base.getY(), base.getZ() + BEYOND[3][1] + 0.5));
+        if (t == g + 117) shot(mc, "beyond_small_low");
+        if (t == g + 118) server.execute(() -> husk.setPos(base.getX() + BEYOND[1][0] + 0.5, base.getY(), base.getZ() + BEYOND[1][1] + 0.5));
+        g += 118;
         if (t == g + 26) dev.radarfcs.client.FcsClientHooks.openMonitor(at);
         if (t == g + 41) shot(mc, "beyond_gui");
         if (mc.screen instanceof dev.radarfcs.client.RadarMonitorScreen ms) {

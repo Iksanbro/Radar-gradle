@@ -159,7 +159,7 @@ public class RicochetGameTests {
         Map<Integer, Entity> shots = new HashMap<>();
         Map<Integer, String> kind = new HashMap<>();
         Map<String, int[]> stats = new LinkedHashMap<>();
-        Set<Integer> up = new HashSet<>();
+        Set<Integer> up = new HashSet<>(), stopped = new HashSet<>();
         h.onEachTick(() -> {
             int t = (int) h.getTick();
             ServerLevel level = h.getLevel();
@@ -184,7 +184,11 @@ public class RicochetGameTests {
             }
             for (var en : shots.entrySet()) {
                 Entity e = en.getValue();
-                if (e.isRemoved() || up.contains(en.getKey()) || stuck(h, e)) continue;
+                if (e.isRemoved() || up.contains(en.getKey()) || stopped.contains(en.getKey())) continue;
+                if (stuck(h, e)) {                                        // остановился в палубе - не рикошет; потом его
+                    stopped.add(en.getKey());                             // может подбросить взрыв соседнего фугасного
+                    continue;
+                }
                 // вверх у самого корабля (не от земли: в ней воронки от фугасов, у их краёв рикошет законный)
                 if (e.getDeltaMovement().y > 0.05 && SableTestSupport.box(sub).inflate(1.5).contains(e.position())) {
                     up.add(en.getKey());
