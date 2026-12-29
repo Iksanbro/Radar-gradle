@@ -82,7 +82,22 @@ public class FcsGameTests {
         }
     }
 
+    /** Снаряды нынешних тестов и тех, что уже закончились (до последней уборки). */
+    private static final java.util.Set<java.util.UUID> SHELLS = new java.util.HashSet<>(), OLD_SHELLS = new java.util.HashSet<>();
+
+    /**
+     * Снаряд прошлого теста, выгруженный вместе с чанком, назад не пускаем: cleanup убирает только загруженные сущности, а
+     * площадка следующего теста загружает тот же чанк - и снаряд появлялся в небе чужой целью.
+     */
+    static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Projectile p)) return;
+        if (event.loadedFromDisk() && OLD_SHELLS.contains(p.getUUID())) event.setCanceled(true);
+        else SHELLS.add(p.getUUID());
+    }
+
     static void cleanup(ServerLevel level) {
+        OLD_SHELLS.addAll(SHELLS);
+        SHELLS.clear();
         // постройки Sable прошлых тестов (корабли-цели) - убрать: стоящий корабль - цель и отвлекал бы батареи
         if (ModList.get().isLoaded("sable")) SableTestSupport.removeAll(level);
         // принудительную загрузку не снимаем: те же чанки могут уже принадлежать площадке следующего теста

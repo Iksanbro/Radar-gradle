@@ -197,6 +197,17 @@ public class InterceptGameTests {
         return o;
     }
 
+    /** Во всех чанках области сущности тикают (принудительно загруженный чанк начинает не сразу: ждёт соседей). */
+    static boolean entitiesTick(GameTestHelper h, BlockPos fromRel, BlockPos toRel) {
+        BlockPos a = h.absolutePos(fromRel), b = h.absolutePos(toRel);
+        for (int cx = Math.min(a.getX(), b.getX()) >> 4; cx <= Math.max(a.getX(), b.getX()) >> 4; cx++) {
+            for (int cz = Math.min(a.getZ(), b.getZ()) >> 4; cz <= Math.max(a.getZ(), b.getZ()) >> 4; cz++) {
+                if (!h.getLevel().isPositionEntityTicking(new BlockPos(cx << 4, a.getY(), cz << 4))) return false;
+            }
+        }
+        return true;
+    }
+
     /** Активные снаряды-цели вычислителя (сопровождаются как цель). */
     static long activeShells(FireControlBlockEntity be) {
         return be.sensor().active().stream().filter(t -> t.kind == Track.Kind.PROJECTILE).count();
@@ -242,7 +253,7 @@ public class InterceptGameTests {
      * Залп (как держатель снарядов с 20 миномётными камнями): шесть камней разом с востока, три автопушки на одном
      * вычислителе. Пушки должны взять разные камни, а не все - один самый опасный (до 1.5 все стреляли по одному).
      */
-    @GameTest(template = ARENA, batch = "intercept_spread", timeoutTicks = 300)
+    @GameTest(template = ARENA, batch = "intercept_spread", timeoutTicks = 560)
     public static void interceptSpreadsGunsOverSalvo(GameTestHelper h) {
         floor(h);
         List<BlockPos> mounts = List.of(new BlockPos(10, 1, 26), MOUNT, new BlockPos(10, 1, 38));
@@ -255,7 +266,8 @@ public class InterceptGameTests {
         List<AbstractCannonProjectile> shells = new ArrayList<>();
         Outcome o = watch(h, shells);
         AtomicInteger maxDistinct = new AtomicInteger(), sharedTicks = new AtomicInteger(), busyTicks = new AtomicInteger();
-        h.runAtTickTime(30, () -> {
+        AtomicInteger launched = new AtomicInteger(-1);
+        Runnable salvo = () -> {
             for (int i = 0; i < 6; i++) {
                 // с 130+ блоков: ~35 тиков полёта - трём пушкам хватает времени и под нагрузкой прогона
                 Vec3 from = new Vec3(130.5 + 3 * i, 30 + i, 20.5 + 5 * i);
@@ -266,10 +278,21 @@ public class InterceptGameTests {
                     shells.add(launch(h, "createbigcannons:shot", from, new Vec3(18.5, 1, 22.5 + 4 * i), 4.0));
                 }
             }
-        });
+        };
         h.onEachTick(() -> {
-            long t = h.getTick();
-            if (t < 31) return;
+            int now = (int) h.getTick();
+            if (launched.get() < 0) {
+                // в свежем мире чанки на пути камней могут ещё не тикать: камень завис бы в них, решения по нему нет, и
+                // пушки по праву стреляли бы вместе по оставшемуся
+                if (now >= 30 && entitiesTick(h, new BlockPos(16, 0, 16), new BlockPos(150, 0, 50))) {
+                    salvo.run();
+                    launched.set(now);
+                } else if (now > 280) {
+                    h.fail("chunks on the way of the stones do not tick");
+                }
+                return;
+            }
+            int t = 30 + now - launched.get();
             java.util.Set<String> ids = new java.util.HashSet<>();
             int engaged = 0;
             StringBuilder sb = new StringBuilder();
@@ -287,8 +310,7 @@ public class InterceptGameTests {
             }
             maxDistinct.accumulateAndGet(ids.size(), Math::max);
             if (t % 10 == 0) FcsMod.LOG.info("[radar_fcs test] intercept_spread t {} shells {} guns{}", t, activeShells(be), sb);
-        });
-        h.runAtTickTime(280, () -> {
+            if (t < 280) return;
             FcsMod.LOG.info("[radar_fcs test] intercept_spread: max distinct targets {}, ticks with 2+ guns on shells {}, of them sharing "
                             + "a shell while others were free {}, shot down {}, landed {}, interception mod {}", maxDistinct.get(), busyTicks.get(),
                     sharedTicks.get(), o.intercepted().get(), o.landed().get(), mod ? "on" : "absent");
@@ -553,10 +575,12 @@ public class InterceptGameTests {
                 if (t.kind != Track.Kind.PROJECTILE) continue;
                 tracked.incrementAndGet();
                 // сбитый снаряд радар ещё помнит: по его старой отметке трека быть не должно (снаряд, сбитый в конце
-                // тика, снимается при следующем опросе радара)
+                // тика, снимается при следующем опросе радара). Выгруженный вместе с чанком вне обзора радара - не сбит:
+                // его трек уходит по таймауту
                 if (!(t.handle instanceof Entity e)) throw new GameTestAssertException("ghost projectile track " + t.id);
-                if (e.isRemoved() && staleTicks.merge(t.id, 1, Integer::sum) > 2) {
-                    throw new GameTestAssertException("track of a destroyed shell kept: " + t.id);
+                Entity.RemovalReason gone = e.getRemovalReason();
+                if (gone != null && gone.shouldDestroy() && staleTicks.merge(t.id, 1, Integer::sum) > 2) {
+                    throw new GameTestAssertException("track of a destroyed shell kept: " + t.id + ", " + gone);
                 }
             }
         });

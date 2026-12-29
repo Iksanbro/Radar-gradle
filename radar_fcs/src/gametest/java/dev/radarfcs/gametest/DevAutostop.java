@@ -22,6 +22,12 @@ public final class DevAutostop {
         FcsGameTests.onDamage(event);
     }
 
+    /** Снаряды прошлых тестов не возвращаются вместе с чанками. */
+    @SubscribeEvent
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        FcsGameTests.onJoin(event);
+    }
+
     /**
      * Сторож игровых тестов: площадка теста ждёт, пока её чанки станут «тикающими» для сущностей.
      * Если чанк застрял (бывает после тестов с кораблями Sable), пишем это в лог и догружаем его.
