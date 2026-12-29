@@ -13,6 +13,7 @@
 - A custom gun whose barrel ended up pointing straight up no longer freezes there.
 - A turret with a CBC cannon no longer jams after its Gun Bearing is re-assembled: Sable could mistake the turret part for a broken-off piece, and its super glue disappeared. The same is fixed for CBC cannons on ordinary Sable ships.
 - Corrupted saved data of a Gun Bearing (edited world, broken schematic) no longer crashes the server.
+- Heat-Seeking Rocket Nose: against Sable ships the rocket now steers to the full block nearest to the ship's centre instead of the centre itself, which is empty in hollow or frame-like ships.
 - The Laser Target Designator and the Designator Camera can designate targets beyond the Radar Monitor's map (or hidden by its filters) as long as the network's radars see them. Such a target is shown at the edge of the screen with an arrow, and the target list in the monitor window includes targets off the map.
 
 ## Русский
@@ -28,4 +29,5 @@
 - Сборное орудие, ствол которого оказался направлен вертикально вверх, больше не застывает в этом положении.
 - Турель с пушкой CBC больше не заклинивает после пересборки подшипника орудия: Sable мог принять поворотную часть за отколовшуюся, и её суперклей пропадал. То же исправлено для пушек CBC на обычных кораблях Sable.
 - Испорченные данные подшипника орудия (правка мира, сломанная схематика) больше не роняют сервер.
+- Нос ракеты с тепловым наведением: по кораблям Sable ракета летит в полноценный блок, ближайший к центру постройки, а не в сам центр — у полых и рамных построек он пустой, и ракета промахивалась.
 - Лазерный целеуказатель и камера-целеуказатель назначают и цели за картой радарного монитора (или скрытые его фильтрами), если их видят радары сети. Такая цель показана у края экрана со стрелкой, а в списке целей окна монитора есть и цели за картой.
