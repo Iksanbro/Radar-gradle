@@ -7,11 +7,12 @@
 ## Состояние
 - Это мод для игры Minecraft 1.21.1 (NeoForge), аддон к Create, Create Big Cannons и Create: Radars. Код мода - только в
   `radar_fcs/`, корень репозитория (форк ModDevGradle) не трогать.
-- Ветка `claude/dazzling-johnson-ce8kqu`, всё отправлено. Последняя правка кода - `b0ab95a`, jar - `a309ae0`.
+- Ветка `claude/dazzling-johnson-ce8kqu`, всё отправлено. Последняя правка кода мода - `b0ab95a`, jar - `a309ae0`;
+  после них менялись только игровые тесты и заметки.
 - Версия `1.7`: https://github.com/Iksanbro/Radar-gradle/raw/claude/dazzling-johnson-ce8kqu/radar_fcs/release/radar_fcs-1.7.jar
   (SHA-256 `ae7a5704f6808a790282e8e456300c1eb81bede679e3e760b3775b2b4d0d649c`).
 - Последнее сделанное - тепловой нос целит в полноценный блок постройки (`features.md` п. 122). Следующая запись там - п. 123.
-  Полная матрица после этой правки не прогонялась - только затронутые тесты.
+  Полная матрица на этом коде прогнана 29.12.2026: падений из-за мода нет (таблица ниже, подробности - `test-status.md`).
 - Тексты для публикации соответствуют 1.7: `release/changelog_1.7.md`, `release/curseforge_description.html`,
   `release/modrinth_description.md`.
 
@@ -52,23 +53,25 @@ curl -sSfLO $D/ZM3tt6p1/versions/yzsE99E2/createdieselgenerators-1.21.1-1.3.16.j
 curl -sSfLO $D/evsgEBNC/versions/ei3FtAPI/petrochem-neoforge-1.21.1-1.3.3.jar
 ```
 
-Прогоны - `./gradlew runGameTestServer <ключи>`, всего 227 тестов (итоги в таблице - до п. 122, тестов было 226), полный прогон около 200 с:
+Прогоны - `./gradlew runGameTestServer <ключи>`, всего 227 тестов, полный прогон 3-6 минут:
 
 | Сборка | Ключи | Итог 1.7 |
 |---|---|---|
-| Все аддоны | `-PfcsExtraMods=$M/extramods` | 226 из 226 |
-| Минимальная | `-PfcsMinimal` | 226 из 226 |
-| Без Enchanced Shells | `-PfcsNoEs -PfcsExtraMods=$M/extramods` | 226 из 226 |
-| Моды топлива | `-Pneo_version=21.1.230 -PfcsExtraMods=$M/fuelmods` | 226 из 226 |
-| Aeronautics 1.3.3 | `-Pneo_version=21.1.247 -Paeronautics_version=1.3.3+mc1.21.1 -PfcsExtraMods=$M/extramods` | 226 из 226 |
-| Create Radars 5.1.3 (как у автора) | `-PfcsNoFpc -PfcsNoCbcAt -Pradars_runtime_version=5.1.3-1.21.1` | 84 из 84 затронутых |
-| Старый CBC 5.11.3 | `-Pcbc_version=bsGaXKEd -Pradars_runtime_version=0.4.9.4-1.21.1 -PfcsNoFpc -PfcsNoCbcAt -PfcsNoEs` | 59 из 65 затронутых |
+| Все аддоны | `-PfcsExtraMods=$M/extramods` | 227 из 227 |
+| Минимальная | `-PfcsMinimal` | 227 из 227 |
+| Без Enchanced Shells | `-PfcsNoEs -PfcsExtraMods=$M/extramods` | 227 из 227 |
+| Моды топлива | `-Pneo_version=21.1.230 -PfcsExtraMods=$M/fuelmods` | 227 из 227 |
+| Aeronautics 1.3.3 | `-Pneo_version=21.1.247 -Paeronautics_version=1.3.3+mc1.21.1 -PfcsExtraMods=$M/extramods` | 227 из 227 |
+| Create Radars 5.1.3 (как у автора) | `-PfcsNoFpc -PfcsNoCbcAt -Pradars_runtime_version=5.1.3-1.21.1` | 227 из 227 |
+| Старый CBC 5.11.3 | `-Pcbc_version=bsGaXKEd -Pradars_runtime_version=0.4.9.4-1.21.1 -PfcsNoFpc -PfcsNoCbcAt -PfcsNoEs` | 217 из 227, все 10 известны (ниже) |
 
 - Только нужные тесты: `-PfcsTests=<подстроки имён методов в нижнем регистре через запятую>`, один тест - 25-40 с.
 - Одновременно - не больше двух серверов (4 ядра, 15 ГБ) и только в разных копиях папки `radar_fcs`: `run/` общий.
 - Известные падения на старом CBC (станки на постройках Sable там не собираются): `stressBearingTurretChaos`,
   `gunBearingTurretWithCbcMount`, `gunBearingTurretThroughIdlerAndLargeCog`, `stressSableMovesTurretWithAssembledCannon`,
-  `gunBearingTurretOfThreeMountsHoldsSteady`, `stressTwoYawDrivesOnOneRing`.
+  `gunBearingTurretOfThreeMountsHoldsSteady`, `stressTwoYawDrivesOnOneRing`, `shipBatteryEngagesShip`,
+  `gunsNeverTargetTheirOwnShip`. В полном прогоне из-за корабля, оставшегося после последнего, падает и
+  `shellsFromOwnZoneAreFriendly` (отдельно проходит).
 - На Create Radars 0.4.9.4 падает и `radarDishDoesNotGlueNeighbours` - баг Create Radars, см. фикс антенны выше.
 
 ## Порядок правки
