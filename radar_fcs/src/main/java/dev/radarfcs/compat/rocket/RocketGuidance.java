@@ -40,7 +40,8 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCan
  * Наведение ракет CBC Enchanced Shells с нашими носами. Ракета сама доворачивает к точке {@code setGuidanceTarget}
  * (штатное наведение мода, после 20 тиков полёта); здесь каждый тик ей подставляется упреждённая точка цели:
  * позиция + скорость x время подлёта. Цель - одна на весь полёт: программируемый нос захватывает цель сети при пуске,
- * тепловая головка - первую подходящую цель после пуска; пропала из виду - ракета летит в её последнюю точку. Пока есть
+ * тепловая головка - первую подходящую цель после пуска (в постройке - полноценный блок ближе к центру: сам центр
+ * бывает пустым); пропала из виду - ракета летит в её последнюю точку. Пока есть
  * топливо, ракета летит без гравитации ({@link RocketThrustFlight}); топливо кончилось - наведение снимается, ракета
  * падает по баллистике.
  * <p>
@@ -58,6 +59,8 @@ public final class RocketGuidance {
     static final double SEEK_HALF_ANGLE = 90;
     /** Цель не видна дольше - ракета летит в последнюю точку без упреждения. */
     static final int LOST_TICKS = 40;
+    /** Блок постройки, в который целит тепловая головка, сломан - новый ищется не чаще. */
+    static final int CORE_RETRY = 5;
     /** Ракета рулит к ориентиру только после этого тика полёта (штатно у CBC Enchanced Shells). */
     static final int ARM_TICKS = 20;
     /** Поворот за тик не круче (смесь 0.9/0.1 даёт не больше 6.4°). */
@@ -77,6 +80,9 @@ public final class RocketGuidance {
         @Nullable private String lock;
         /** Точка на корабле-цели (координаты его плота), назначенная целеуказателем: ракета летит в неё, а не в центр. */
         @Nullable private Vec3 lockPoint;
+        /** Тепловая головка: полноценный блок постройки-цели ближе к её центру. */
+        @Nullable private SableCompat.CoreBlock core;
+        private long coreNext;
         @Nullable private String lockName;
         @Nullable private Vec3 lastPos;
         private Vec3 lastVel = Vec3.ZERO;
@@ -312,6 +318,20 @@ public final class RocketGuidance {
         return p.add(d.normalize().scale(1000));
     }
 
+    /**
+     * Тепловая головка: точка постройки (плот), в которую лететь, - полноценный блок ближе к центру. Выбранный блок не
+     * меняется, пока стоит; сломан - ищется новый. null - блоков не нашлось (тогда - центр масс).
+     */
+    @Nullable
+    private static Vec3 corePoint(ServerLevel level, Guided g, SableCompat.Ship s) {
+        long now = level.getGameTime();
+        if ((g.core == null || !SableCompat.coreStands(level, g.core)) && now >= g.coreNext) {
+            g.core = SableCompat.coreBlock(level, s);
+            g.coreNext = now + CORE_RETRY;
+        }
+        return g.core == null ? null : g.core.point();
+    }
+
     /** Позиция (центр) и скорость (бл/тик) захваченной цели; null - не видна (умерла, выгружена, не найдена). */
     @Nullable
     private static Vec3[] resolve(ServerLevel level, Guided g) {
@@ -325,9 +345,11 @@ public final class RocketGuidance {
         }
         SableCompat.Ship s = SableCompat.find(level, id, g.lastPos != null ? g.lastPos : g.rocket.position(), 256);
         if (s == null) return null;
-        if (g.lockPoint != null) {                                          // точка целеуказателя на корабле
-            Vec3 w = SableCompat.pointToWorld(s.access(), g.lockPoint);
-            if (w != null) return new Vec3[]{w, SableCompat.pointVelocity(level, s.access(), g.lockPoint)};
+        // точка целеуказателя на корабле, у тепловой головки - блок постройки
+        Vec3 point = g.data.kind() == NoseData.Kind.HEAT ? corePoint(level, g, s) : g.lockPoint;
+        if (point != null) {
+            Vec3 w = SableCompat.pointToWorld(s.access(), point);
+            if (w != null) return new Vec3[]{w, SableCompat.pointVelocity(level, s.access(), point)};
         }
         return new Vec3[]{s.center(), s.velocity()};
     }

@@ -296,7 +296,7 @@ public class DesignatorShipGameTests {
     }
 
     /** Расстояние от точки c до отрезка a-b. */
-    private static double segDist(Vec3 a, Vec3 b, Vec3 c) {
+    static double segDist(Vec3 a, Vec3 b, Vec3 c) {
         Vec3 ab = b.subtract(a);
         double len2 = ab.lengthSqr();
         double k = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, c.subtract(a).dot(ab) / len2));

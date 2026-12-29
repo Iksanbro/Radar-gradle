@@ -272,6 +272,87 @@ public final class SableCompat {
         return null;
     }
 
+    /** Блок постройки для прицеливания: место в плоте, точка блока (плот), полноценный ли он (целый куб). */
+    public record CoreBlock(BlockPos pos, Vec3 point, boolean full) {}
+
+    /** Больше блоков за один поиск {@link #coreBlock} не смотрим (пустая середина до 64 x 64 x 64 помещается). */
+    private static final int CORE_SCAN = 300_000;
+
+    /**
+     * Полноценный блок (целый куб) постройки, ближайший к её центру масс: сам центр у полых, рамных и Г-образных построек -
+     * в воздухе. Полноценных нет - ближайший блок с любой твёрдой частью; ничего не найдено - null. Обход - кубическими
+     * слоями от центра наружу в пределах габарита, только по загруженным чанкам: обычно хватает нескольких слоёв.
+     */
+    @Nullable
+    public static CoreBlock coreBlock(Level level, Ship ship) {
+        try {
+            var pose = ship.access().logicalPose();
+            Vector3dc rp = pose.rotationPoint();
+            Vec3 c = new Vec3(rp.x(), rp.y(), rp.z());
+            // габарит мировой и отстаёт от позы на тик: в плот - по углам, с запасом
+            AABB w = ship.box().inflate(1 + ship.velocity().length());
+            Vec3 first = pose.transformPositionInverse(new Vec3(w.minX, w.minY, w.minZ));
+            AABB box = new AABB(first, first);
+            for (int i = 1; i < 8; i++) {
+                Vec3 v = pose.transformPositionInverse(new Vec3((i & 1) == 0 ? w.minX : w.maxX, (i & 2) == 0 ? w.minY : w.maxY,
+                        (i & 4) == 0 ? w.minZ : w.maxZ));
+                box = box.minmax(new AABB(v, v));
+            }
+            BlockPos o = BlockPos.containing(c), lo = BlockPos.containing(box.minX, box.minY, box.minZ), hi = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
+            int last = Math.max(Math.max(Math.max(o.getX() - lo.getX(), hi.getX() - o.getX()), Math.max(o.getY() - lo.getY(), hi.getY() - o.getY())),
+                    Math.max(o.getZ() - lo.getZ(), hi.getZ() - o.getZ()));
+            net.minecraft.world.level.BlockGetter blocks = plain(level);
+            BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+            CoreBlock full = null, part = null;
+            double fullD = Double.POSITIVE_INFINITY, partD = Double.POSITIVE_INFINITY;
+            int seen = 0;
+            for (int r = 0; r <= last && seen < CORE_SCAN; r++) {
+                if (r > 0 && (r - 0.5) * (r - 0.5) > fullD) break;       // в этом слое и дальше ближе уже не будет
+                for (int x = Math.max(o.getX() - r, lo.getX()); x <= Math.min(o.getX() + r, hi.getX()); x++) {
+                    for (int y = Math.max(o.getY() - r, lo.getY()); y <= Math.min(o.getY() + r, hi.getY()); y++) {
+                        boolean face = Math.abs(x - o.getX()) == r || Math.abs(y - o.getY()) == r;
+                        int z0 = face ? Math.max(o.getZ() - r, lo.getZ()) : o.getZ() - r, z1 = face ? Math.min(o.getZ() + r, hi.getZ()) : o.getZ() + r;
+                        for (int z = z0; z <= z1; z += face ? 1 : 2 * r) {
+                            if (z < lo.getZ() || z > hi.getZ()) continue;
+                            seen++;
+                            q.set(x, y, z);
+                            var st = blocks.getBlockState(q);
+                            if (st.isAir()) continue;
+                            boolean cube = st.isCollisionShapeFullBlock(blocks, q);
+                            if (!cube && full != null) continue;
+                            Vec3 at = Vec3.atCenterOf(q);
+                            if (!cube) {
+                                var shape = st.getCollisionShape(blocks, q);
+                                if (shape.isEmpty()) continue;
+                                at = shape.bounds().getCenter().add(x, y, z);
+                            }
+                            double d = at.distanceToSqr(c);
+                            if (d >= (cube ? fullD : partD) || !ship.id().equals(containingId(level, q))) continue;
+                            if (cube) {
+                                fullD = d;
+                                full = new CoreBlock(q.immutable(), at, true);
+                            } else {
+                                partD = d;
+                                part = new CoreBlock(q.immutable(), at, false);
+                            }
+                        }
+                    }
+                }
+            }
+            return full != null ? full : part;
+        } catch (Throwable t) {
+            fail(t);
+            return null;
+        }
+    }
+
+    /** Блок, найденный {@link #coreBlock}, ещё на месте (не сломан, не заменён неполным). */
+    public static boolean coreStands(Level level, CoreBlock b) {
+        net.minecraft.world.level.BlockGetter blocks = plain(level);
+        var st = blocks.getBlockState(b.pos());
+        return b.full() ? st.isCollisionShapeFullBlock(blocks, b.pos()) : !st.getCollisionShape(blocks, b.pos()).isEmpty();
+    }
+
     /** Лучи длиннее этого не трассируем: такой луч - признак смешанных координат (мир и плот), а не взгляда. */
     public static final double MAX_RAY = 1024;
 

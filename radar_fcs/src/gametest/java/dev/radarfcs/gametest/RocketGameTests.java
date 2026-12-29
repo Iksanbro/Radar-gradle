@@ -48,6 +48,8 @@ public class RocketGameTests {
     @AfterBatch(batch = "rocket_heat") public static void a1(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_heat_ship") public static void b4(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
     @AfterBatch(batch = "rocket_heat_ship") public static void a4(ServerLevel l) { FcsGameTests.cleanup(l); }
+    @BeforeBatch(batch = "rocket_heat_core") public static void b17(ServerLevel l) { FcsGameTests.direct(l); clearRockets(l); }
+    @AfterBatch(batch = "rocket_heat_core") public static void a17(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_net") public static void b2(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
     @AfterBatch(batch = "rocket_net") public static void a2(ServerLevel l) { FcsGameTests.cleanup(l); }
     @BeforeBatch(batch = "rocket_net_rs") public static void b3(ServerLevel l) { FcsGameTests.direct(l, 200); clearRockets(l); }
@@ -557,6 +559,87 @@ public class RocketGameTests {
             } else if (t > 260) {
                 h.fail("ships-only heat seeker missed the ship: gap " + f(min[0]) + ", lock " + lock[0]);
             }
+        });
+    }
+
+    /**
+     * Тепловая головка по постройке с пустой серединой: повёрнутая рамка 9x9 из полублоков, в центре масс - воздух. Ракета
+     * целит не в центр (пролетела бы насквозь) и не в полублоки, а в полноценный блок ближе к центру; его сломали в
+     * полёте - в следующий полноценный, и попадает в него.
+     */
+    @GameTest(template = ARENA, batch = "rocket_heat_core", timeoutTicks = 300)
+    public static void heatSeekerNoseAimsAtFullBlockOfHollowShip(GameTestHelper h) {
+        if (!Mods.ENHANCED_SHELLS || !net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            h.succeed();
+            return;
+        }
+        FcsGameTests.floor(h);
+        FcsGameTests.forceArea(h, new BlockPos(0, 0, -40), new BlockPos(160, 0, 70));
+        FcsGameTests.removeBarriers(h, new BlockPos(-4, 1, -40), new BlockPos(160, 60, 70));
+        BlockPos nose = rocket(h, new BlockPos(6, 26, 20), Direction.EAST, RocketNoses.HEAT.get());
+        if (!(h.getLevel().getBlockEntity(h.absolutePos(nose)) instanceof HeatNoseBlockEntity be)) {
+            h.fail("no heat seeker nose");
+            return;
+        }
+        be.setSettings(HeatNoseBlockEntity.bit(Category.SHIPS), QUICK);
+        BlockPos min = new BlockPos(100, 22, 24), max = min.offset(0, 8, 8);
+        BlockPos near = new BlockPos(0, 4, 8), far = new BlockPos(0, 0, 1);                       // от угла рамки
+        for (int y = 0; y <= 8; y++) for (int z = 0; z <= 8; z++) {
+            if (y > 0 && y < 8 && z > 0 && z < 8) continue;
+            BlockPos o = new BlockPos(0, y, z);
+            h.setBlock(min.offset(o), (o.equals(near) || o.equals(far) ? Blocks.IRON_BLOCK : Blocks.OAK_SLAB).defaultBlockState());
+        }
+        Object ship = SableTestSupport.staticSubRotated(h, min, max, 25);
+        UUID shipId = SableTestSupport.subId(ship);
+        BlockPos corner = SableTestSupport.plotCenter(ship);
+        net.minecraft.world.entity.Entity[] rocket = {null};
+        int[] aimedAt = {-1};
+        boolean[] broken = {false};
+        double[] closest = {Double.POSITIVE_INFINITY};
+        h.onEachTick(() -> {
+            int t = (int) h.getTick();
+            ServerLevel level = h.getLevel();
+            if (t == 5) for (BlockPos o : new BlockPos[]{near, far}) {
+                if (!level.getBlockState(corner.offset(o)).is(Blocks.IRON_BLOCK)) h.fail("test setup: no iron block of the ship at " + o);
+            }
+            if (t == 10) h.setBlock(new BlockPos(6, 26, 19), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            var goal = SableTestSupport.toWorld(level, shipId, Vec3.atCenterOf(corner.offset(broken[0] ? far : near)));
+            if (goal == null) {
+                h.fail("the ship is gone");
+                return;
+            }
+            Vec3 want = new Vec3(goal.x(), goal.y(), goal.z());
+            for (RocketGuidance.Guided g : RocketGuidance.guided(level)) {
+                if (rocket[0] == null) rocket[0] = g.rocket();
+                if (g.rocket() != rocket[0] || g.lock() == null || g.rocket().isRemoved()) continue;
+                if (!shipId.toString().equals(g.lock())) h.fail("heat seeker locked " + g.lock() + ", not the ship");
+                if (g.aim() == null) continue;
+                if (aimedAt[0] < 0) aimedAt[0] = t;
+                boolean settled = !broken[0] || t - aimedAt[0] > 18;                                // после поломки - время на новый поиск
+                if (settled && g.aim().distanceTo(want) > 0.7) {
+                    h.fail("rocket steers to " + g.aim() + ", not to the full block " + want + (broken[0] ? " (second)" : ""));
+                }
+            }
+            if (rocket[0] == null) {
+                if (t > 20) h.fail("rocket did not launch");
+                return;
+            }
+            if (!broken[0] && aimedAt[0] >= 0 && t - aimedAt[0] == 10) {
+                level.setBlockAndUpdate(corner.offset(near), Blocks.OAK_SLAB.defaultBlockState());
+                broken[0] = true;
+            }
+            // нос ракеты - в 4 блоках впереди её позиции (площадка, 2 заряда, ядро, нос)
+            Vec3 p = rocket[0].position(), v = rocket[0].getDeltaMovement();
+            Vec3 tip = v.lengthSqr() > 1e-6 ? p.add(v.normalize().scale(4)) : p;
+            if (broken[0]) closest[0] = Math.min(closest[0], DesignatorShipGameTests.segDist(p, tip, want));
+            if (!rocket[0].isRemoved()) {
+                if (t > 200) h.fail("rocket still flying; closest to the full block " + f(closest[0]));
+                return;
+            }
+            FcsMod.LOG.info("[radar_fcs test] rocket_heat_core: ended {} blocks from the full block", f(closest[0]));
+            if (!broken[0]) h.fail("rocket ended before it aimed at a full block");
+            if (closest[0] > 2.5) h.fail("rocket ended " + f(closest[0]) + " blocks from the full block");
+            h.succeed();
         });
     }
 
