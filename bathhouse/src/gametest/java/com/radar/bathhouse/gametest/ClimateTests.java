@@ -537,6 +537,7 @@ public class ClimateTests {
         for (BlockPos pos : places) {
             helper.runAfterDelay(2 + 2 * places.indexOf(pos), () -> {
                 stove.setCoreTemperature(400.0);
+                first.mainGauge().simulate(0.0); // the stove may have given off heat since the last second
                 gauges.forEach(each -> each.setClimate(71, 50, 7));
                 bot.hold(new ItemStack(ModBlocks.BATH_GAUGE.get()));
                 bot.click(helper, pos.north(), Direction.SOUTH);

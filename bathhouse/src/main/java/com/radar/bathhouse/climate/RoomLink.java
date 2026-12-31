@@ -24,6 +24,7 @@ public final class RoomLink {
     private double vapour;
     private double smoke;
     private double monoxide;
+    private double taken;
     private double heldBack;
 
     /**
@@ -81,9 +82,14 @@ public final class RoomLink {
      * casing and gets it with {@link #takeBack()}. A cold source draws heat out of the room: that is collected in full.
      */
     public double collect(double wanted) {
-        double taken = heat <= 0.0 ? heat : Mth.clamp(wanted, 0.0, heat);
+        taken = heat <= 0.0 ? heat : Mth.clamp(wanted, 0.0, heat);
         heldBack += heat - taken;
         heat = 0.0;
+        return taken;
+    }
+
+    /** What the gauge took last, kJ. */
+    public double taken() {
         return taken;
     }
 

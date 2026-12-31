@@ -6,6 +6,7 @@ import com.radar.bathhouse.block.SmokeVentBlock;
 import com.radar.bathhouse.board.BoardPage;
 import com.radar.bathhouse.item.BathBroomItem;
 import com.radar.bathhouse.item.LadleItem;
+import com.radar.bathhouse.plunge.SawdustBlock;
 import com.radar.bathhouse.registry.ModBlocks;
 import com.radar.bathhouse.registry.ModItems;
 import com.radar.bathhouse.registry.ModParticles;
@@ -27,6 +28,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,6 +109,69 @@ final class RoomScenes {
         s.next().tell(s.side(inner), "The hotter the air, the more water it takes. In this room a ladle adds 24% at 45 degrees, 8% at 70 and only 3% at 97.");
         s.tell(s.side(gauge), "Click the mark in the same way to take it off. Then every stove keeps its own heat: 72 degrees with an inner heater, 97 with an outer one.");
         s.end();
+    }
+
+    /** A house seen from outside: what lies against its walls decides how hot the same stove makes it. */
+    static void insulation(SceneBuilder builder, SceneBuildingUtil util) {
+        Script s = new Script(builder, util, "insulation", "Insulation", 0, 12).begin(0.56F, -1.5F);
+        BlockPos firebox = s.at(9, 2, 9);
+        BlockPos gauge = s.at(6, 2, 9);
+        Selection inRoof = util.select().position(9, 4, 9);
+        Selection inWool = util.select().position(9, 5, 9);
+        Selection inner = s.box(2, 1, 2, 2, 4, 10); // the wall in the west, and what may stand before it
+        Selection first = s.box(1, 1, 2, 1, 4, 10);
+        Selection second = s.box(0, 1, 2, 0, 4, 10);
+        Vec3 wall = s.side(s.at(2, 3, 5));
+        Vec3 cover = s.side(s.at(1, 3, 5));
+        s.set(s.at(9, 4, 9), chimney()).set(s.at(9, 5, 9), chimney());
+        s.show(s.box(3, 1, 10, 10, 4, 10).add(s.box(10, 1, 3, 10, 4, 9)), Direction.DOWN).show(s.box(9, 1, 9, 9, 6, 9), Direction.DOWN);
+        s.show(util.select().position(gauge), Direction.SOUTH).burn(firebox, s.at(9, 6, 9)).closeUp(gauge).idle(10).reading(gauge, 72, 9, 0, 0);
+        s.tell(s.side(firebox), "This room of 7 by 7 blocks is too much for one steel stove. At 72 degrees the walls let out all the heat it gives.");
+
+        s.next().restore(inRoof).show(s.box(2, 1, 2, 10, 4, 2).add(inner), Direction.DOWN).show(s.box(3, 4, 3, 9, 4, 9).substract(inRoof), Direction.DOWN).idle(10);
+        s.click(wall, Blocks.WHITE_WOOL).show(first, Direction.EAST).reading(gauge, 77, 8, 0, 0);
+        s.show(s.box(2, 1, 1, 10, 4, 1).add(s.box(11, 1, 2, 11, 4, 10)).add(s.box(2, 1, 11, 10, 4, 11)), Direction.SOUTH).reading(gauge, 95, 6, 0, 0);
+        s.tell(cover, "Lay insulation against the walls from outside, such as wool. The more of them it covers, the hotter the same stove makes the room.");
+
+        s.next().restore(inWool).show(s.box(2, 5, 2, 10, 5, 10).substract(inWool), Direction.DOWN).reading(gauge, 97, 6, 0, 0).idle(10).set(gauge, BathGaugeBlock.ACTIVE, true);
+        s.praise(s.top(s.at(5, 5, 4)), "Do not forget the roof. With the same single stove this is an Ember Room now, at 97 degrees.");
+
+        s.next();
+        fill(s, 1, 2, 3, Blocks.HAY_BLOCK);
+        fill(s, 1, 4, 5, Blocks.MOSS_BLOCK);
+        fill(s, 1, 6, 7, Blocks.DRIED_KELP_BLOCK);
+        fill(s, 1, 8, 10, ModBlocks.SAWDUST.get());
+        s.tell(cover, "Wool is best: a wooden wall with wool lets out only a third of the heat. Hay, moss, dried kelp and sawdust halve the loss.");
+        s.next();
+        fill(s, 1, 2, 4, Blocks.SPRUCE_LEAVES);
+        fill(s, 1, 5, 7, Blocks.SNOW_BLOCK);
+        fill(s, 1, 8, 10, Blocks.PACKED_MUD);
+        s.tell(cover, "Leaves, snow blocks and packed mud are weaker, but they save a third, too.");
+
+        s.next();
+        fill(s, 1, 2, 10, ModBlocks.SAWDUST.get());
+        for (BlockPos pos : second) {
+            s.set(pos, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        }
+        s.show(second, Direction.EAST).tell(s.top(s.at(1, 4, 4)), "Layers add up. A double wall filled with sawdust keeps the heat in just as well.");
+        s.next().hide(first, Direction.UP);
+        s.warn(s.top(s.at(1, 3, 4)), "But the blocks must touch each other. Behind a gap insulation is of no use.");
+
+        s.next().hide(second, Direction.WEST).click(wall, ModItems.HAND_THERMOMETER);
+        s.tell(wall, "A wall that feels warm outside lets the heat out. Find it with the hand thermometer, or look at the page Heat of the bath board.");
+        s.next().restore(first).show(first, Direction.EAST);
+        s.praise(cover, "In an insulated bath it gets hot sooner, the stove burns less wood, and the heat stays longer once the fire is out.");
+        s.end();
+    }
+
+    /** Fills a part of the layer before the wall in the west. */
+    private static void fill(Script s, int x, int from, int to, Block block) {
+        for (int z = from; z <= to; z++) {
+            for (int y = 1; y <= 4; y++) {
+                BlockState state = block.defaultBlockState();
+                s.swap(s.at(x, y, z), state.hasProperty(SawdustBlock.COVERED) ? state.setValue(SawdustBlock.COVERED, y < 4) : state);
+            }
+        }
     }
 
     static void levels(SceneBuilder builder, SceneBuildingUtil util) {

@@ -60,7 +60,7 @@ public class HeatTests {
         }
     }
 
-    private record Run(int reached, double lowest, double highest, double last) {
+    record Run(int reached, double lowest, double highest, double last) {
     }
 
     private static Block heater(BathType type) {
@@ -121,7 +121,7 @@ public class HeatTests {
     }
 
     /** Keeps the fire full for {@code seconds} and watches the room from the moment it is warm enough for the bath. */
-    private static Run fire(BathGaugeBlockEntity gauge, List<? extends HeatSource> sources, double warmEnough, int seconds) {
+    static Run fire(BathGaugeBlockEntity gauge, List<? extends HeatSource> sources, double warmEnough, int seconds) {
         int reached = -1;
         double lowest = Double.MAX_VALUE;
         double highest = -Double.MAX_VALUE;

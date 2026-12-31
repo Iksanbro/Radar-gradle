@@ -484,31 +484,48 @@ public class BathGaugeBlockEntity extends BlockEntity {
      * all of them. Each is taken at its full power.
      */
     public double settles() {
-        if (scan == null || level == null) {
-            return temperature();
-        }
-        List<HeatSource> all = new ArrayList<>(2);
-        int steaming = 0;
-        for (BlockPos pos : sourcePositions()) {
-            HeatSource source = source(pos);
-            if (source != null) {
-                all.add(source);
-            }
-        }
-        List<HeatSource> working = all.stream().filter(HeatSource::working).toList();
-        List<HeatSource> heaters = working.isEmpty() ? all : working;
-        double outside = ambient.temperature(level, worldPosition);
+        return scan == null ? temperature() : balance(scan.conductance(), true);
+    }
+
+    /** What it would come to with wool against every wall that has no insulation yet, °C. */
+    public double settlesInWool() {
+        return scan == null ? temperature() : balance(scan.woolConductance(), true);
+    }
+
+    /** The highest temperature the same stoves and appliances have the power for in this room, °C, were they not to stop at what they keep up. */
+    public double limit() {
+        return scan == null ? temperature() : balance(scan.conductance(), false);
+    }
+
+    /** The most heat that the same stoves and appliances can give the room at a temperature, kW. */
+    public double power(double temperature) {
+        List<HeatSource> heaters = heaters();
+        double steam = keepsHumid(temperature) / Math.max(1, steaming(heaters));
+        double power = 0.0;
         for (HeatSource source : heaters) {
-            steaming += source.steam(temperature()) > 0.0 ? 1 : 0;
+            power += source.output(temperature, steam);
         }
+        return power;
+    }
+
+    /**
+     * Where the heat that comes in and the heat that is lost are the same, °C.
+     *
+     * @param conductance how well the room loses heat, kW/°C
+     * @param held        whether a source stops at the temperature it keeps up
+     */
+    private double balance(double conductance, boolean held) {
+        List<HeatSource> heaters = heaters();
+        int steaming = Math.max(1, steaming(heaters));
+        double outside = outside();
         double low = outside;
         double high = Math.max(outside, 500.0);
         while (high - low > 0.1) {
             double middle = (low + high) / 2.0;
-            double steam = keepsHumid(middle) / Math.max(1, steaming);
-            double balance = -scan.conductance() * (middle - outside);
+            double steam = keepsHumid(middle) / steaming;
+            double balance = -conductance * (middle - outside);
             for (HeatSource source : heaters) {
-                if (middle < source.holds()) {
+                if (!held || middle < source.holds()) {
                     balance += source.output(middle, steam);
                 }
             }
@@ -519,6 +536,27 @@ public class BathGaugeBlockEntity extends BlockEntity {
             }
         }
         return low;
+    }
+
+    /** The sources of this room that are at work, or if none is, all of them. */
+    private List<HeatSource> heaters() {
+        List<HeatSource> all = new ArrayList<>(2);
+        for (BlockPos pos : sourcePositions()) {
+            HeatSource source = source(pos);
+            if (source != null) {
+                all.add(source);
+            }
+        }
+        List<HeatSource> working = all.stream().filter(HeatSource::working).toList();
+        return working.isEmpty() ? all : working;
+    }
+
+    private int steaming(List<HeatSource> heaters) {
+        int steaming = 0;
+        for (HeatSource source : heaters) {
+            steaming += source.steam(temperature()) > 0.0 ? 1 : 0;
+        }
+        return steaming;
     }
 
     /** Whether the room is about as warm as its stoves are going to make it. */

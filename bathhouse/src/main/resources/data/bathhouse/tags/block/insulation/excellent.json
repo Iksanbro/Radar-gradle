@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "#minecraft:wool",
+      "required": false
+    },
+    {
+      "id": "supplementaries:feather_block",
+      "required": false
+    }
+  ]
+}

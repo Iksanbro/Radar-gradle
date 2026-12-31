@@ -91,7 +91,7 @@ public final class Thermometer {
         if (Double.isNaN(own)) {
             own = ofPlunge(level, pos, state, side);
         }
-        double around = air(level, pos, side, state);
+        double around = air(level, pos, side);
         return Double.isNaN(own) ? ofMatter(state, around) : own;
     }
 
@@ -129,35 +129,28 @@ public final class Thermometer {
         if (plunge.scan().contains(pos)) {
             return plunge.temperature();
         }
-        double around = air(level, pos, side, state);
+        double around = air(level, pos, side);
         boolean insulated = state.getBlock() instanceof PlungeWallBlock wall && wall.material().insulated();
         double share = plunge.scan().contains(pos.relative(side)) ? 0.9 : insulated ? 0.15 : 0.5;
         return around + share * (plunge.temperature() - around);
     }
 
-    /** The air at the side of a block, or its own temperature if it is a part of a room's walls. */
-    private static double air(Level level, BlockPos pos, Direction side, BlockState state) {
+    /** The air at the side of a block, or its own temperature if it is a part of a room's walls or lies against them. */
+    private static double air(Level level, BlockPos pos, Direction side) {
         double outside = Climate.ambientTemperature(level, pos);
         BathGaugeBlockEntity gauge = Rooms.at(level, pos);
-        RoomScan room = gauge == null ? null : gauge.scan();
-        if (room == null) {
+        if (gauge != null && gauge.scan() != null && gauge.scan().contains(pos)) {
+            return gauge.temperature();
+        }
+        Rooms.InWall wall = Rooms.inWall(level, pos, side);
+        if (wall == null) {
             return outside;
         }
-        double share = room.contains(pos) ? 1.0 : throughWall(WallMaterial.of(state));
-        if (share < 1.0 && room.contains(pos.relative(side))) {
-            share = 1.0 - share;
+        WallCut cut = WallCut.through(level, wall.inner(), wall.outwards());
+        if (cut.depth() <= wall.depth()) {
+            return outside; // it does not touch the wall
         }
-        return outside + share * (gauge.temperature() - outside);
-    }
-
-    /** How much of the room's warmth one feels on the outside of a wall. */
-    private static double throughWall(WallMaterial material) {
-        return switch (material) {
-            case INSULATION -> 0.03;
-            case WOOD -> 0.08;
-            case STONE, OTHER -> 0.2;
-            case GLASS -> 0.35;
-        };
+        return outside + cut.warmth(wall.depth(), side == wall.outwards().getOpposite()) * (wall.gauge().temperature() - outside);
     }
 
     /** Fire is hot and ice is cold; all the rest is as warm as what is around it. */

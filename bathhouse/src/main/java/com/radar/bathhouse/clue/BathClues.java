@@ -11,10 +11,12 @@ import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.HeatSource;
+import com.radar.bathhouse.climate.Insulation;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
+import com.radar.bathhouse.climate.WallCut;
 import com.radar.bathhouse.climate.WallMaterial;
 import com.radar.bathhouse.clue.Clue.Tone;
 import com.radar.bathhouse.item.WaterPortions;
@@ -58,6 +60,8 @@ public final class BathClues {
     private static final double STEAMING = 100.0;
     /** Squared distance in blocks from which on something is no longer right beside the gauge. */
     private static final double BESIDE = 5.0;
+    /** Insulation is worth talking about if the room would get so much warmer with it, °C. */
+    private static final double WORTH_WOOL = 3.0;
 
     private final BathGaugeBlockEntity gauge;
     private final Level level;
@@ -352,7 +356,16 @@ public final class BathClues {
         if (scan != null && !scan.openVents().isEmpty()) {
             addAll(Tone.BAD, Pictogram.WINDOW, "window_open", scan.openVents());
         }
-        add(Tone.BAD, Pictogram.THERMOMETER, clues.size() > reasons ? "reaches_only" : "too_weak", working, fmt(settles), type.minTemperature());
+        if (clues.size() > reasons) {
+            add(Tone.BAD, Pictogram.THERMOMETER, "reaches_only", working, fmt(settles), type.minTemperature());
+            return;
+        }
+        double inWool = gauge.settlesInWool();
+        boolean helps = inWool >= settles + WORTH_WOOL;
+        add(Tone.BAD, Pictogram.THERMOMETER, helps ? "needs_insulation" : "too_weak", working, fmt(settles), type.minTemperature());
+        if (helps) {
+            bareWalls(inWool);
+        }
     }
 
     /** The bath is ready, but the stoves go on to another heat: then it will be another bath. */
@@ -482,36 +495,66 @@ public final class BathClues {
 
     /** Marks just as many of the nearest wrong blocks as have to be replaced. */
     private void finish(Tone tone, String key, Predicate<BlockState> right, double share, double needed) {
+        if (scan != null) {
+            mark(tone, key, walls((pos, state, side) -> !right.test(state)), Mth.ceil((needed - share) * scan.wallFaces()),
+                    fmt(Math.floor(share * 100.0)), fmt(needed * 100.0));
+        }
+    }
+
+    /** Where insulation would help: at the nearest walls that have none. Nobody covers up a door, and floors come last. */
+    private void bareWalls(double inWool) {
         if (scan == null) {
             return;
         }
-        Map<BlockPos, Integer> wrong = new LinkedHashMap<>(); // and how many of its sides are in the room
+        Map<BlockPos, Integer> bare = walls((pos, state, side) -> side != Direction.DOWN && !isDoor(state) && WallCut.through(level, pos, side).best() == Insulation.NONE);
+        if (bare.isEmpty()) {
+            bare = walls((pos, state, side) -> side == Direction.DOWN && WallCut.through(level, pos, side).best() == Insulation.NONE);
+        }
+        mark(Tone.TIP, "bare_walls", bare, scan.wallFaces(), fmt(Math.floor(scan.insulatedFraction() * 100.0)), fmt(inWool));
+    }
+
+    private interface WallTest {
+        /** @param side the way from the room into the wall */
+        boolean test(BlockPos pos, BlockState state, Direction side);
+    }
+
+    /** The blocks in the walls for which something is true, and how many of their sides in the room it is true for. */
+    private Map<BlockPos, Integer> walls(WallTest test) {
+        Map<BlockPos, Integer> found = new LinkedHashMap<>();
         BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
-        for (long cell : scan.cells()) {
+        for (long cell : scan == null ? new long[0] : scan.cells()) {
             for (Direction side : Direction.values()) {
                 next.set(BlockPos.offset(cell, side));
                 if (scan.contains(next)) {
                     continue;
                 }
                 BlockState state = level.getBlockState(next);
-                if (RoomScanner.wall(level, next, state) != null && !right.test(state)) {
-                    wrong.merge(next.immutable(), 1, Integer::sum);
+                if (RoomScanner.wall(level, next, state) != null && test.test(next, state, side)) {
+                    found.merge(next.immutable(), 1, Integer::sum);
                 }
             }
         }
-        List<BlockPos> nearest = new ArrayList<>(wrong.keySet());
+        return found;
+    }
+
+    /** Marks the nearest of these blocks, until so many of their sides are marked. */
+    private void mark(Tone tone, String key, Map<BlockPos, Integer> blocks, int sides, Object... args) {
+        List<BlockPos> nearest = new ArrayList<>(blocks.keySet());
         nearest.sort(Comparator.comparingDouble(pos -> pos.distSqr(at)));
-        int missing = Mth.ceil((needed - share) * scan.wallFaces());
         List<BlockPos> marked = new ArrayList<>();
-        for (int i = 0; i < nearest.size() && missing > 0 && marked.size() < Clue.MOST_BLOCKS; i++) {
+        for (int i = 0; i < nearest.size() && sides > 0 && marked.size() < Clue.MOST_BLOCKS; i++) {
             marked.add(nearest.get(i));
-            missing -= wrong.get(nearest.get(i));
+            sides -= blocks.get(nearest.get(i));
         }
         marked.stream().filter(pos -> pos.distSqr(at) >= BESIDE).findFirst().ifPresent(pos -> { // the label hangs here, not right over the gauge
             marked.remove(pos);
             marked.addFirst(pos);
         });
-        addAll(tone, Pictogram.WALL, key, marked.isEmpty() ? List.of(at) : marked, fmt(Math.floor(share * 100.0)), fmt(needed * 100.0));
+        addAll(tone, Pictogram.WALL, key, marked.isEmpty() ? List.of(at) : marked, args);
+    }
+
+    private static boolean isDoor(BlockState state) {
+        return state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock || state.getBlock() instanceof FenceGateBlock;
     }
 
     // ------------------------------------------------------------------------------------------------ a better one
@@ -635,8 +678,7 @@ public final class BathClues {
                 if (nearest != null && next.distSqr(at) >= nearest.distSqr(at) || scan.contains(next)) {
                     continue;
                 }
-                BlockState state = level.getBlockState(next);
-                if (state.getBlock() instanceof DoorBlock || state.getBlock() instanceof TrapDoorBlock || state.getBlock() instanceof FenceGateBlock) {
+                if (isDoor(level.getBlockState(next))) {
                     nearest = next.immutable();
                 }
             }

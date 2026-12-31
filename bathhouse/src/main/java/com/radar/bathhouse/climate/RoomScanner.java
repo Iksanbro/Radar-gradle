@@ -54,8 +54,7 @@ public final class RoomScanner {
         LongOpenHashSet interior = new LongOpenHashSet(64);
         long[] cells = new long[64]; // the queue of the fill; in the end, all air blocks of the room
         int size = 0;
-        int[] faces = new int[WallMaterial.values().length];
-        int marble = 0;
+        WallTally walls = new WallTally();
         List<BlockPos> sources = new ArrayList<>(2);
         List<BlockPos> stoveParts = new ArrayList<>(8);
         List<BlockPos> flueBlocks = new ArrayList<>(8);
@@ -128,7 +127,7 @@ public final class RoomScanner {
                     }
                     BlockPos core = StoveStructure.findCore(level, next);
                     if (core == null) {
-                        faces[WallMaterial.of(state).ordinal()]++; // a stray part is just a wall
+                        walls.add(level, next, state, dir); // a stray part is just a wall
                         continue;
                     }
                     stoveParts.add(next.immutable());
@@ -138,10 +137,7 @@ public final class RoomScanner {
                 } else if (block instanceof WaterVesselBlock) {
                     continue; // a barrel is furniture and no part of the walls
                 } else {
-                    faces[WallMaterial.of(state).ordinal()]++;
-                    if (WallMaterial.isMarble(state)) {
-                        marble++;
-                    }
+                    walls.add(level, next, state, dir);
                 }
             }
         }
@@ -158,7 +154,7 @@ public final class RoomScanner {
         }
 
         AABB bounds = new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
-        return new RoomScan(true, interior, Arrays.copyOf(cells, size), faces, marble, sources, openVents, closedVents, draftFlues,
+        return new RoomScan(true, interior, Arrays.copyOf(cells, size), walls, sources, openVents, closedVents, draftFlues,
                 BlockPos.of(mainGauge), bounds);
     }
 

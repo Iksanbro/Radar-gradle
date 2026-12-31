@@ -58,6 +58,10 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     /** Carbon monoxide of a fire whose smoke stays in the room; with the damper shut the fire chokes and gives more. */
     public static final double MONOXIDE_RATE = 1.2;
     private static final double CHOKED_MONOXIDE = 1.5;
+    /** With the damper closed a stove burns only so much of the wood. */
+    private static final double DAMPED = 0.25;
+    /** From this share of its highest temperature on a stove counts as full of heat. */
+    private static final double NEARLY_FULL = 0.95;
     /** Heat lost on the way to a heater that stands away from the firebox, for every block of pipe. */
     private static final double PIPE_LOSS = 0.04;
     private static final double MAX_PIPE_LOSS = 0.5;
@@ -113,6 +117,7 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     public void advanceSecond() {
         if (level != null) {
             refresh();
+            core += link.takeBack() / mass(); // before the fire is looked at: a stove full of heat burns less wood
             burnFuel(20);
             step(1.0);
         }
@@ -126,8 +131,8 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (!burning()) {
             return;
         }
-        boolean throttled = !Double.isNaN(core) && core >= firebox().maxCore();
-        ashProgress += fuel.burn(throttled ? ticks / 4 : ticks);
+        boolean damped = !Double.isNaN(core) && core >= firebox().maxCore();
+        ashProgress += fuel.burn(damped ? (int) (ticks * DAMPED) : ticks);
         if (ashProgress >= ASH_INTERVAL) {
             ashProgress -= ASH_INTERVAL;
             StovePartBlockEntity ashPit = part(assembly().ashPit());
@@ -140,6 +145,19 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
     @Nullable
     private StovePartBlockEntity part(@Nullable BlockPos pos) {
         return pos != null && level != null && level.getBlockEntity(pos) instanceof StovePartBlockEntity part ? part : null;
+    }
+
+    /**
+     * How long the wood lasts, ticks. A stove that is full of heat, because the room takes less than the fire gives, closes
+     * its damper for a part of the time and burns a quarter then.
+     */
+    public int fuelLasts() {
+        FireboxType type = firebox();
+        if (!isLinked() || Double.isNaN(core) || core < type.maxCore() * NEARLY_FULL) {
+            return fuel.ticks();
+        }
+        double open = Mth.clamp(link.taken() / (type.power() * draft() * BathConfig.SIMULATION_SPEED.get()), 0.0, 1.0);
+        return Mth.floor(fuel.ticks() / (open + (1.0 - open) * DAMPED));
     }
 
     /** Draft factor: an ash pit that is not full lets the fire breathe. */
@@ -199,7 +217,6 @@ public class StoveBlockEntity extends BlockEntity implements HeatSource {
         if (Double.isNaN(core)) {
             core = environment;
         }
-        core += link.takeBack() / mass();
 
         boolean burning = burning();
         double draft = draft();

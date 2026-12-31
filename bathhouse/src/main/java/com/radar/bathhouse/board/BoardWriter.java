@@ -11,6 +11,7 @@ import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.GaugeReading;
 import com.radar.bathhouse.climate.HeatMark;
+import com.radar.bathhouse.climate.Insulation;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
@@ -55,7 +56,10 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-/** Writes the pages of a bath board: its climate, what to do about it, its stoves, its room, its steam level, its guests, and the plunge beside it. */
+/**
+ * Writes the pages of a bath board: its climate, what to do about it, its stoves, its room, how that keeps the heat, its steam
+ * level, its guests, and the plunge beside it.
+ */
 final class BoardWriter {
     private static final int CHALK = 0xF0EDE4;
     private static final int DIM = 0xB4B3AC;
@@ -67,13 +71,15 @@ final class BoardWriter {
     /** What the guests can add to the points of the bath. */
     private static final int GUEST_POINTS = 3;
     private static final int TICKS_PER_MINUTE = 20 * 60;
+    /** All walls and the ceiling of a room make up about this share of its faces. */
+    private static final double WELL_INSULATED = 0.65;
     private static final String CLUE = "bathhouse.clue.";
     /** Remarks that say "here" at their block in the room: the board has to name the place, and has its own words for that. */
     private static final Set<String> HERE = Set.of("door", "opening", "let_smoke_out", "flue_blocked", "no_signal", "no_water", "no_steam", "no_ash_pit",
-            "window_open", "too_hot", "walls.wood", "walls.stone", "ash_pit", "plunge.gap");
+            "window_open", "too_hot", "walls.wood", "walls.stone", "bare_walls", "ash_pit", "plunge.gap");
 
     enum Kind {
-        BATH, ADVICE, STOVE, ROOM, LEVEL, GUESTS, PLUNGE
+        BATH, ADVICE, STOVE, ROOM, HEAT, LEVEL, GUESTS, PLUNGE
     }
 
     /** What a page is about. @param index which of the heat sources; one page is enough for all appliances of a kind */
@@ -114,6 +120,7 @@ final class BoardWriter {
                     }
                 }
                 topics.add(new Topic(Kind.ROOM, 0));
+                topics.add(new Topic(Kind.HEAT, 0));
                 topics.add(new Topic(Kind.LEVEL, 0));
                 topics.add(new Topic(Kind.GUESTS, 0));
             }
@@ -144,6 +151,7 @@ final class BoardWriter {
             title = switch (topic.kind()) {
                 case STOVE -> source(scan, scan.sources().get(topic.index()));
                 case ROOM -> room(scan, type);
+                case HEAT -> heat(gauge, scan, type);
                 case LEVEL -> level(gauge, type);
                 case GUESTS -> guests(gauge, type);
                 case BATH, ADVICE, PLUNGE -> bath(gauge, scan, type);
@@ -203,6 +211,33 @@ final class BoardWriter {
         return text("room");
     }
 
+    /** What the walls let out, what the insulation keeps in, and what the stoves can do. */
+    private Component heat(BathGaugeBlockEntity gauge, RoomScan scan, BathType type) {
+        double insulated = scan.insulatedFraction();
+        row(Pictogram.WALL, "insulated", insulated >= WELL_INSULATED ? GREEN : YELLOW, insulated == 0.0 ? text("nothing") : text("percent", percent(insulated)));
+        for (Insulation quality : List.of(Insulation.EXCELLENT, Insulation.GOOD, Insulation.FAIR)) {
+            if (scan.insulated(quality) > 0.0) {
+                row(Pictogram.DOT, "insulation." + quality.id(), CHALK, text("percent", percent(scan.insulated(quality))));
+            }
+        }
+        boolean heated = !scan.sources().isEmpty();
+        double warm = heated ? gauge.settles() : type.minTemperature();
+        double difference = Math.max(0.0, warm - gauge.outside());
+        lines.add(new Line(sign(Pictogram.ARROW, text("heat_loss", fmt(warm)), CHALK), paint(kilowatts(scan.conductance() * difference), CHALK)));
+        double saved = (scan.bareConductance() - scan.conductance()) * difference;
+        if (saved > 0.0) {
+            row(Pictogram.TICK, "heat_saved", GREEN, kilowatts(saved));
+        }
+        if (heated) {
+            row(Pictogram.FIRE, "heat_power", CHALK, kilowatts(gauge.power(warm)));
+            row(Pictogram.THERMOMETER, "heat_limit", gauge.limit() < type.minTemperature() ? RED : GREEN, text("degrees", fmt(gauge.limit())));
+        }
+        if (insulated == 0.0) {
+            sentence(BLUE, remark(Pictogram.WALL, text("heat_advice")));
+        }
+        return text("heat_page");
+    }
+
     private Component advice(BathGaugeBlockEntity gauge) {
         clues(BathClues.of(gauge, null));
         if (lines.isEmpty()) {
@@ -248,7 +283,7 @@ final class BoardWriter {
         boolean wood = stove.firebox().burnsFuel();
         if (wood) {
             row(Pictogram.LOG, "fire", stove.fuel() > 0 ? GREEN : RED,
-                    stove.fuel() > 0 ? text("fire.burns", StringUtil.formatTickDuration(stove.fuel(), 20.0F)) : text("fire.out"));
+                    stove.fuel() > 0 ? text("fire.burns", StringUtil.formatTickDuration(stove.fuelLasts(), 20.0F)) : text("fire.out"));
         } else {
             signal(List.of(stove.getBlockPos()));
         }
@@ -505,6 +540,10 @@ final class BoardWriter {
 
     private static Component paint(Component text, int color) {
         return text.copy().withColor(color);
+    }
+
+    private static Component kilowatts(double value) {
+        return text("kilowatts", String.format(Locale.ROOT, "%.1f", value));
     }
 
     private static Component number(int value) {

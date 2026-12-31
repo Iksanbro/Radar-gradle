@@ -98,6 +98,7 @@ class Stage:
 
 PLANKS = 'minecraft:spruce_planks'
 PLINTH = 'minecraft:stone_bricks'
+WOOL = 'minecraft:white_wool'
 LEVER = 'minecraft:lever[face=%s,facing=%s,powered=false]'
 UP = 'down=true,top=false'  # a piece of flue with others above and below
 
@@ -192,6 +193,28 @@ def two_baths():
              'open_heater[facing=north,look=brick,active=true,piped=true]', 'chimney[built_in=true,%s]' % UP, 'chimney[down=true]')
     s.put(2, 4, 5, 'smoke_vent[facing=north]')
     gauge(s, 2, 2, 4, 'north', 38, 14)
+    return s
+
+
+def insulation():
+    """A house for an ember room of 7x7 blocks, with wool all round it. It is seen from outside; before its walls in the west
+    and in the north there is space for one more layer."""
+    s = Stage('insulation', 12, 8, 12).plate()
+    s.fill((2, 1, 2), (10, 4, 10), PLANKS)
+    for x in range(3, 10):
+        for z in range(3, 10):
+            s.put(x, 0, z, PLANKS)
+            for y in range(1, 4):
+                del s.blocks[(x, y, z)]
+    s.fill((1, 1, 2), (1, 4, 10), WOOL).fill((11, 1, 2), (11, 4, 10), WOOL)
+    s.fill((2, 1, 1), (10, 4, 1), WOOL).fill((2, 1, 11), (10, 4, 11), WOOL)
+    s.fill((2, 5, 2), (10, 5, 10), WOOL)
+    door(s, 4, 2)
+    for y in (1, 2):
+        del s.blocks[(4, y, 1)]
+    s.column(9, 1, 9, 'ash_pit[facing=north]', 'steel_firebox[facing=north]', 'open_heater[facing=north,active=true,piped=true]',
+             'chimney[built_in=true,%s]' % UP, 'chimney[built_in=true,%s]' % UP, 'chimney[down=true]')
+    gauge(s, 6, 2, 9, 'north', 20, 45)
     return s
 
 
@@ -303,7 +326,8 @@ def plunge_hot():
     return s
 
 
-STAGES = (stove, stove_parts, electric, flue, outer_heater, room, two_baths, board, smoke, gray, black, steam, broom, mist, plunge_cold, plunge_hot)
+STAGES = (stove, stove_parts, electric, flue, outer_heater, room, two_baths, insulation, board, smoke, gray, black, steam, broom, mist, plunge_cold,
+          plunge_hot)
 
 if __name__ == '__main__':
     for make in STAGES:

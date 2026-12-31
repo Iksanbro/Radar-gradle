@@ -25,6 +25,7 @@ import com.radar.bathhouse.stove.StoveBlockEntity;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -246,6 +247,49 @@ public class BoardTests {
         });
     }
 
+    /** What the walls let out, and what wool or hay outside of them does about it. */
+    @GameTest(template = EMPTY)
+    public static void boardsTellAboutTheHeat(GameTestHelper helper) {
+        inLodge(helper, gauge -> {
+            BathBoardBlockEntity board = board(helper, new BlockPos(3, 3, 4));
+            BoardPage page = turnTo(helper, board, "bathhouse.board.heat_page");
+            double difference = gauge.settles() - gauge.outside();
+            expect(helper, Math.abs(gauge.settles() - 72) < 0.2 && gauge.scan().wallFaces() == 52, "a stove in a closet: " + gauge.settles() + " " + gauge.scan().wallFaces());
+            expectText(helper, page, "Insulated walls | none", "Heat lost at 72° | " + kilowatts(gauge.scan().conductance() * difference), "Heating power | ", "Enough heat for | ",
+                    "Wool, hay or moss against the walls outside");
+            expect(helper, !text(page).contains("Kept in by insulation"), "nothing keeps it in: " + text(page));
+            double bare = gauge.scan().conductance();
+            double limit = gauge.limit();
+
+            for (int x = 2; x <= 4; x++) {
+                for (int y = 2; y <= 4; y++) {
+                    helper.setBlock(new BlockPos(0, y, x), Blocks.WHITE_WOOL);
+                    helper.setBlock(new BlockPos(6, y, x), Blocks.HAY_BLOCK);
+                    helper.setBlock(new BlockPos(x, y, 0), Blocks.HAY_BLOCK);
+                }
+                helper.setBlock(new BlockPos(x, 6, 2), Blocks.OAK_LEAVES);
+            }
+            gauge.rescan();
+            page = turnTo(helper, board, "bathhouse.board.heat_page");
+            double saved = (bare - gauge.scan().conductance()) * difference;
+            expectText(helper, page, "Insulated walls | 57%", "excellent | 17%", "good | 34%", "fair | 5%", "Kept in by insulation | " + kilowatts(saved),
+                    "Enough heat for | " + Math.round(gauge.limit()) + "°");
+            expect(helper, saved > 1.5 && gauge.limit() > limit + 20, "it was worth it: " + saved + " kW, " + limit + " -> " + gauge.limit());
+            expect(helper, page.lines().size() <= 9 && !text(page).contains("Wool, hay or moss"), "it fits, and good advice is no longer needed: " + text(page));
+
+            // Without a stove one can still see how much heat the bath would take.
+            helper.setBlock(FIREBOX, Blocks.AIR);
+            gauge.rescan();
+            page = turnTo(helper, board, "bathhouse.board.heat_page");
+            expectText(helper, page, "Heat lost at 60°");
+            expect(helper, !text(page).contains("Heating power") && !text(page).contains("Enough heat for"), "no stove, no power: " + text(page));
+        });
+    }
+
+    private static String kilowatts(double value) {
+        return String.format(Locale.ROOT, "%.1f kW", value);
+    }
+
     /** Every page there is, in every state of the bath: the words are all translated, and nothing has gone to the chat. */
     @GameTest(template = EMPTY)
     public static void boardsAreTurnedLikeABook(GameTestHelper helper) {
@@ -253,7 +297,7 @@ public class BoardTests {
             BathBoardBlockEntity board = board(helper, new BlockPos(3, 3, 4));
             board.write();
             int count = board.page().count();
-            expect(helper, count >= 6 && board.page().number() == 0, "bath, advice, stove, room, level, guests: " + board.page());
+            expect(helper, count >= 7 && board.page().number() == 0, "bath, advice, stove, room, heat, level, guests: " + board.page());
             Bot bot = Bot.join(helper, new BlockPos(2, 2, 2));
             Set<String> titles = new HashSet<>();
             for (int i = 1; i <= count; i++) {
@@ -261,7 +305,7 @@ public class BoardTests {
                 expect(helper, board.page().number() == i % count, "the right half turns to page " + i % count + ", not " + board.page().number());
                 titles.add(key(board.page().title()));
             }
-            expect(helper, titles.size() >= 6, "every page is about something else: " + titles);
+            expect(helper, titles.size() >= 7, "every page is about something else: " + titles);
             bot.click(helper, new BlockPos(3, 3, 4), Direction.NORTH);
             expect(helper, board.page().number() == count - 1, "the left half turns back, from the first page to the last one");
 
@@ -369,7 +413,7 @@ public class BoardTests {
             gauge.reassess();
             BathBoardBlockEntity board = board(helper, new BlockPos(4, 3, 4));
             expectText(helper, turnTo(helper, board, "bathhouse.board.several"), "Warm Marble Lounger ×3", "1 of 3", "not for all", "45°");
-            expect(helper, board.page().count() == 7, "bath, advice, loungers, generator, room, level, guests: " + board.page());
+            expect(helper, board.page().count() == 8, "bath, advice, loungers, generator, room, heat, level, guests: " + board.page());
             expectText(helper, turnTo(helper, board, "block.bathhouse.steam_generator"), "Works | no", "0.0 of 8 buckets", "Redstone signal | none");
             expectText(helper, turnTo(helper, board, "bathhouse.board.level"), "Warm marble lounger | +1");
             helper.succeed();

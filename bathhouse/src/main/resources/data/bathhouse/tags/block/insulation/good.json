@@ -1,0 +1,44 @@
+{
+  "values": [
+    {
+      "id": "minecraft:hay_block",
+      "required": false
+    },
+    {
+      "id": "#c:storage_blocks/wheat",
+      "required": false
+    },
+    {
+      "id": "#c:storage_blocks/straw",
+      "required": false
+    },
+    {
+      "id": "#c:storage_blocks/flax",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rice_bale",
+      "required": false
+    },
+    {
+      "id": "minecraft:moss_block",
+      "required": false
+    },
+    {
+      "id": "minecraft:dried_kelp_block",
+      "required": false
+    },
+    {
+      "id": "#c:storage_blocks/dried_kelp",
+      "required": false
+    },
+    {
+      "id": "bathhouse:sawdust",
+      "required": false
+    },
+    {
+      "id": "#minecraft:wool_carpets",
+      "required": false
+    }
+  ]
+}

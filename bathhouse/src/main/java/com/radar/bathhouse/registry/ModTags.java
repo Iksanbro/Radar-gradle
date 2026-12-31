@@ -14,8 +14,12 @@ public final class ModTags {
     public static final TagKey<Block> BATH_MARBLE = TagKey.create(Registries.BLOCK, Bathhouse.id("bath_marble"));
     /** Glass leaks heat quickly. */
     public static final TagKey<Block> BATH_GLASS = TagKey.create(Registries.BLOCK, Bathhouse.id("bath_glass"));
-    /** Wool and similar insulation keeps heat in. */
+    /** Everything that keeps the heat in when it is laid against a wall; as an inner wall it is neither wood nor stone. */
     public static final TagKey<Block> BATH_INSULATION = TagKey.create(Registries.BLOCK, Bathhouse.id("bath_insulation"));
+    /** How well: wool best, then hay and the like, then leaves and the like. */
+    public static final TagKey<Block> INSULATION_EXCELLENT = TagKey.create(Registries.BLOCK, Bathhouse.id("insulation/excellent"));
+    public static final TagKey<Block> INSULATION_GOOD = TagKey.create(Registries.BLOCK, Bathhouse.id("insulation/good"));
+    public static final TagKey<Block> INSULATION_FAIR = TagKey.create(Registries.BLOCK, Bathhouse.id("insulation/fair"));
 
     private static volatile int epoch;
 

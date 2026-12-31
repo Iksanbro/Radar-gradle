@@ -9,8 +9,8 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Snapshot of an enclosed room found by {@link RoomScanner}: its air volume, what its surfaces are made of
- * and which appliances and smoke vents border it.
+ * Snapshot of an enclosed room found by {@link RoomScanner}: its air volume, what its surfaces are made of and how well they
+ * keep the heat in, and which appliances and smoke vents border it.
  */
 public final class RoomScan {
     /** Extra heat loss through an open smoke vent, kW/°C. */
@@ -29,16 +29,16 @@ public final class RoomScan {
     private static final Direction[] SIDES = Direction.values();
 
     /** The fill escaped (open door, hole, too large) or ran into unloaded chunks. */
-    static final RoomScan OPEN = new RoomScan(false, new LongOpenHashSet(0), new long[0], new int[WallMaterial.values().length], 0,
+    static final RoomScan OPEN = new RoomScan(false, new LongOpenHashSet(0), new long[0], new WallTally(),
             List.of(), List.of(), List.of(), List.of(), null, null);
 
     private final boolean enclosed;
     private final LongSet interior;
     private final long[] cells;
-    private final int[] faces;
+    private final WallTally walls;
     private final int wallFaces;
-    private final int marbleFaces;
-    private final double conductance;
+    /** Heat loss through smoke windows and chimney openings, kW/°C. */
+    private final double openings;
     private final double heatCapacity;
     private final List<BlockPos> sources;
     private final List<BlockPos> openVents;
@@ -52,16 +52,14 @@ public final class RoomScan {
     /**
      * @param interior the air blocks of the room
      * @param cells    the same blocks in the order they were found
-     * @param faces    number of wall faces by {@link WallMaterial} ordinal
      */
-    RoomScan(boolean enclosed, LongSet interior, long[] cells, int[] faces, int marbleFaces, List<BlockPos> sources,
+    RoomScan(boolean enclosed, LongSet interior, long[] cells, WallTally walls, List<BlockPos> sources,
              List<BlockPos> openVents, List<BlockPos> closedVents, List<BlockPos> draftFlues, @Nullable BlockPos mainGauge,
              @Nullable AABB bounds) {
         this.enclosed = enclosed;
         this.interior = interior;
         this.cells = cells;
-        this.faces = faces;
-        this.marbleFaces = marbleFaces;
+        this.walls = walls;
         this.sources = sources;
         this.openVents = openVents;
         this.closedVents = closedVents;
@@ -70,17 +68,15 @@ public final class RoomScan {
         this.bounds = bounds;
 
         int total = 0;
-        double ua = openVents.size() * OPEN_VENT_CONDUCTANCE + closedVents.size() * CLOSED_VENT_CONDUCTANCE
-                + draftFlues.size() * FLUE_CONDUCTANCE;
         double capacity = AIR_CAPACITY * Math.max(1, cells.length);
         for (WallMaterial material : WallMaterial.values()) {
-            int count = faces[material.ordinal()];
+            int count = walls.faces[material.ordinal()];
             total += count;
-            ua += material.conductance() * count;
             capacity += material.capacity() * count;
         }
         this.wallFaces = total;
-        this.conductance = ua;
+        this.openings = openVents.size() * OPEN_VENT_CONDUCTANCE + closedVents.size() * CLOSED_VENT_CONDUCTANCE
+                + draftFlues.size() * FLUE_CONDUCTANCE;
         this.heatCapacity = Math.max(1.0, capacity);
     }
 
@@ -127,7 +123,7 @@ public final class RoomScan {
 
     /** Share of surfaces that are marble-like (calcite, quartz, white concrete…), 0..1. */
     public double marbleFraction() {
-        return wallFaces == 0 ? 0.0 : (double) marbleFaces / wallFaces;
+        return wallFaces == 0 ? 0.0 : (double) walls.marble / wallFaces;
     }
 
     public List<BlockPos> openVents() {
@@ -150,7 +146,7 @@ public final class RoomScan {
     }
 
     public int faces(WallMaterial material) {
-        return faces[material.ordinal()];
+        return walls.faces[material.ordinal()];
     }
 
     public int wallFaces() {
@@ -162,9 +158,29 @@ public final class RoomScan {
         return wallFaces == 0 ? 0.0 : (double) faces(material) / wallFaces;
     }
 
+    /** Share of the wall, floor and ceiling faces where the best insulation in the wall is of this quality, 0..1. */
+    public double insulated(Insulation quality) {
+        return wallFaces == 0 ? 0.0 : (double) walls.insulated[quality.ordinal()] / wallFaces;
+    }
+
+    /** Share of the faces that have any insulation, 0..1. */
+    public double insulatedFraction() {
+        return wallFaces == 0 ? 0.0 : 1.0 - insulated(Insulation.NONE);
+    }
+
     /** Heat loss to the outside, kW/°C. */
     public double conductance() {
-        return conductance;
+        return openings + walls.conductance;
+    }
+
+    /** What the heat loss would be without any insulation. */
+    public double bareConductance() {
+        return openings + walls.bareConductance;
+    }
+
+    /** What it would be with wool against every wall that has no insulation yet. */
+    public double woolConductance() {
+        return openings + walls.woolConductance;
     }
 
     /** Heat capacity of air, furnishings and walls, kJ/°C. */

@@ -18,6 +18,7 @@ import com.radar.bathhouse.climate.Climate;
 import com.radar.bathhouse.climate.HeatMark;
 import com.radar.bathhouse.climate.SmokeVariant;
 import com.radar.bathhouse.climate.SourceInfo;
+import com.radar.bathhouse.climate.WallCut;
 import com.radar.bathhouse.climate.WallMaterial;
 import com.radar.bathhouse.item.WaterPortions;
 import com.radar.bathhouse.plunge.PlungeControllerBlockEntity;
@@ -33,6 +34,7 @@ import com.radar.bathhouse.stove.StoveStructure;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -65,7 +67,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(Bathhouse.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class PonderTests {
-    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "two_baths", "board", "smoke",
+    private static final List<String> STAGES = List.of("stove", "stove_parts", "electric", "flue", "outer_heater", "room", "two_baths", "insulation", "board", "smoke",
             "gray", "black", "steam", "broom", "mist", "plunge_cold", "plunge_hot");
     private static final BlockPos CORNER = new BlockPos(2, 1, 2);
     private static final int AS_IT_IS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -312,6 +314,79 @@ public class PonderTests {
         expect(helper, ChamberType.CLOSED.holds() == 72 && ChamberType.OPEN.holds() == 97 && ChamberType.BOILER.holds() == 45, "what the stoves keep up");
         expect(helper, HeatMark.valid(95) == 95 && HeatMark.valid(70) == 70, "there are marks at 95 and at 70");
         helper.succeed();
+    }
+
+    /** The same stove makes the house hotter and hotter, just as the gauge of the scene shows it. */
+    @GameTest(template = EMPTY)
+    public static void stageOfInsulationGetsHotter(GameTestHelper helper) {
+        build(helper, "insulation");
+        StoveStructure.Assembly stove = stove(helper, at(9, 2, 9));
+        expect(helper, stove.ashPit() != null && stove.chamber() == ChamberType.OPEN && stove.chimney(null) && stove.dressed(), "the stove: " + stove);
+        BathGaugeBlockEntity gauge = gauge(helper, at(6, 2, 9));
+        expect(helper, gauge.scan().volume() == 7 * 7 * 3 - 3, "a room of 7 by 7 blocks: " + gauge.scan().volume());
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState wool = Blocks.WHITE_WOOL.defaultBlockState();
+        BlockPos[] west = {at(1, 1, 2), at(1, 4, 10)};
+        BlockPos[] north = {at(2, 1, 1), at(10, 4, 1)};
+        BlockPos[] east = {at(11, 1, 2), at(11, 4, 10)};
+        BlockPos[] south = {at(2, 1, 11), at(10, 4, 11)};
+        BlockPos[] roof = {at(2, 5, 2), at(10, 5, 10)};
+        double insulated = settles(gauge);
+        List<Double> steps = new ArrayList<>();
+        for (BlockPos[] layer : List.of(west, north, east, south, roof)) {
+            layer(helper, layer, air);
+        }
+        steps.add(settles(gauge));
+        layer(helper, west, wool);
+        steps.add(settles(gauge));
+        for (BlockPos[] layer : List.of(north, east, south)) {
+            layer(helper, layer, wool);
+        }
+        for (int y = 1; y <= 2; y++) {
+            put(helper, at(4, y, 1), air); // in front of the door
+        }
+        steps.add(settles(gauge));
+        layer(helper, roof, wool);
+        steps.add(settles(gauge));
+        // The gauge of the scene: "At 72 degrees the walls let out all the heat it gives", and so on up to "97 degrees".
+        List<Long> shown = steps.stream().map(Math::round).toList();
+        expect(helper, shown.equals(List.of(72L, 77L, 95L, 97L)) && Math.abs(insulated - steps.getLast()) < 0.2, "from step to step: " + steps + ", in the stage " + insulated);
+        for (int[] climate : new int[][]{{72, 9, 0}, {77, 8, 0}, {95, 6, 1}, {97, 6, 1}}) {
+            expect(helper, (assess(gauge, climate[0], climate[1], 0).type() == BathType.EMBER) == (climate[2] == 1), climate[0] + " C, " + climate[1] + " %");
+        }
+
+        // "A wooden wall with wool lets out only a third of the heat. Hay, moss, dried kelp and sawdust halve the loss", and what else is said.
+        double bare = 0.003;
+        BlockPos inner = helper.absolutePos(at(2, 2, 6));
+        for (Object[] row : new Object[][]{{Blocks.WHITE_WOOL, bare / 3}, {Blocks.HAY_BLOCK, bare / 2}, {Blocks.MOSS_BLOCK, bare / 2}, {Blocks.DRIED_KELP_BLOCK, bare / 2},
+                {ModBlocks.SAWDUST.get(), bare / 2}, {Blocks.SPRUCE_LEAVES, bare * 2 / 3}, {Blocks.SNOW_BLOCK, bare * 2 / 3}, {Blocks.PACKED_MUD, bare * 2 / 3}}) {
+            layer(helper, west, ((Block) row[0]).defaultBlockState());
+            double loss = WallCut.through(helper.getLevel(), inner, Direction.WEST).conductance();
+            expect(helper, Math.abs(loss - (double) row[1]) < 1e-9, row[0] + " lets out " + loss);
+        }
+        BlockPos[] second = {at(0, 1, 2), at(0, 4, 10)};
+        layer(helper, west, ModBlocks.SAWDUST.get().defaultBlockState());
+        layer(helper, second, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        expect(helper, Math.abs(WallCut.through(helper.getLevel(), inner, Direction.WEST).conductance() - bare / 2) < 1e-9, "a double wall filled with sawdust");
+        layer(helper, second, wool);
+        expect(helper, WallCut.through(helper.getLevel(), inner, Direction.WEST).conductance() < bare / 3, "layers add up");
+        layer(helper, west, air);
+        expect(helper, WallCut.through(helper.getLevel(), inner, Direction.WEST).conductance() == bare, "behind a gap wool is of no use");
+        helper.succeed();
+    }
+
+    private static double settles(BathGaugeBlockEntity gauge) {
+        gauge.rescan();
+        return gauge.settles();
+    }
+
+    /** Fills a layer with something, but for the flue. */
+    private static void layer(GameTestHelper helper, BlockPos[] corners, BlockState state) {
+        for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
+            if (!helper.getBlockState(pos).is(ModBlocks.CHIMNEY.get())) {
+                put(helper, pos, state);
+            }
+        }
     }
 
     @GameTest(template = EMPTY)

@@ -25,6 +25,9 @@ public final class BathPonders implements PonderPlugin {
     /** Everything that decides whether a bath is heated white, gray or black. */
     private static final List<ItemLike> SMOKE = List.of(ModBlocks.BATH_GAUGE, ModBlocks.SMOKE_VENT, ModBlocks.CHIMNEY, ModBlocks.STEEL_FIREBOX,
             ModBlocks.CAST_IRON_FIREBOX, ModBlocks.BRICK_FIREBOX);
+    /** What makes a room warm, or shows how warm it is. Wool and hay belong to the game, so nothing is hung on them. */
+    private static final List<ItemLike> HEAT = List.of(ModBlocks.BATH_GAUGE, ModBlocks.BATH_BOARD, ModItems.HAND_THERMOMETER, ModBlocks.SAWDUST,
+            ModBlocks.STEEL_FIREBOX, ModBlocks.CAST_IRON_FIREBOX, ModBlocks.BRICK_FIREBOX, ModBlocks.HEATING_ELEMENT);
     private static final List<ItemLike> VESSELS = List.of(ModBlocks.WATER_BARREL, ModBlocks.WOODEN_BASIN, ModBlocks.COPPER_BASIN);
     private static final List<ItemLike> BASIN = List.of(ModBlocks.PLUNGE_WALL_WOOD, ModBlocks.PLUNGE_WALL_COMPOSITE, ModBlocks.PLUNGE_WALL_TILE,
             ModBlocks.PLUNGE_THERMOMETER);
@@ -53,6 +56,7 @@ public final class BathPonders implements PonderPlugin {
                 .addStoryBoard("room", RoomScenes::levels);
         scenes.forComponents(ModBlocks.CLOSED_HEATER, ModBlocks.OPEN_HEATER).addStoryBoard("two_baths", RoomScenes::twoBaths);
         scenes.forComponents(ModBlocks.BATH_GAUGE, ModBlocks.BATH_BOARD).addStoryBoard("board", RoomScenes::board);
+        scenes.forComponents(HEAT).addStoryBoard("insulation", RoomScenes::insulation);
         scenes.forComponents(SMOKE).addStoryBoard("smoke", RoomScenes::smoke).addStoryBoard("gray", RoomScenes::gray).addStoryBoard("black", RoomScenes::black);
         scenes.forComponents(ModItems.LADLE, ModBlocks.CLOSED_HEATER, ModBlocks.OPEN_HEATER).addStoryBoard("steam", RoomScenes::steam);
         scenes.forComponents(VESSELS).addStoryBoard("steam", RoomScenes::steam).addStoryBoard("broom", RoomScenes::broom);

@@ -1,12 +1,7 @@
 {
   "values": [
-    {
-      "id": "#minecraft:wool",
-      "required": false
-    },
-    {
-      "id": "#minecraft:wool_carpets",
-      "required": false
-    }
+    "#bathhouse:insulation/excellent",
+    "#bathhouse:insulation/good",
+    "#bathhouse:insulation/fair"
   ]
 }

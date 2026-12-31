@@ -116,7 +116,16 @@ def data():
         'minecraft:white_glazed_terracotta', 'minecraft:white_terracotta'])})
     write(f'data/{NS}/tags/block/bath_glass.json', {'values': opt([
         '#c:glass_blocks', '#c:glass_panes', 'minecraft:glass', 'minecraft:glass_pane', 'minecraft:tinted_glass'])})
-    write(f'data/{NS}/tags/block/bath_insulation.json', {'values': opt(['#minecraft:wool', '#minecraft:wool_carpets'])})
+    # What keeps the heat in, by how well it does: see Insulation. (The c: tags also hold the bales of other mods: straw of
+    # Farmer's Delight, flax of Supplementaries.)
+    write(f'data/{NS}/tags/block/insulation/excellent.json', {'values': opt(['#minecraft:wool', 'supplementaries:feather_block'])})
+    write(f'data/{NS}/tags/block/insulation/good.json', {'values': opt([
+        'minecraft:hay_block', '#c:storage_blocks/wheat', '#c:storage_blocks/straw', '#c:storage_blocks/flax', 'farmersdelight:rice_bale',
+        'minecraft:moss_block', 'minecraft:dried_kelp_block', '#c:storage_blocks/dried_kelp', f'{NS}:sawdust', '#minecraft:wool_carpets'])})
+    write(f'data/{NS}/tags/block/insulation/fair.json', {'values': opt([
+        '#minecraft:leaves', 'minecraft:snow_block', 'minecraft:packed_mud', 'minecraft:moss_carpet'])})
+    write(f'data/{NS}/tags/block/bath_insulation.json', {'values': [
+        f'#{NS}:insulation/excellent', f'#{NS}:insulation/good', f'#{NS}:insulation/fair']})
 
     # heater stones (item tags)
     write(f'data/{NS}/tags/item/heater_stones/excellent.json', {'values': opt([
