@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public enum WallMaterial {
     //          U (kW/°C per face), heat capacity per face (kJ/°C), how much of the room's warmth one feels on the outside
-    WOOD("wood", 0.003, 0.3, 0.08),
+    WOOD("wood", 0.003, 0.3, 0.15),
     STONE("stone", 0.004, 0.5, 0.2),
     GLASS("glass", 0.0125, 0.2, 0.35),
     /** Wool, hay, a carpet: how much heat it lets through depends on the {@link Insulation}. The U is what it never exceeds. */

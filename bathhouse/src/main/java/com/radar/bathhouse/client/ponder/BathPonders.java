@@ -25,9 +25,9 @@ public final class BathPonders implements PonderPlugin {
     /** Everything that decides whether a bath is heated white, gray or black. */
     private static final List<ItemLike> SMOKE = List.of(ModBlocks.BATH_GAUGE, ModBlocks.SMOKE_VENT, ModBlocks.CHIMNEY, ModBlocks.STEEL_FIREBOX,
             ModBlocks.CAST_IRON_FIREBOX, ModBlocks.BRICK_FIREBOX);
-    /** What makes a room warm, or shows how warm it is. Wool and hay belong to the game, so nothing is hung on them. */
-    private static final List<ItemLike> HEAT = List.of(ModBlocks.BATH_GAUGE, ModBlocks.BATH_BOARD, ModItems.HAND_THERMOMETER, ModBlocks.SAWDUST,
-            ModBlocks.STEEL_FIREBOX, ModBlocks.CAST_IRON_FIREBOX, ModBlocks.BRICK_FIREBOX, ModBlocks.HEATING_ELEMENT);
+    /** What makes a room warm, or tells how warm it is. */
+    private static final List<ItemLike> HEAT = List.of(ModBlocks.BATH_GAUGE, ModBlocks.BATH_BOARD, ModBlocks.STEEL_FIREBOX, ModBlocks.CAST_IRON_FIREBOX,
+            ModBlocks.BRICK_FIREBOX, ModBlocks.HEATING_ELEMENT);
     private static final List<ItemLike> VESSELS = List.of(ModBlocks.WATER_BARREL, ModBlocks.WOODEN_BASIN, ModBlocks.COPPER_BASIN);
     private static final List<ItemLike> BASIN = List.of(ModBlocks.PLUNGE_WALL_WOOD, ModBlocks.PLUNGE_WALL_COMPOSITE, ModBlocks.PLUNGE_WALL_TILE,
             ModBlocks.PLUNGE_THERMOMETER);
@@ -62,11 +62,12 @@ public final class BathPonders implements PonderPlugin {
         scenes.forComponents(VESSELS).addStoryBoard("steam", RoomScenes::steam).addStoryBoard("broom", RoomScenes::broom);
         scenes.forComponents(ModItems.BATH_BROOM).addStoryBoard("broom", RoomScenes::broom);
         scenes.forComponents(ModBlocks.STEAM_GENERATOR, ModBlocks.BOILER, ModBlocks.WARM_LOUNGER, ModItems.SCRUB_MITT).addStoryBoard("mist", RoomScenes::mist);
-        scenes.forComponents(ModItems.HAND_THERMOMETER).addStoryBoard("steam", RoomScenes::thermometer);
+        scenes.forComponents(ModItems.HAND_THERMOMETER).addStoryBoard("steam", RoomScenes::thermometer).addStoryBoard("insulation", RoomScenes::insulation);
 
         scenes.forComponents(BASIN).addStoryBoard("plunge_cold", PlungeScenes::cold).addStoryBoard("plunge_hot", PlungeScenes::hot);
         scenes.forComponents(ModBlocks.PLUNGE_CHILLER).addStoryBoard("plunge_cold", PlungeScenes::cold);
         scenes.forComponents(ModBlocks.PLUNGE_STOVE, ModBlocks.PLUNGE_BENCH, ModBlocks.SAWDUST).addStoryBoard("plunge_hot", PlungeScenes::hot);
+        scenes.forComponents(ModBlocks.SAWDUST).addStoryBoard("insulation", RoomScenes::insulation);
     }
 
     @Override

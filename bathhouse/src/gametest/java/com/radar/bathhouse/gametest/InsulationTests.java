@@ -367,6 +367,28 @@ public class InsulationTests {
         helper.succeed();
     }
 
+    /** The table in the README: how hot one steel stove makes a wooden room, with the walls and the roof bare, in leaves, hay, wool. */
+    @GameTest(template = WIDE, timeoutTicks = 200)
+    public static void readmeTellsTheTruth(GameTestHelper helper) {
+        int[][] table = {{6, 88, 97, 97, 97}, {7, 72, 90, 97, 97}, {8, 61, 75, 86, 97}, {10, 46, 56, 63, 73}};
+        List<Block> covers = List.of(Blocks.AIR, Blocks.OAK_LEAVES, Blocks.HAY_BLOCK, Blocks.WHITE_WOOL);
+        for (int[] row : table) {
+            Hall hall = new Hall(row[0], 3, row[0]);
+            BathGaugeBlockEntity gauge = room(helper, hall, Blocks.SPRUCE_PLANKS);
+            stove(helper, hall, ModBlocks.STEEL_FIREBOX.get(), ModBlocks.OPEN_HEATER.get());
+            expect(helper, Math.abs(gauge.outside() - 14.0) < 0.5, "a temperate climate: " + gauge.outside());
+            for (int i = 0; i < covers.size(); i++) {
+                cover(helper, hall, WALLS_AND_ROOF, 1, covers.get(i));
+                gauge.rescan();
+                expect(helper, Math.abs(gauge.settles() - row[i + 1]) < 0.6, hall + " in " + covers.get(i) + ": " + gauge.settles() + ", the README says " + row[i + 1]);
+            }
+            cover(helper, hall, ALL_ROUND, 1, Blocks.WHITE_WOOL);
+            gauge.rescan();
+            expect(helper, Math.abs(gauge.settles() - 97) < 0.6, hall + " in wool all round: " + gauge.settles());
+        }
+        helper.succeed();
+    }
+
     /** The bath the same stove cannot heat without insulation works with it: an ember room of 8x8. */
     @GameTest(template = WIDE, timeoutTicks = 200)
     public static void insulationReplacesTheSecondStove(GameTestHelper helper) {

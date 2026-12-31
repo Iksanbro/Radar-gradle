@@ -146,19 +146,19 @@ final class RoomScenes {
         fill(s, 1, 2, 4, Blocks.SPRUCE_LEAVES);
         fill(s, 1, 5, 7, Blocks.SNOW_BLOCK);
         fill(s, 1, 8, 10, Blocks.PACKED_MUD);
-        s.tell(cover, "Leaves, snow blocks and packed mud are weaker, but they save a third, too.");
+        s.tell(cover, "Leaves, snow blocks and packed mud are weaker, but they still save a third.");
 
         s.next();
         fill(s, 1, 2, 10, ModBlocks.SAWDUST.get());
         for (BlockPos pos : second) {
             s.set(pos, Blocks.SPRUCE_PLANKS.defaultBlockState());
         }
-        s.show(second, Direction.EAST).tell(s.top(s.at(1, 4, 4)), "Layers add up. A double wall filled with sawdust keeps the heat in just as well.");
+        s.show(second, Direction.EAST).tell(s.top(s.at(1, 4, 4)), "Layers add up, and insulation may hide in the wall: a double wall filled with sawdust keeps the heat in just as well.");
         s.next().hide(first, Direction.UP);
         s.warn(s.top(s.at(1, 3, 4)), "But the blocks must touch each other. Behind a gap insulation is of no use.");
 
         s.next().hide(second, Direction.WEST).click(wall, ModItems.HAND_THERMOMETER);
-        s.tell(wall, "A wall that feels warm outside lets the heat out. Find it with the hand thermometer, or look at the page Heat of the bath board.");
+        s.tell(wall, "The warmer a wall is outside, the more heat it lets out: compare them with the hand thermometer. The page Heat of the bath board has the figures.");
         s.next().restore(first).show(first, Direction.EAST);
         s.praise(cover, "In an insulated bath it gets hot sooner, the stove burns less wood, and the heat stays longer once the fire is out.");
         s.end();
