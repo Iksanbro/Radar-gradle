@@ -272,7 +272,7 @@ public class BoardTests {
             gauge.rescan();
             page = turnTo(helper, board, "bathhouse.board.heat_page");
             double saved = (bare - gauge.scan().conductance()) * difference;
-            expectText(helper, page, "Insulated walls | 57%", "excellent | 17%", "good | 34%", "fair | 5%", "Kept in by insulation | " + kilowatts(saved),
+            expectText(helper, page, "Insulated walls | 57%", "excellent, like wool | 17%", "good, like hay | 34%", "fair, like leaves | 5%", "Kept in by insulation | " + kilowatts(saved),
                     "Enough heat for | " + Math.round(gauge.limit()) + "°");
             expect(helper, saved > 1.5 && gauge.limit() > limit + 20, "it was worth it: " + saved + " kW, " + limit + " -> " + gauge.limit());
             expect(helper, page.lines().size() <= 9 && !text(page).contains("Wool, hay or moss"), "it fits, and good advice is no longer needed: " + text(page));
