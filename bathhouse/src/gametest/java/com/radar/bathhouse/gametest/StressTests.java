@@ -17,6 +17,7 @@ import com.radar.bathhouse.block.BathGaugeBlock;
 import com.radar.bathhouse.block.BathGaugeBlockEntity;
 import com.radar.bathhouse.climate.BathType;
 import com.radar.bathhouse.climate.Climate;
+import com.radar.bathhouse.climate.Insulation;
 import com.radar.bathhouse.climate.RoomScan;
 import com.radar.bathhouse.climate.RoomScanner;
 import com.radar.bathhouse.climate.SmokeVariant;
@@ -33,6 +34,7 @@ import com.radar.bathhouse.stove.StoveStructure;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -227,13 +229,21 @@ public class StressTests {
 
     // ------------------------------------------------------------------------------------------------ rooms
 
-    /** The plain textbook flood fill the scanner is checked against. */
-    private static int[] referenceScan(Level level, BlockPos start, int maxVolume) {
+    /** A block that borders the air of a room, and the way out of the room there. */
+    private record Face(BlockPos block, Direction outwards) {
+    }
+
+    /** What the scanner is checked against. */
+    private record Textbook(int volume, List<Face> faces, int wood) {
+    }
+
+    /** The plain textbook flood fill; null if the room is too large. */
+    private static Textbook referenceScan(Level level, BlockPos start, int maxVolume) {
         LongOpenHashSet seen = new LongOpenHashSet();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         seen.add(start.asLong());
         queue.add(start);
-        int faces = 0;
+        List<Face> faces = new ArrayList<>();
         int wood = 0;
         while (!queue.isEmpty()) {
             BlockPos current = queue.poll();
@@ -250,14 +260,14 @@ public class StressTests {
                     }
                     queue.add(next);
                 } else {
-                    faces++;
+                    faces.add(new Face(next, dir));
                     if (WallMaterial.of(state) == WallMaterial.WOOD) {
                         wood++;
                     }
                 }
             }
         }
-        return new int[]{seen.size(), faces, wood};
+        return new Textbook(seen.size(), faces, wood);
     }
 
     /** Random caves of planks, stone, slabs, trapdoors and holes: the scanner agrees with the textbook. */
@@ -287,19 +297,113 @@ public class StressTests {
             BlockPos start = helper.absolutePos(new BlockPos(2, 4, 5));
             level.setBlock(start, ModBlocks.BATH_GAUGE.get().defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
             int max = 60 + random.nextInt(400);
-            int[] expected = referenceScan(level, start, max);
+            Textbook expected = referenceScan(level, start, max);
             RoomScan scan = RoomScanner.scan(level, start, max);
             if (expected == null) {
                 open++;
                 expect(helper, !scan.enclosed(), "round " + round + ": the textbook says too big or open");
             } else {
                 closed++;
-                expect(helper, scan.enclosed() && scan.volume() == expected[0], "round " + round + ": volume " + scan.volume() + ", expected " + expected[0]);
-                expect(helper, scan.wallFaces() == expected[1], "round " + round + ": faces " + scan.wallFaces() + ", expected " + expected[1]);
-                expect(helper, scan.faces(WallMaterial.WOOD) == expected[2], "round " + round + ": wood " + scan.faces(WallMaterial.WOOD) + ", expected " + expected[2]);
+                expect(helper, scan.enclosed() && scan.volume() == expected.volume(), "round " + round + ": volume " + scan.volume() + ", expected " + expected.volume());
+                expect(helper, scan.wallFaces() == expected.faces().size(), "round " + round + ": faces " + scan.wallFaces() + ", expected " + expected.faces().size());
+                expect(helper, scan.faces(WallMaterial.WOOD) == expected.wood(), "round " + round + ": wood " + scan.faces(WallMaterial.WOOD) + ", expected " + expected.wood());
             }
         }
         expect(helper, closed > 50 && open > 20, "both kinds were tried: " + closed + " closed, " + open + " open");
+        helper.succeed();
+    }
+
+    /**
+     * Blocks in a wall by hand: how much heat they let through as the wall itself, kW/°C, where 0 stands for insulation that is
+     * no wall of its own, and how many wooden walls they are worth as insulation.
+     */
+    private static final Map<Block, double[]> BY_HAND = Map.ofEntries(
+            Map.entry(Blocks.OAK_PLANKS, new double[]{0.003, 0.0}), Map.entry(Blocks.OAK_SLAB, new double[]{0.003, 0.0}),
+            Map.entry(Blocks.OAK_TRAPDOOR, new double[]{0.003, 0.0}), Map.entry(Blocks.STONE, new double[]{0.004, 0.0}),
+            Map.entry(Blocks.PACKED_MUD, new double[]{0.004, 0.5}), Map.entry(Blocks.GLASS, new double[]{0.0125, 0.0}),
+            Map.entry(Blocks.IRON_BLOCK, new double[]{0.005, 0.0}), Map.entry(Blocks.WHITE_WOOL, new double[]{0.0, 2.0}),
+            Map.entry(Blocks.HAY_BLOCK, new double[]{0.0, 1.0}), Map.entry(Blocks.WHITE_CARPET, new double[]{0.0, 1.0}),
+            Map.entry(Blocks.OAK_LEAVES, new double[]{0.0, 0.5}), Map.entry(Blocks.SNOW_BLOCK, new double[]{0.0, 0.5}));
+
+    /** Heat through one face, worked out step by step, kW/°C: as it is, without any insulation, with wool if there is none; and the best insulation. */
+    private static double[] referenceLoss(Level level, Face face) {
+        double wall = 0.0;
+        double layers = 0.0;
+        double best = 0.0;
+        BlockPos pos = face.block();
+        for (int i = 0; i < 4; i++) {
+            BlockState state = level.getBlockState(pos);
+            double[] block = BY_HAND.get(state.getBlock());
+            if (block == null || state.getOptionalValue(BlockStateProperties.OPEN).orElse(false)) {
+                break; // air, a torch, a lone post, an open trapdoor: here the cold comes in
+            }
+            wall = wall == 0.0 ? block[0] : wall;
+            layers += block[1];
+            best = Math.max(best, block[1]);
+            pos = pos.relative(face.outwards());
+        }
+        double bare = wall == 0.0 ? 0.005 : wall;
+        double loss = wall == 0.0 ? Math.min(0.005, 0.003 / layers) : 1.0 / (1.0 / wall + layers / 0.003);
+        return new double[]{loss, bare, layers == 0.0 ? 1.0 / (1.0 / bare + 2.0 / 0.003) : loss, best};
+    }
+
+    /** Rooms with random things in them and up to three random layers around them: the loss of heat is that of the textbook. */
+    @GameTest(template = "wide", timeoutTicks = 400)
+    public static void randomInsulation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        RandomSource random = RandomSource.create(20261231L);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        List<BlockState> fillers = new ArrayList<>();
+        BY_HAND.keySet().stream().sorted(Comparator.comparing(Block::getDescriptionId)).forEach(block -> {
+            BlockState state = block.defaultBlockState();
+            fillers.add(state.hasProperty(BlockStateProperties.PERSISTENT) ? state.setValue(BlockStateProperties.PERSISTENT, true) : state);
+        });
+        List<BlockState> walls = fillers.stream().filter(state -> state.isSolidRender(level, helper.absolutePos(BlockPos.ZERO)) || state.is(Blocks.GLASS)).toList();
+        fillers.add(Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true));
+        fillers.add(Blocks.TORCH.defaultBlockState());
+        fillers.add(Blocks.OAK_FENCE.defaultBlockState());
+        double[] seen = new double[4];
+        for (int round = 0; round < 100; round++) {
+            float inside = random.nextFloat() * 0.4F;
+            float outside = random.nextFloat();
+            for (BlockPos pos : BlockPos.betweenClosed(2, 1, 2, 17, 12, 17)) {
+                int x = Math.max(5 - pos.getX(), pos.getX() - 14);
+                int y = Math.max(4 - pos.getY(), pos.getY() - 9);
+                int z = Math.max(5 - pos.getZ(), pos.getZ() - 14);
+                int out = Math.max(x, Math.max(y, z)); // 0 in the wall, less than that in the room
+                BlockState state = out == 0 ? walls.get(random.nextInt(walls.size()))
+                        : random.nextFloat() < (out < 0 ? inside : outside) ? fillers.get(random.nextInt(fillers.size())) : air;
+                level.setBlock(helper.absolutePos(pos), state, Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_CLIENTS);
+            }
+            BlockPos start = helper.absolutePos(new BlockPos(8, 6, 8));
+            level.setBlock(start, ModBlocks.BATH_GAUGE.get().defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+            Textbook room = referenceScan(level, start, 300);
+            RoomScan scan = RoomScanner.scan(level, start, 300);
+            expect(helper, scan.enclosed() && scan.wallFaces() == room.faces().size(), "round " + round + ": the same room");
+            double[] sums = new double[3];
+            int[] insulated = new int[4];
+            for (Face face : room.faces()) {
+                double[] loss = referenceLoss(level, face);
+                for (int i = 0; i < 3; i++) {
+                    sums[i] += loss[i];
+                }
+                insulated[loss[3] == 0.0 ? 0 : loss[3] == 0.5 ? 1 : loss[3] == 1.0 ? 2 : 3]++;
+            }
+            double[] got = {scan.conductance(), scan.bareConductance(), scan.woolConductance()};
+            for (int i = 0; i < 3; i++) {
+                expect(helper, Math.abs(got[i] - sums[i]) < 1.0e-9, "round " + round + ", as it is, bare, in wool: " + List.of(got[0], got[1], got[2])
+                        + ", expected " + List.of(sums[0], sums[1], sums[2]));
+            }
+            expect(helper, scan.conductance() <= scan.bareConductance() + 1.0e-9 && scan.woolConductance() <= scan.conductance() + 1.0e-9, "insulation never makes it worse");
+            for (Insulation quality : Insulation.values()) {
+                double share = (double) insulated[quality.ordinal()] / room.faces().size();
+                expect(helper, Math.abs(scan.insulated(quality) - share) < 1.0e-9, "round " + round + ": " + quality + " " + scan.insulated(quality) + ", expected " + share);
+                seen[quality.ordinal()] += share;
+            }
+        }
+        for (double share : seen) {
+            expect(helper, share > 5.0, "every kind was tried: " + List.of(seen[0], seen[1], seen[2], seen[3]));
+        }
         helper.succeed();
     }
 

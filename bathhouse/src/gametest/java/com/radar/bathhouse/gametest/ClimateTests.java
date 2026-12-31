@@ -562,6 +562,9 @@ public class ClimateTests {
             gauges.getLast().setHeatMark(95);
             expect(helper, gauges.stream().allMatch(each -> each.heatMark() == 95) && stove.holds() == 95, "set on any of them");
             BathGaugeBlockEntity main = first.mainGauge();
+            main.simulate(0.0); // the stove may have given off heat since the last second
+            main.setClimate(71, 50, 7);
+            gauges.forEach(each -> each.simulate(0.0));
             BlockPos gone = main.getBlockPos().subtract(helper.absolutePos(BlockPos.ZERO));
             gauges.remove(main);
             helper.setBlock(gone, Blocks.AIR);
